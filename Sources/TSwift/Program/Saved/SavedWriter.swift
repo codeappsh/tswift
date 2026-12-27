@@ -136,6 +136,7 @@ struct SavedWriter {
         words.add(module.packageName)
         words.add(module.linkName)
         words.add(module.package)
+        words.add(key.name.isInterned && key.name.raw < UInt32(header.heapEnd >> 2) ? key.name.raw : 0)
     }
 
     // MARK: The file

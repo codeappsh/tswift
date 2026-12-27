@@ -67,10 +67,16 @@ struct SavedFile {
 
     func module(_ key: ProgramFile.ResolutionKey) -> ResolvedModule? {
         for at in entries(.modules, size: SavedLayout.Module.count)
-        where program.word(at + SavedLayout.Module.mode.rawValue) == key.mode.raw && program.isText(at, key.name) {
+        where program.word(at + SavedLayout.Module.mode.rawValue) == key.mode.raw && hasName(at, key.name) {
             return module(at)
         }
         return nil
+    }
+
+    /// The same text is only interned once, so it mostly takes one comparison.
+    private func hasName(_ at: Int, _ name: Text) -> Bool {
+        let handle = program.word(at + SavedLayout.Module.nameHandle.rawValue)
+        return handle != 0 && name.isInterned ? handle == name.raw : program.isText(at, name)
     }
 
     var modules: [ProgramFile.ResolutionKey: ResolvedModule] { table(.modules) }

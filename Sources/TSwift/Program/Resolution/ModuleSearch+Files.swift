@@ -45,38 +45,45 @@ extension ModuleSearch {
         return (String(path[..<dot]), String(path[dot...]))
     }
 
-    /// Tries the extensions that stand for the one that was written.
-    private func searchFile(_ stem: String, writtenExtension: String, _ kinds: Kinds) -> Found? {
-        let isTypeScript = Self.isTypeScript(writtenExtension)
-        func find(_ kind: Kinds, _ fileExtension: String, _ usesTSExtension: Bool = false) -> Found? {
-            kinds.contains(kind) ? file(stem, fileExtension, usesTSExtension: usesTSExtension) : nil
-        }
+    /// The extensions that stand for the one that was written, in the order they are tried.
+    private static func endings(for writtenExtension: String) -> [(kind: Kinds, text: String)] {
         switch writtenExtension {
-        case ".mjs", ".mts", ".d.mts":
-            return find(.typeScript, ".mts", isTypeScript) ?? find(.declaration, ".d.mts", isTypeScript) ?? find(.javaScript, ".mjs")
-        case ".cjs", ".cts", ".d.cts":
-            return find(.typeScript, ".cts", isTypeScript) ?? find(.declaration, ".d.cts", isTypeScript) ?? find(.javaScript, ".cjs")
-        case ".json":
-            return find(.declaration, ".d.json.ts") ?? find(.json, ".json")
+        case ".mjs", ".mts", ".d.mts": [(.typeScript, ".mts"), (.declaration, ".d.mts"), (.javaScript, ".mjs")]
+        case ".cjs", ".cts", ".d.cts": [(.typeScript, ".cts"), (.declaration, ".d.cts"), (.javaScript, ".cjs")]
+        case ".json": [(.declaration, ".d.json.ts"), (.json, ".json")]
         case ".tsx", ".jsx":
-            return find(.typeScript, ".tsx", isTypeScript) ?? find(.typeScript, ".ts", isTypeScript)
-                ?? find(.declaration, ".d.ts", isTypeScript) ?? find(.javaScript, ".jsx") ?? find(.javaScript, ".js")
-        case ".ts", ".d.ts", ".js", "":
-            return find(.typeScript, ".ts", isTypeScript) ?? find(.typeScript, ".tsx", isTypeScript)
-                ?? find(.declaration, ".d.ts", isTypeScript) ?? find(.javaScript, ".js") ?? find(.javaScript, ".jsx")
-                ?? (isForConfiguration ? file(stem, ".json", usesTSExtension: false) : nil)
-        default: return find(.declaration, ".d\(writtenExtension).ts")
+            [(.typeScript, ".tsx"), (.typeScript, ".ts"), (.declaration, ".d.ts"), (.javaScript, ".jsx"), (.javaScript, ".js")]
+        case ".ts", ".d.ts", ".js", "": commonEndings
+        default: [(.declaration, ".d\(writtenExtension).ts")]
         }
+    }
+
+    private static let commonEndings: [(kind: Kinds, text: String)] = [
+        (.typeScript, ".ts"), (.typeScript, ".tsx"), (.declaration, ".d.ts"), (.javaScript, ".js"), (.javaScript, ".jsx"),
+    ]
+
+    private func searchFile(_ stem: String, writtenExtension: String, _ kinds: Kinds) -> Found? {
+        let endings = Self.endings(for: writtenExtension).filter { kinds.contains($0.kind) }
+        if let (path, index) = existing(stem, endings.map(\.text)) {
+            let ending = endings[index]
+            let usesTSExtension = !hasConfiguredExtension && Kinds.typed.contains(ending.kind) && Self.isTypeScript(writtenExtension)
+            return Found(path: path, fileExtension: ending.text, usesTSExtension: usesTSExtension)
+        }
+        guard isForConfiguration, [".ts", ".d.ts", ".js", ""].contains(writtenExtension) else { return nil }
+        return existing(stem + ".json").map { Found(path: $0, fileExtension: ".json") }
+    }
+
+    /// The path with the first ending that there is a file for.
+    private func existing(_ stem: String, _ endings: [String]) -> (path: String, index: Int)? {
+        if options.moduleSuffixes.isEmpty { return fileSystem.firstEnding(stem, endings).map { (stem + endings[$0], $0) } }
+        for (index, ending) in endings.enumerated() {
+            if let path = existing(stem + ending) { return (path, index) }
+        }
+        return nil
     }
 
     private static func isTypeScript(_ fileExtension: String) -> Bool {
         [".ts", ".tsx", ".d.ts", ".mts", ".d.mts", ".cts", ".d.cts"].contains(fileExtension)
-    }
-
-    private func file(_ stem: String, _ fileExtension: String, usesTSExtension: Bool) -> Found? {
-        existing(stem + fileExtension).map {
-            Found(path: $0, fileExtension: fileExtension, usesTSExtension: !hasConfiguredExtension && usesTSExtension)
-        }
     }
 
     /// The path if there is such a file, or that of a variant such as `foo.ios.ts` if the options ask for them.

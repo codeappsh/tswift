@@ -7,6 +7,8 @@ struct Text: Hashable, Sendable {
     var raw: UInt32
 
     static let none = Text(raw: 0)
+    /// Whether no other text has the same contents. Not so for long ones.
+    @inline(__always) var isInterned: Bool { raw & 1 == 0 }
     static let internLimit = 128
 
     @inline(__always) init(raw: UInt32) { self.raw = raw }

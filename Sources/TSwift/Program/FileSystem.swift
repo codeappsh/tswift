@@ -9,6 +9,12 @@ protocol FileSystem: AnyObject, Sendable {
     func entries(in path: String) -> FolderEntries
     /// The path without any symbolic links. The same path if there is nothing there.
     func realPath(_ path: String) -> String
+    /// Which of these endings makes `stem` the path of a file. The first one, if there are several.
+    func firstEnding(_ stem: String, _ endings: [String]) -> Int?
+}
+
+extension FileSystem {
+    func firstEnding(_ stem: String, _ endings: [String]) -> Int? { endings.firstIndex { fileExists(stem + $0) } }
 }
 
 struct FolderEntries: Sendable {

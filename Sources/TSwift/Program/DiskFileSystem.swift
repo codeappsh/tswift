@@ -24,6 +24,17 @@ final class DiskFileSystem: FileSystem {
         return entry.kind == .file || entry.kind == .link && status(path) == S_IFREG
     }
 
+    /// Finds the folder once for all endings.
+    func firstEnding(_ stem: String, _ endings: [String]) -> Int? {
+        let (parent, name) = split(stem)
+        let folder = folder(parent)
+        if !folder.exists { return nil }
+        return endings.firstIndex { ending in
+            guard let entry = folder.entry(name, ending) else { return status(stem + ending) == S_IFREG }
+            return entry.kind == .file || entry.kind == .link && status(stem + ending) == S_IFREG
+        }
+    }
+
     func directoryExists(_ path: String) -> Bool { folder(path).exists }
     func read(_ path: String) -> SourceText? { SourceText(path: path) }
     func entries(in path: String) -> FolderEntries { folder(path).sortedEntries { self.status("\(path)/\($0)") == S_IFDIR } }

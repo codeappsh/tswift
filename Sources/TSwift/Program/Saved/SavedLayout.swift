@@ -4,7 +4,7 @@
 /// elsewhere is in the words, which are read when somebody asks for it.
 enum SavedLayout {
     /// To be raised with every change of the layout. A rebuilt program never reads what another build saved.
-    static let version: UInt64 = 1
+    static let version: UInt64 = 2
     static let magic: UInt64 = 0x7473_7769_6674_0000 | version
 
     struct Header {
@@ -39,7 +39,9 @@ enum SavedLayout {
     /// The words of a resolved module.
     enum Module: Int {
         case name = 0, mode = 2, fileName = 3, fileExtension = 5, flags = 7, alternate = 8, packageName = 10, link = 12, package = 14
-        static let count = 22
+        /// The name as a text in the heap, or 0 if it is not one that was interned.
+        case nameHandle = 22
+        static let count = 23
     }
 
     static let conditionWords = 12

@@ -27,7 +27,7 @@ final class DiskFolder: Sendable {
         let size = 1 << (Int.bitWidth - (names.count * 2 | 1).leadingZeroBitCount)
         var index = [UInt32](repeating: 0, count: size)
         for (number, entry) in names.enumerated() {
-            var place = Self.hash(entry.name.utf8) & (size - 1)
+            var place = Self.hash(entry.name.utf8, "".utf8) & (size - 1)
             while index[place] != 0 { place = (place + 1) & (size - 1) }
             index[place] = UInt32(number + 1)
         }
@@ -63,14 +63,14 @@ final class DiskFolder: Sendable {
 
     /// What has this name, which can be nothing. No answer means that only the system knows: about folders that
     /// may not be listed, and names beyond ASCII, which can be written in several ways.
-    func entry(_ name: Substring) -> Entry? {
+    func entry(_ name: Substring, _ ending: String = "") -> Entry? {
         guard exists else { return Entry(name: "", kind: .missing) }
         if names.isEmpty || name.utf8.contains(where: { $0 >= 0x80 }) { return nil }
         let mask = index.count - 1
-        var place = Self.hash(name.utf8) & mask
+        var place = Self.hash(name.utf8, ending.utf8) & mask
         while index[place] != 0 {
             let entry = names[Int(index[place]) - 1]
-            if isCaseSensitive ? entry.name == name : Self.isSame(entry.name.utf8, name.utf8) { return entry }
+            if isSame(entry.name.utf8, name.utf8, ending.utf8) { return entry }
             place = (place + 1) & mask
         }
         return Entry(name: "", kind: .missing)
@@ -100,13 +100,21 @@ final class DiskFolder: Sendable {
     @inline(__always)
     private static func folded(_ byte: UInt8) -> UInt8 { byte &- UInt8(ascii: "A") < 26 ? byte | 0x20 : byte }
 
-    private static func hash(_ name: some Sequence<UInt8>) -> Int {
+    private static func hash(_ name: some Sequence<UInt8>, _ ending: String.UTF8View) -> Int {
         var hash: UInt64 = 0xCBF2_9CE4_8422_2325
         for byte in name { hash = (hash ^ UInt64(folded(byte))) &* 0x100_0000_01B3 }
+        for byte in ending { hash = (hash ^ UInt64(folded(byte))) &* 0x100_0000_01B3 }
         return Int(truncatingIfNeeded: hash ^ hash >> 32)
     }
 
-    private static func isSame(_ a: String.UTF8View, _ b: Substring.UTF8View) -> Bool {
-        a.count == b.count && zip(a, b).allSatisfy { folded($0) == folded($1) }
+    /// Whether an entry is called `name` with `ending` behind it.
+    private func isSame(_ entry: String.UTF8View, _ name: Substring.UTF8View, _ ending: String.UTF8View) -> Bool {
+        guard entry.count == name.count + ending.count else { return false }
+        var bytes = entry.makeIterator()
+        func isNext(_ byte: UInt8) -> Bool {
+            let next = bytes.next().unsafelyUnwrapped
+            return next == byte || !isCaseSensitive && Self.folded(next) == Self.folded(byte)
+        }
+        return name.allSatisfy(isNext) && ending.allSatisfy(isNext)
     }
 }
