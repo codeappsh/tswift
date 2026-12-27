@@ -499,26 +499,6 @@ func getConditionalTypeKey(_ typeArguments: Slice<Type>, _ alias: TypeAlias, _ f
     return b
 }
 
-func getRelationKey(_ source: Type, _ target: Type, _ intersectionState: IntersectionState, _ isIdentity: Bool, _ ignoreConstraints: Bool) -> (TypeKey, Bool) {
-    var source = source
-    var target = target
-    if isIdentity && source.id > target.id {
-        (source, target) = (target, source)
-    }
-    var b = TypeKey()
-    var constrained: Bool = false
-    if isTypeReferenceWithGenericArguments(source) && isTypeReferenceWithGenericArguments(target) {
-        b.add(UInt32(0x67))
-        constrained = b.writeGenericTypeReferences(source, target, ignoreConstraints)
-    } else {
-        b.add(UInt32(0x73))
-        b.add(source)
-        b.add(target)
-    }
-    b.add(Int(intersectionState.raw))
-    return (b, constrained)
-}
-
 func getNodeListKey(_ nodes: Slice<Node>) -> TypeKey {
     var b = TypeKey()
     b.add(nodes.count)
@@ -526,12 +506,6 @@ func getNodeListKey(_ nodes: Slice<Node>) -> TypeKey {
         b.add(n)
     }
     return b
-}
-
-func isTypeReferenceWithGenericArguments(_ t: Type) -> Bool {
-    // Without type variables anywhere, which each type remembers, there are none to look for.
-    if !isNonDeferredTypeReference(t) || !Checker.current.couldContainTypeVariables(t) { return false }
-    return Checker.current.getTypeArguments(t).some({ t in t.flags.has(.typeParameter) || isTypeReferenceWithGenericArguments(t) })
 }
 
 func isNonDeferredTypeReference(_ t: Type) -> Bool {
@@ -1233,8 +1207,6 @@ extension Checker {
         globalThisSymbol = newSymbolEx(.module, Text("globalThis"), .readonly)
         globalThisSymbol.exports = globals
         globals.set(globalThisSymbol.name, globalThisSymbol)
-        resolveName = createNameResolver().resolve
-        resolveNameForSymbolSuggestion = createNameResolverForSuggestion().resolve
         tupleTypes = Map<TypeKey, Type>.make()
         unionTypes = Map<TypeKey, Type>.make()
         unionOfUnionTypes = Map<UnionOfUnionKey, Type>.make()
@@ -1688,12 +1660,12 @@ extension Checker {
         }
     }
 
-    func createNameResolver() -> NameResolver {
-        return NameResolver(checker: self, isForSuggestions: false)
+    func resolveName(_ location: Node, _ name: Text, _ meaning: SymbolFlags, _ nameNotFoundMessage: Message!, _ isUse: Bool, _ excludeGlobals: Bool) -> Symbol {
+        NameResolver(checker: self, isForSuggestions: false).resolve(location, name, meaning, nameNotFoundMessage, isUse, excludeGlobals)
     }
 
-    func createNameResolverForSuggestion() -> NameResolver {
-        return NameResolver(checker: self, isForSuggestions: true)
+    func resolveNameForSymbolSuggestion(_ location: Node, _ name: Text, _ meaning: SymbolFlags, _ nameNotFoundMessage: Message!, _ isUse: Bool, _ excludeGlobals: Bool) -> Symbol {
+        NameResolver(checker: self, isForSuggestions: true).resolve(location, name, meaning, nameNotFoundMessage, isUse, excludeGlobals)
     }
 
     func symbolReferenced(_ symbol: Symbol, _ meaning: SymbolFlags) {

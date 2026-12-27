@@ -268,12 +268,26 @@ extension Checker {
     // this function only reports zero or one error to diagnosticOutput (unlike checkTypeRelatedToAndOptionallyElaborate).
     @discardableResult
     func checkTypeRelatedToEx(_ source: Type, _ target: Type, _ relation: Relation, _ errorNode: Node, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
-        var errorNode = errorNode
-        let r: Relater! = getRelater()
-        r.relation = relation
-        r.errorNode = errorNode
-        r.relationCount = (16_000_000 - relation.size()) / 8
-        let result = r.isRelatedToEx(source, target, .both, errorNode.exists, headMessage, .none)
+        let relater = getRelater()
+        // The checker keeps it alive, so there is no need to count references to it.
+        let result = relater._withUnsafeGuaranteedRef { r in
+            r.relation = relation
+            r.errorNode = errorNode
+            r.relationCount = (16_000_000 - relation.size()) / 8
+            let result = r.isRelatedToEx(source, target, .both, errorNode.exists, headMessage, .none)
+            if r.overflow || r.errorChain != nil {
+                reportRelation(r, result, source, target, headMessage, diagnosticOutput)
+            }
+            return result
+        }
+        putRelater(relater)
+        return result != .false
+    }
+
+    @inline(never)
+    private func reportRelation(_ r: Relater, _ result: Ternary, _ source: Type, _ target: Type, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) {
+        let relation = r.relation
+        var errorNode = r.errorNode
         if r.overflow {
             // Record this relation as having failed such that we don't attempt the overflowing operation again.
             let (id, _) = getRelationKey(source, target, .none, relation == identityRelation, false)
@@ -296,8 +310,6 @@ extension Checker {
             }
             reportDiagnostic(createDiagnosticChainFromErrorChain(r.errorChain, r.errorNode, r.relatedInfo), diagnosticOutput)
         }
-        putRelater(r)
-        return result != .false
     }
 
     func reportDiagnostic(_ diagnostic: Diagnostic!, _ diagnosticOutput: Out<[Diagnostic]>!) {
@@ -2291,19 +2303,23 @@ extension Checker {
         return (getStringMappingType(target.symbol, source), inner)
     }
 
-    func getRelater() -> Relater! {
-        var r: Relater! = freeRelater
-        if r == nil {
-            r = Relater(c: self)
+    /// One that is not in use. Comparing types can lead to other comparisons, so there may be several.
+    func getRelater() -> Unmanaged<Relater> {
+        if let free = freeRelater {
+            freeRelater = free._withUnsafeGuaranteedRef { $0.next }
+            return free
         }
-        freeRelater = r.next
-        return r
+        let relater = Relater(c: self)
+        relaters.append(relater)
+        return Unmanaged.passUnretained(relater)
     }
 
-    func putRelater(_ r: Relater!) {
-        r.maybeKeysSet.removeAll()
-        r.reset(next: freeRelater)
-        freeRelater = r
+    func putRelater(_ relater: Unmanaged<Relater>) {
+        relater._withUnsafeGuaranteedRef { r in
+            r.maybeKeysSet.removeAll()
+            r.reset(next: freeRelater)
+        }
+        freeRelater = relater
     }
 
     func getTypeOfPropertyInTypes(_ types: Slice<Type>, _ name: Text) -> Type {
@@ -2986,7 +3002,7 @@ extension Relater {
             // important to have well-defined behavior even in cases that shouldn't normally occur.
             return .false
         }
-        let (id, constrained) = getRelationKey(source, target, intersectionState, relation == c.identityRelation, false)
+        let (id, constrained) = c.getRelationKey(source, target, intersectionState, relation == c.identityRelation, false)
         if case let entry = relation.get(id), entry != .none {
             if reportErrors && entry.has(.failed) && !entry.has(.overflow) {
                 // We are elaborating errors and the cached result is a failure not due to a comparison overflow,
@@ -3014,7 +3030,7 @@ extension Relater {
         // type parameters. For such keys we also check against the key we would have gotten if all type parameters
         // were unconstrained.
         if constrained {
-            let (broadestEquivalentId, _) = getRelationKey(source, target, intersectionState, relation == c.identityRelation, true)
+            let (broadestEquivalentId, _) = c.getRelationKey(source, target, intersectionState, relation == c.identityRelation, true)
             if maybeKeysSet.contains(broadestEquivalentId) {
                 return .maybe
             }

@@ -1302,27 +1302,56 @@ struct SharedFlow {
     var flowType: FlowType = FlowType()
 }
 
-final class FlowState {
-    var reference: Node = .none
-    var declaredType: Type = .none
-    var initialType: Type = .none
-    var flowContainer: Node = .none
-    var refKey: TypeKey = .none
-    var depth: Int = 0
-    var sharedFlowStart: Int = 0
-    var reduceLabels: Slice<FlowNode> = .none
-    var next: FlowState!
+/// What is needed to follow the flow of a program back from a reference. In the heap, as passing it along is then free.
+struct FlowState: Handle {
+    var raw: UInt32
+    @inline(__always) init(raw: UInt32) { self.raw = raw }
+    static func make() -> FlowState { FlowState(raw: CurrentArena.allocateZeroed(slots: 10)) }
+    @inline(__always) var reference: Node {
+        get { Node(slot: Heap.load(raw, 0)) }
+        nonmutating set { Heap.store(raw, 0, newValue.slot) }
+    }
+    @inline(__always) var declaredType: Type {
+        get { Type(slot: Heap.load(raw, 1)) }
+        nonmutating set { Heap.store(raw, 1, newValue.slot) }
+    }
+    @inline(__always) var initialType: Type {
+        get { Type(slot: Heap.load(raw, 2)) }
+        nonmutating set { Heap.store(raw, 2, newValue.slot) }
+    }
+    @inline(__always) var flowContainer: Node {
+        get { Node(slot: Heap.load(raw, 3)) }
+        nonmutating set { Heap.store(raw, 3, newValue.slot) }
+    }
+    @inline(__always) var refKey: TypeKey {
+        get { TypeKey(value: UInt64(Heap.load(raw, 4)) | UInt64(Heap.load(raw, 5)) << 32) }
+        nonmutating set {
+            Heap.store(raw, 4, newValue.low)
+            Heap.store(raw, 5, newValue.high)
+        }
+    }
+    @inline(__always) var depth: Int {
+        get { Int(slot: Heap.load(raw, 6)) }
+        nonmutating set { Heap.store(raw, 6, newValue.slot) }
+    }
+    @inline(__always) var sharedFlowStart: Int {
+        get { Int(slot: Heap.load(raw, 7)) }
+        nonmutating set { Heap.store(raw, 7, newValue.slot) }
+    }
+    @inline(__always) var reduceLabels: Slice<FlowNode> {
+        get { Slice<FlowNode>(slot: Heap.load(raw, 8)) }
+        nonmutating set { Heap.store(raw, 8, newValue.slot) }
+    }
+    @inline(__always) var next: FlowState {
+        get { FlowState(slot: Heap.load(raw, 9)) }
+        nonmutating set { Heap.store(raw, 9, newValue.slot) }
+    }
 
-    init(reference: Node = .none, declaredType: Type = .none, initialType: Type = .none, flowContainer: Node = .none, refKey: TypeKey = .none, depth: Int = 0, sharedFlowStart: Int = 0, reduceLabels: Slice<FlowNode> = .none, next: FlowState! = nil) {
-        self.reference = reference
-        self.declaredType = declaredType
-        self.initialType = initialType
-        self.flowContainer = flowContainer
-        self.refKey = refKey
-        self.depth = depth
-        self.sharedFlowStart = sharedFlowStart
-        self.reduceLabels = reduceLabels
-        self.next = next
+    /// Ready to be used again. The list keeps its room.
+    func reset(next: FlowState) {
+        let labels = reduceLabels.emptied
+        Heap.pointer(raw).initializeMemory(as: UInt32.self, repeating: 0, count: 10)
+        (reduceLabels, self.next) = (labels, next)
     }
 }
 
@@ -1535,12 +1564,12 @@ final class Relater {
     var expandingFlags: ExpandingFlags = .none
     var overflow: Bool = false
     var relationCount: Int = 0
-    var next: Relater!
+    var next: Unmanaged<Relater>?
 
     init(c: Checker) { self.c = c }
 
     /// Ready to be used again. The lists keep their room.
-    func reset(next: Relater?) {
+    func reset(next: Unmanaged<Relater>?) {
         (relation, errorNode, errorChain) = (.none, .none, nil)
         if !allErrorChains.isEmpty { allErrorChains = [] }
         if !relatedInfo.isEmpty { relatedInfo = [] }
@@ -2163,8 +2192,6 @@ final class Checker {
     var globalThisSymbol: Symbol = .none
     var symbolTableAliasCache: Map<Int, Slice<Symbol>> = .none
     var classExpressionNameTables: Map<Int, SymbolTable> = .none
-    var resolveName: ((Node, Text, SymbolFlags, Message?, Bool, Bool) -> Symbol)!
-    var resolveNameForSymbolSuggestion: ((Node, Text, SymbolFlags, Message?, Bool, Bool) -> Symbol)!
     var tupleTypes: Map<TypeKey, Type> = .none
     var unionTypes: Map<TypeKey, Type> = .none
     var unionOfUnionTypes: Map<UnionOfUnionKey, Type> = .none
@@ -2283,7 +2310,7 @@ final class Checker {
     var lastGetCombinedModifierFlagsNode: Node = .none
     var lastGetCombinedModifierFlagsResult: ModifierFlags = .none
     var freeinferenceState: InferenceState = .none
-    var freeFlowState: FlowState!
+    var freeFlowState: FlowState = .none
     var flowLoopCache: Map<FlowLoopKey, Type> = .none
     var flowLoopStack: [FlowLoopInfo] = .none
     var sharedFlows: [SharedFlow] = .none
@@ -2306,7 +2333,10 @@ final class Checker {
     var quotedNames: Map<Text, Text> = .none
     var resolvingObjectTypeStack: [ResolvingObjectType] = .none
     var reverseExpandingFlags: ExpandingFlags = .none
-    var freeRelater: Relater!
+    /// Keeps them alive.
+    var relaters: [Relater] = []
+    /// The first of those that are not in use. Each leads to the next.
+    var freeRelater: Unmanaged<Relater>?
     var subtypeRelation: Relation = .none
     var strictSubtypeRelation: Relation = .none
     var assignableRelation: Relation = .none

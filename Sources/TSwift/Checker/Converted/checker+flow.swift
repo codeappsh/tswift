@@ -70,20 +70,15 @@ extension Checker {
         return FlowType(t: t, incomplete: incomplete)
     }
 
-    func getFlowState() -> FlowState! {
-        var f: FlowState! = freeFlowState
-        if f == nil {
-            f = FlowState()
-        }
-        freeFlowState = f.next
-        return f
+    func getFlowState() -> FlowState {
+        if freeFlowState.isNone { return .make() }
+        let free = freeFlowState
+        freeFlowState = free.next
+        return free
     }
 
-    func putFlowState(_ f: FlowState!) {
-        (f.reference, f.flowContainer, f.declaredType, f.initialType) = (.none, .none, .none, .none)
-        (f.refKey, f.depth, f.sharedFlowStart) = (.none, 0, 0)
-        f.reduceLabels = f.reduceLabels.emptied
-        f.next = freeFlowState
+    func putFlowState(_ f: FlowState) {
+        f.reset(next: freeFlowState)
         freeFlowState = f
     }
 
@@ -102,7 +97,7 @@ extension Checker {
                 return declaredType
             }
         }
-        let f: FlowState! = getFlowState()
+        let f: FlowState = getFlowState()
         f.reference = reference
         f.declaredType = declaredType
         f.initialType = initialType.or(declaredType)
@@ -128,7 +123,7 @@ extension Checker {
         return resultType
     }
 
-    func getTypeAtFlowNode(_ f: FlowState!, _ flow: FlowNode) -> FlowType {
+    func getTypeAtFlowNode(_ f: FlowState, _ flow: FlowNode) -> FlowType {
         var flow = flow
         if f.depth == 2000 {
             // We have made 2000 recursive invocations. To avoid overflowing the call stack we report an error
@@ -218,7 +213,7 @@ extension Checker {
         }
     }
 
-    func getTypeAtFlowAssignment(_ f: FlowState!, _ flow: FlowNode) -> FlowType {
+    func getTypeAtFlowAssignment(_ f: FlowState, _ flow: FlowNode) -> FlowType {
         let node = flow.node
         // Assignments only narrow the computed type if the declared type is a union type. Thus, we
         // only need to evaluate the assigned type if the declared type is a union type.
@@ -274,7 +269,7 @@ extension Checker {
         return FlowType()
     }
 
-    func getInitialOrAssignedType(_ f: FlowState!, _ flow: FlowNode) -> Type {
+    func getInitialOrAssignedType(_ f: FlowState, _ flow: FlowNode) -> Type {
         if flow.node.kind == .variableDeclaration || flow.node.kind == .bindingElement {
             return getNarrowableTypeForReference(getInitialType(flow.node), f.reference, .normal)
         }
@@ -285,7 +280,7 @@ extension Checker {
         return node.kind == .variableDeclaration && node.initializer.exists && isEmptyArrayLiteral(node.initializer) || !(node.kind == .bindingElement) && node.parent.kind == .binaryExpression && isEmptyArrayLiteral(node.parent.asBinaryExpression.right)
     }
 
-    func getTypeAtFlowCall(_ f: FlowState!, _ flow: FlowNode) -> FlowType {
+    func getTypeAtFlowCall(_ f: FlowState, _ flow: FlowNode) -> FlowType {
         let signature = getEffectsSignature(flow.node)
         if signature.exists {
             let predicate = getTypePredicateOfSignature(signature)
@@ -312,7 +307,7 @@ extension Checker {
         return FlowType()
     }
 
-    func narrowTypeByTypePredicate(_ f: FlowState!, _ t: Type, _ predicate: TypePredicate, _ callExpression: Node, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByTypePredicate(_ f: FlowState, _ t: Type, _ predicate: TypePredicate, _ callExpression: Node, _ assumeTrue: Bool) -> Type {
         var t = t
         // Don't narrow from 'any' if the predicate type is exactly 'Object' or 'Function'
         if predicate.type.exists && !(isTypeAny(t) && (predicate.type == globalObjectType || predicate.type == globalFunctionType)) {
@@ -333,7 +328,7 @@ extension Checker {
         return t
     }
 
-    func narrowTypeByAssertion(_ f: FlowState!, _ t: Type, _ expr: Node) -> Type {
+    func narrowTypeByAssertion(_ f: FlowState, _ t: Type, _ expr: Node) -> Type {
         let node = expr.skippingParentheses
         if node.kind == .falseKeyword {
             return unreachableNeverType
@@ -349,7 +344,7 @@ extension Checker {
         return narrowType(f, t, node, true)
     }
 
-    func getTypeAtFlowCondition(_ f: FlowState!, _ flow: FlowNode) -> FlowType {
+    func getTypeAtFlowCondition(_ f: FlowState, _ flow: FlowNode) -> FlowType {
         let flowType = getTypeAtFlowNode(f, flow.antecedent)
         if flowType.t.flags.has(.never) {
             return flowType
@@ -372,7 +367,7 @@ extension Checker {
 
     // Narrow the given type based on the given expression having the assumed boolean value. The returned type
     // will be a subtype or the same type as the argument.
-    func narrowType(_ f: FlowState!, _ t: Type, _ expr: Node, _ assumeTrue: Bool) -> Type {
+    func narrowType(_ f: FlowState, _ t: Type, _ expr: Node, _ assumeTrue: Bool) -> Type {
         // for `a?.b`, we emulate a synthetic `a !== null && a !== undefined` condition for `a`
         if isExpressionOfOptionalChainRoot(expr) || expr.parent.kind == .binaryExpression && (expr.parent.asBinaryExpression.operatorToken.kind == .questionQuestionToken || expr.parent.asBinaryExpression.operatorToken.kind == .questionQuestionEqualsToken) && expr.parent.asBinaryExpression.left == expr {
             return narrowTypeByOptionality(f, t, expr, assumeTrue)
@@ -412,7 +407,7 @@ extension Checker {
         return t
     }
 
-    func narrowTypeByOptionality(_ f: FlowState!, _ t: Type, _ expr: Node, _ assumePresent: Bool) -> Type {
+    func narrowTypeByOptionality(_ f: FlowState, _ t: Type, _ expr: Node, _ assumePresent: Bool) -> Type {
         if isMatchingReference(f.reference, expr) {
             return getAdjustedTypeWithFacts(t, assumePresent ? .neUndefinedOrNull : .eqUndefinedOrNull)
         }
@@ -423,7 +418,7 @@ extension Checker {
         return t
     }
 
-    func narrowTypeByTruthiness(_ f: FlowState!, _ t: Type, _ expr: Node, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByTruthiness(_ f: FlowState, _ t: Type, _ expr: Node, _ assumeTrue: Bool) -> Type {
         var t = t
         if isMatchingReference(f.reference, expr) {
             return getAdjustedTypeWithFacts(t, assumeTrue ? .truthy : .falsy)
@@ -438,7 +433,7 @@ extension Checker {
         return t
     }
 
-    func narrowTypeByCallExpression(_ f: FlowState!, _ t: Type, _ callExpression: Node, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByCallExpression(_ f: FlowState, _ t: Type, _ callExpression: Node, _ assumeTrue: Bool) -> Type {
         if hasMatchingArgument(callExpression, f.reference) {
             var predicate: TypePredicate = .none
             if assumeTrue || !isCallChain(callExpression) {
@@ -463,7 +458,7 @@ extension Checker {
         return t
     }
 
-    func narrowTypeByBinaryExpression(_ f: FlowState!, _ t: Type, _ expr: BinaryExpression, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByBinaryExpression(_ f: FlowState, _ t: Type, _ expr: BinaryExpression, _ assumeTrue: Bool) -> Type {
         var t = t
         switch expr.operatorToken.kind {
         case .equalsToken, .barBarEqualsToken, .ampersandAmpersandEqualsToken, .questionQuestionEqualsToken:
@@ -607,7 +602,7 @@ extension Checker {
         return t
     }
 
-    func narrowTypeByTypeof(_ f: FlowState!, _ t: Type, _ typeOfExpr: TypeOfExpression, _ `operator`: Kind, _ literal: Node, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByTypeof(_ f: FlowState, _ t: Type, _ typeOfExpr: TypeOfExpression, _ `operator`: Kind, _ literal: Node, _ assumeTrue: Bool) -> Type {
         var t = t
         var assumeTrue = assumeTrue
         // We have '==', '!=', '===', or !==' operator with 'typeof xxx' and string literal operands
@@ -731,7 +726,7 @@ extension Checker {
         })
     }
 
-    func isMatchingConstructorReference(_ f: FlowState!, _ expr: Node) -> Bool {
+    func isMatchingConstructorReference(_ f: FlowState, _ expr: Node) -> Bool {
         var name: Node = .none
         if expr.kind == .propertyAccessExpression {
             name = expr.asPropertyAccessExpression.name
@@ -785,13 +780,13 @@ extension Checker {
         return isTypeSubtypeOf(source, target)
     }
 
-    func narrowTypeByBooleanComparison(_ f: FlowState!, _ t: Type, _ expr: Node, _ boolValue: Node, _ `operator`: Kind, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByBooleanComparison(_ f: FlowState, _ t: Type, _ expr: Node, _ boolValue: Node, _ `operator`: Kind, _ assumeTrue: Bool) -> Type {
         var assumeTrue = assumeTrue
         assumeTrue = (assumeTrue != (boolValue.kind == .trueKeyword)) != (`operator` != .exclamationEqualsEqualsToken && `operator` != .exclamationEqualsToken)
         return narrowType(f, t, expr, assumeTrue)
     }
 
-    func narrowTypeByInstanceof(_ f: FlowState!, _ t: Type, _ expr: BinaryExpression, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByInstanceof(_ f: FlowState, _ t: Type, _ expr: BinaryExpression, _ assumeTrue: Bool) -> Type {
         let left = getReferenceCandidate(expr.left)
         if !isMatchingReference(f.reference, left) {
             if assumeTrue && strictNullChecks && optionalChainContainsReference(left, f.reference) {
@@ -954,7 +949,7 @@ extension Checker {
         return emptyObjectType
     }
 
-    func narrowTypeByPrivateIdentifierInInExpression(_ f: FlowState!, _ t: Type, _ expr: BinaryExpression, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByPrivateIdentifierInInExpression(_ f: FlowState, _ t: Type, _ expr: BinaryExpression, _ assumeTrue: Bool) -> Type {
         let target = getReferenceCandidate(expr.right)
         if !isMatchingReference(f.reference, target) {
             return t
@@ -973,7 +968,7 @@ extension Checker {
         return getNarrowedType(t, targetType, assumeTrue, true)
     }
 
-    func narrowTypeByInKeyword(_ f: FlowState!, _ t: Type, _ nameType: Type, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByInKeyword(_ f: FlowState, _ t: Type, _ nameType: Type, _ assumeTrue: Bool) -> Type {
         let name = getPropertyNameFromType(nameType)
         let isKnownProperty = someType(t, { t in isTypePresencePossible(t, name, true) })
         if isKnownProperty {
@@ -1000,7 +995,7 @@ extension Checker {
         return getApplicableIndexInfoForName(t, propName).exists || !assumeTrue
     }
 
-    func narrowTypeByOptionalChainContainment(_ f: FlowState!, _ t: Type, _ `operator`: Kind, _ value: Node, _ assumeTrue: Bool) -> Type {
+    func narrowTypeByOptionalChainContainment(_ f: FlowState, _ t: Type, _ `operator`: Kind, _ value: Node, _ assumeTrue: Bool) -> Type {
         // We are in a branch of obj?.foo === value (or any one of the other equality operators). We narrow obj as follows:
         // When operator is === and type of value excludes undefined, null and undefined is removed from type of obj in true branch.
         // When operator is !== and type of value excludes undefined, null and undefined is removed from type of obj in false branch.
@@ -1026,7 +1021,7 @@ extension Checker {
         return t
     }
 
-    func getTypeAtSwitchClause(_ f: FlowState!, _ flow: FlowNode) -> FlowType {
+    func getTypeAtSwitchClause(_ f: FlowState, _ flow: FlowNode) -> FlowType {
         let data = flow
         let expr = data.node.expression.skippingParentheses
         let flowType = getTypeAtFlowNode(f, flow.antecedent)
@@ -1143,7 +1138,7 @@ extension Checker {
         }))
     }
 
-    func narrowTypeBySwitchOnTrue(_ f: FlowState!, _ t: Type, _ data: FlowNode) -> Type {
+    func narrowTypeBySwitchOnTrue(_ f: FlowState, _ t: Type, _ data: FlowNode) -> Type {
         var t = t
         let clauses = data.node.asSwitchStatement.caseBlock.asCaseBlock.clauses.nodes
         let defaultIndex = clauses.findIndex({ clause in clause.kind == .defaultClause })
@@ -1206,7 +1201,7 @@ extension Checker {
         return narrowTypeByDiscriminant(t, access, { t in narrowTypeBySwitchOnDiscriminant(t, data) })
     }
 
-    func getTypeAtFlowBranchLabel(_ f: FlowState!, _ flow: FlowNode, _ antecedents: FlowList) -> FlowType {
+    func getTypeAtFlowBranchLabel(_ f: FlowState, _ flow: FlowNode, _ antecedents: FlowList) -> FlowType {
         let antecedentStart = antecedentTypes.count
         var subtypeReduction = false
         var seenIncomplete = false
@@ -1269,7 +1264,7 @@ extension Checker {
     // At flow control branch or loop junctions, if the type along every antecedent code path
     // is an evolving array type, we construct a combined evolving array type. Otherwise we
     // finalize all evolving array types.
-    func getUnionOrEvolvingArrayType(_ f: FlowState!, _ types: Slice<Type>, _ subtypeReduction: UnionReduction) -> Type {
+    func getUnionOrEvolvingArrayType(_ f: FlowState, _ types: Slice<Type>, _ subtypeReduction: UnionReduction) -> Type {
         if isEvolvingArrayTypeList(types) {
             return getEvolvingArrayType(getUnionType(types.mapped(getElementTypeOfEvolvingArrayType)))
         }
@@ -1280,7 +1275,7 @@ extension Checker {
         return result
     }
 
-    func getTypeAtFlowLoopLabel(_ f: FlowState!, _ flow: FlowNode) -> FlowType {
+    func getTypeAtFlowLoopLabel(_ f: FlowState, _ flow: FlowNode) -> FlowType {
         if f.refKey == .none {
             f.refKey = getFlowReferenceKey(f)
         }
@@ -1361,7 +1356,7 @@ extension Checker {
         return FlowType(t: result)
     }
 
-    func getTypeAtFlowArrayMutation(_ f: FlowState!, _ flow: FlowNode) -> FlowType {
+    func getTypeAtFlowArrayMutation(_ f: FlowState, _ flow: FlowNode) -> FlowType {
         if f.declaredType == autoType || f.declaredType == autoArrayType {
             let node = flow.node
             var expr: Node = .none
@@ -1393,7 +1388,7 @@ extension Checker {
         return FlowType()
     }
 
-    func getDiscriminantPropertyAccess(_ f: FlowState!, _ expr: Node, _ computedType: Type) -> Node {
+    func getDiscriminantPropertyAccess(_ f: FlowState, _ expr: Node, _ computedType: Type) -> Node {
         // As long as the computed type is a subset of the declared type, we use the full declared type to detect
         // a discriminant property. In cases where the computed type isn't a subset, e.g because of a preceding type
         // predicate narrowing, we use the actual computed type.
@@ -1414,7 +1409,7 @@ extension Checker {
         return .none
     }
 
-    func getCandidateDiscriminantPropertyAccess(_ f: FlowState!, _ expr: Node) -> Node {
+    func getCandidateDiscriminantPropertyAccess(_ f: FlowState, _ expr: Node) -> Node {
         if isBindingPattern(f.reference) || isFunctionExpressionOrArrowFunction(f.reference) || isObjectLiteralMethod(f.reference) {
             // When the reference is a binding pattern or function or arrow expression, we are narrowing a pseudo-reference in
             // getNarrowedTypeOfSymbol. An identifier for a destructuring variable declared in the same binding pattern or
@@ -1599,7 +1594,7 @@ extension Checker {
     // separated by dots). The key consists of the id of the symbol referenced by the
     // leftmost identifier followed by zero or more property names separated by dots.
     // The result is nonDottedNameCacheKey if the reference isn't a dotted name.
-    func getFlowReferenceKey(_ f: FlowState!) -> TypeKey {
+    func getFlowReferenceKey(_ f: FlowState) -> TypeKey {
         var b = TypeKey()
         if writeFlowCacheKey(&b, f.reference, f.declaredType, f.initialType, f.flowContainer) {
             return b
@@ -2442,7 +2437,7 @@ extension Checker {
     }
 
     func isReachableFlowNode(_ flow: FlowNode) -> Bool {
-        let f: FlowState! = getFlowState()
+        let f: FlowState = getFlowState()
         let result = isReachableFlowNodeWorker(f, flow, false)
         putFlowState(f)
         lastFlowNode = flow
@@ -2450,7 +2445,7 @@ extension Checker {
         return result
     }
 
-    func isReachableFlowNodeWorker(_ f: FlowState!, _ flow: FlowNode, _ noCacheCheck: Bool) -> Bool {
+    func isReachableFlowNodeWorker(_ f: FlowState, _ flow: FlowNode, _ noCacheCheck: Bool) -> Bool {
         var flow = flow
         var noCacheCheck = noCacheCheck
         while true {
@@ -2535,13 +2530,13 @@ extension Checker {
     // Return true if the given flow node is preceded by a 'super(...)' call in every possible code path
     // leading to the node.
     func isPostSuperFlowNode(_ flow: FlowNode, _ noCacheCheck: Bool) -> Bool {
-        let f: FlowState! = getFlowState()
+        let f: FlowState = getFlowState()
         let result = isPostSuperFlowNodeWorker(f, flow, noCacheCheck)
         putFlowState(f)
         return result
     }
 
-    func isPostSuperFlowNodeWorker(_ f: FlowState!, _ flow: FlowNode, _ noCacheCheck: Bool) -> Bool {
+    func isPostSuperFlowNodeWorker(_ f: FlowState, _ flow: FlowNode, _ noCacheCheck: Bool) -> Bool {
         var flow = flow
         var noCacheCheck = noCacheCheck
         while true {

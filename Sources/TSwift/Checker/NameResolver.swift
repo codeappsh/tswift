@@ -2,7 +2,7 @@
 ///
 /// The one for suggestions takes names that are close enough, and reports nothing.
 struct NameResolver {
-    unowned let checker: Checker
+    unowned(unsafe) let checker: Checker
     let isForSuggestions: Bool
 
     var compilerOptions: CompilerOptions { checker.compilerOptions }

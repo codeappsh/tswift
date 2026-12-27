@@ -316,6 +316,17 @@ func createSymbolTable(_ symbols: Slice<Symbol>) -> SymbolTable {
     return result
 }
 
+/// Most of what is compared is the same, which takes no checker to tell.
+@inline(__always)
+private func inOrderOfDeclaration(_ first: Symbol, _ second: Symbol) -> Int {
+    first == second ? 0 : Checker.current.compareSymbols(first, second)
+}
+
+@inline(__always)
+private func inOrderOfDeclaration(_ first: Node, _ second: Node) -> Int {
+    first == second ? 0 : Checker.current.compareNodes(first, second)
+}
+
 func compareTypes(_ t1: Type, _ t2: Type) -> Int {
     if t1 == t2 {
         return 0
@@ -355,13 +366,13 @@ func compareTypes(_ t1: Type, _ t2: Type) -> Int {
             }
             // A single instantiation expression can produce multiple types for union constituents,
             // so compare their source declarations before comparing the shared expression node.
-            if case let c = Checker.current.compareNodes(declaration1, declaration2), c != 0 {
+            if case let c = inOrderOfDeclaration(declaration1, declaration2), c != 0 {
                 return c
             }
-            if case let c = Checker.current.compareNodes(t1.node, t2.node), c != 0 {
+            if case let c = inOrderOfDeclaration(t1.node, t2.node), c != 0 {
                 return c
             }
-        } else if case let c = Checker.current.compareSymbols(t1.symbol, t2.symbol), c != 0 {
+        } else if case let c = inOrderOfDeclaration(t1.symbol, t2.symbol), c != 0 {
             return c
         }
         // When object types have the same or no symbol, order by kind. We order type references before other kinds.
@@ -382,7 +393,7 @@ func compareTypes(_ t1: Type, _ t2: Type) -> Int {
                 }
             } else {
                 // Deferred type references with the same target are ordered by the source location of the reference.
-                if case let c = Checker.current.compareNodes(r1.node, r2.node), c != 0 {
+                if case let c = inOrderOfDeclaration(r1.node, r2.node), c != 0 {
                     return c
                 }
                 // Instantiations of the same deferred type reference are ordered by their associated type mappers
@@ -453,7 +464,7 @@ func compareTypes(_ t1: Type, _ t2: Type) -> Int {
         }
     } else if t1.flags.has(.enum | .enumLiteral | .uniqueESSymbol) {
         // Enum members are ordered by their symbol (and thus their declaration order).
-        if case let c = Checker.current.compareSymbols(t1.symbol, t2.symbol), c != 0 {
+        if case let c = inOrderOfDeclaration(t1.symbol, t2.symbol), c != 0 {
             return c
         }
     } else if t1.flags.has(.stringLiteral) {
@@ -480,7 +491,7 @@ func compareTypes(_ t1: Type, _ t2: Type) -> Int {
             return -1
         }
     } else if t1.flags.has(.typeParameter) {
-        if case let c = Checker.current.compareSymbols(t1.symbol, t2.symbol), c != 0 {
+        if case let c = inOrderOfDeclaration(t1.symbol, t2.symbol), c != 0 {
             return c
         }
     } else if t1.flags.has(.index) {
@@ -498,7 +509,7 @@ func compareTypes(_ t1: Type, _ t2: Type) -> Int {
             return c
         }
     } else if t1.flags.has(.conditional) {
-        if case let c = Checker.current.compareNodes(t1.root.node, t2.root.node), c != 0 {
+        if case let c = inOrderOfDeclaration(t1.root.node, t2.root.node), c != 0 {
             return c
         }
         if case let c = compareTypeMappers(t1.mapper, t2.mapper), c != 0 {
@@ -551,7 +562,7 @@ func compareTypeNames(_ t1: Type, _ t2: Type) -> Int {
         return c
     }
     // Keep distinct same-named declarations together before comparing alias arguments or structure.
-    return Checker.current.compareSymbols(s1, s2)
+    return inOrderOfDeclaration(s1, s2)
 }
 
 func getTypeNameSymbol(_ t: Type) -> Symbol {
