@@ -15528,7 +15528,7 @@ extension Checker {
         var exports: SymbolTable = .none
         var typeOnlyExportStarMap: Map<Text, Node> = .none
         var visitedSymbols: Slice<Symbol> = .none
-        var nonTypeOnlyNames = HandleSet<Text>.make()
+        var nonTypeOnlySymbols: Slice<Symbol> = .none
         // The ES6 spec permits export * declarations in a module to circularly reference the module itself. For example,
         // module 'a' can 'export * from "b"' and 'b' can 'export * from "a"' without error.
         func visit(_ symbol: Symbol, _ exportStar: Node, _ isTypeOnly: Bool) -> SymbolTable {
@@ -15536,9 +15536,7 @@ extension Checker {
                 // Add non-type-only names before checking if we've visited this module,
                 // because we might have visited it via an 'export type *', and visiting
                 // again with 'export *' will override the type-onlyness of its exports.
-                for (name, _) in symbol.exports {
-                    nonTypeOnlyNames.insert(name)
-                }
+                nonTypeOnlySymbols.append(symbol)
             }
             if symbol.isNone || symbol.exports.isNone || visitedSymbols.contains(symbol) {
                 return .none
@@ -15550,10 +15548,13 @@ extension Checker {
             if exportStars.exists {
                 let nestedSymbols = SymbolTable.make()
                 let lookupTable = Map<Text, ExportCollision>.make()
+                // How many names there were after each `export *`, which tells where a name came from first.
+                var nameCounts: [(count: Int, node: Node)] = []
                 for node in exportStars.declarationList {
                     let resolvedModule = resolveExternalModuleName(node, node.moduleSpecifier, false, getTypeFromImportAttributes(getImportAttributes(node)))
                     let exportedSymbols = visit(resolvedModule, node, isTypeOnly || node.isTypeOnly)
-                    extendExportSymbols(nestedSymbols, exportedSymbols, lookupTable, node)
+                    extendExportSymbols(nestedSymbols, exportedSymbols, lookupTable, node, nameCounts)
+                    nameCounts.append((nestedSymbols.count, node))
                 }
                 for (id, s) in lookupTable {
                     // It's not an error if the file with multiple `export *`s with duplicate names exports a member with that name itself
@@ -15564,7 +15565,7 @@ extension Checker {
                         addDiagnostic(createDiagnosticForNode(node, .module_0_has_already_exported_a_member_named_1_Consider_explicitly_re_exporting_to_resolve_the_ambiguity, [.string(s.specifierText), .string(id)]))
                     }
                 }
-                extendExportSymbols(symbols, nestedSymbols, .none, .none)
+                extendExportSymbols(symbols, nestedSymbols, .none, .none, [])
             }
             if exportStar.exists && exportStar.isTypeOnly {
                 if typeOnlyExportStarMap.isNone {
@@ -15600,8 +15601,12 @@ extension Checker {
                 }
             }
         }
-        for name in nonTypeOnlyNames.keys {
-            typeOnlyExportStarMap.remove(name)
+        if typeOnlyExportStarMap.exists {
+            for symbol in nonTypeOnlySymbols {
+                for (name, _) in symbol.exports {
+                    typeOnlyExportStarMap.remove(name)
+                }
+            }
         }
         return (exports, typeOnlyExportStarMap)
     }
@@ -15610,21 +15615,20 @@ extension Checker {
      * Extends one symbol table with another while collecting information on name collisions for error message generation into the `lookupTable` argument
      * Not passing `lookupTable` and `exportNode` disables this collection, and just extends the tables
      */
-    func extendExportSymbols(_ target: SymbolTable, _ source: SymbolTable, _ lookupTable: Map<Text, ExportCollision>, _ exportNode: Node) {
-        let specifierText = lookupTable.exists && exportNode.exists ? getTextOfNode(exportNode.moduleSpecifier) : .none
+    func extendExportSymbols(_ target: SymbolTable, _ source: SymbolTable, _ lookupTable: Map<Text, ExportCollision>, _ exportNode: Node, _ nameCounts: [(count: Int, node: Node)]) {
         for (id, sourceSymbol) in source {
             if id == SymbolName.default {
                 continue
             }
-            let targetSymbol = target[id]
-            if targetSymbol.isNone {
+            let position = target.position(of: id)
+            if position < 0 {
                 target.set(id, sourceSymbol)
-                if lookupTable.exists && exportNode.exists {
-                    lookupTable[id] = ExportCollision.make(specifierText: specifierText)
+            } else if lookupTable.exists && exportNode.exists && resolveSymbol(target.symbol(at: position)) != resolveSymbol(sourceSymbol) {
+                if lookupTable[id].isNone {
+                    let first = nameCounts.first { position < $0.count }?.node ?? exportNode
+                    lookupTable[id] = ExportCollision.make(specifierText: getTextOfNode(first.moduleSpecifier))
                 }
-            } else if lookupTable.exists && exportNode.exists && resolveSymbol(targetSymbol) != resolveSymbol(sourceSymbol) {
-                let s = lookupTable[id]
-                s.exportsWithDuplicate.append(exportNode)
+                lookupTable[id].exportsWithDuplicate.append(exportNode)
             }
         }
     }
@@ -24613,6 +24617,8 @@ extension Checker {
         var lastType: Type = .none
         for t in sourceTypes {
             if t != lastType {
+                let start = types.count
+                defer { types = types.mergingSortedEnd(from: start) }
                 if t.flags.has(.union) {
                     let u = t
                     if t.alias.exists || u.origin.exists {
@@ -24626,19 +24632,6 @@ extension Checker {
                 }
                 lastType = t
             }
-        }
-        if types.count >= 2 {
-            // Sort and deduplicate types
-            types.sort(compareTypes)
-            var unique = 1
-            for t in types.dropFirst(1) {
-                if t != types[unique - 1] {
-                    types[unique] = t
-                    unique += 1
-                }
-            }
-            types.dropFirst(unique).removeAll()
-            types = types.prefix(unique)
         }
         return (types, includes)
     }

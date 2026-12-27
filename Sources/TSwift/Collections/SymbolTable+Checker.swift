@@ -22,13 +22,5 @@ extension SymbolTable {
         return result
     }
 
-    func cloned() -> SymbolTable {
-        if isNone { return .none }
-        let copy = SymbolTable.make()
-        for position in 0..<count {
-            let symbol = symbol(at: position)
-            copy.set(name(at: position), symbol)
-        }
-        return copy
-    }
+    func cloned() -> SymbolTable { isNone ? .none : copied(to: CurrentArena.allocate(slots: slotCount)) }
 }

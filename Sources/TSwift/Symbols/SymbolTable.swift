@@ -94,6 +94,26 @@ struct SymbolTable: Hashable, Sendable, Sequence {
         if capacity > Self.scanLimit { rebuildIndex(capacity, in: &arena) }
     }
 
+    // MARK: Copies
+
+    /// How many slots a copy takes.
+    var slotCount: Int { Self.headerSlots + capacity * (index == 0 ? 2 : 4) }
+
+    /// Copies the parts as they are, one behind the other, which takes no hashing.
+    func copied(to handle: UInt32) -> SymbolTable {
+        let (capacity, count) = (capacity, count)
+        let entries = handle &+ UInt32(Self.headerSlots)
+        Heap.pointer(handle).copyMemory(from: Heap.pointer(raw), byteCount: Self.headerSlots * 4)
+        Heap.pointer(entries).copyMemory(from: Heap.pointer(self.entries), byteCount: count * 8)
+        Heap.store(handle, 2, entries)
+        if index != 0 {
+            let copy = entries &+ UInt32(capacity * 2)
+            Heap.pointer(copy).copyMemory(from: Heap.pointer(index), byteCount: capacity * 8)
+            Heap.store(handle, 3, copy)
+        }
+        return SymbolTable(raw: handle)
+    }
+
     // MARK: Hash index: positions plus one, in twice as many slots as there can be entries
 
     private func rebuildIndex(_ capacity: Int, in arena: inout Arena) {
