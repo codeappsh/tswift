@@ -103,9 +103,6 @@ extension Checker {
         return resolveName(location, name, meaning, nil, true, excludeGlobals)
     }
 
-    func compareSymbols(_ s1: Symbol, _ s2: Symbol) -> Int {
-        return compareSymbols(s1, s2)
-    }
 }
 
 func isTupleTypeTarget(_ t: Type) -> Bool {

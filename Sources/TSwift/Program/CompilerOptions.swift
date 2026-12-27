@@ -3,6 +3,9 @@ final class CompilerOptions {
     /// Reading any text, even an empty one, needs the heap to be there.
     init() { _ = InternTable.shared }
 
+    /// Holds the lists.
+    let memory = ProgramMemory()
+
     var allowJs: Tristate = .unknown
     var allowArbitraryExtensions: Tristate = .unknown
     var allowImportingTsExtensions: Tristate = .unknown

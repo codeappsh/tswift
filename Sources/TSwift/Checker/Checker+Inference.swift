@@ -38,6 +38,7 @@ extension Checker {
     private func comparerIndex(_ compareTypes: TypeComparer?) -> Int {
         if comparers.isEmpty { comparers.append(compareTypesAssignableWorker) }
         guard let compareTypes else { return 0 }
-        return withoutActuallyEscaping(compareTypes) { comparers.append($0); return comparers.count - 1 }
+        comparers.append(compareTypes)
+        return comparers.count - 1
     }
 }

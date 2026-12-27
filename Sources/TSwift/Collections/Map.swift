@@ -53,9 +53,12 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
         Heap.store(raw, 0, UInt32(truncatingIfNeeded: count &- 1))
     }
 
+    /// Keeps the room for what comes next.
     func removeAll() {
-        if isNone { return }
-        for slot in 0..<5 { Heap.store(raw, slot, 0) }
+        if used == 0 { return }
+        Heap.store(raw, 0, 0)
+        Heap.store(raw, 1, 0)
+        if index != 0 { Heap.pointer(index).initializeMemory(as: UInt32.self, repeating: 0, count: indexSize) }
     }
 
     // MARK: Entries

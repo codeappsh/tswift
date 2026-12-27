@@ -2,7 +2,7 @@ extension Checker {
     func getInferenceState() -> InferenceState {
         var n = freeinferenceState
         if n.isNone {
-            n = InferenceState.make()
+            n = InferenceState.make(visited: .make())
         }
         freeinferenceState = n.next
         return n
@@ -310,7 +310,8 @@ extension Checker {
     // such that we would go on inferring forever, even though we would never infer
     // between the same pair of types.
     func invokeOnce(_ n: InferenceState, _ source: Type, _ target: Type, _ action: (Checker?, InferenceState, Type, Type) -> Void) {
-        let key = TypeKey()
+        let priority = UInt64(n.priority.raw) << 2 | (n.contravariant ? 2 : 0) | (n.bivariant ? 1 : 0)
+        let key = TypeKey(source, target, priority)
         if case let (status, ok) = n.visited.lookup(key), ok {
             n.inferencePriority = min(n.inferencePriority, status)
             return

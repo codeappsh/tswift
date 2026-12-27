@@ -1290,7 +1290,7 @@ extension Checker {
         symbols.sort(compareSymbols)
     }
 
-    func compareSymbolsWorker(_ s1: Symbol, _ s2: Symbol) -> Int {
+    func compareSymbols(_ s1: Symbol, _ s2: Symbol) -> Int {
         if s1 == s2 {
             return 0
         }

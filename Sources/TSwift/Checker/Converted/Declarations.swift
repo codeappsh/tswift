@@ -710,16 +710,11 @@ struct MemberInfo: Handle {
     }
 }
 
-final class TypeResolution {
-    var target = Entity()
-    var propertyName: TypeSystemPropertyName = .none
-    var result: Bool = false
-
-    init(target: Entity = Entity(), propertyName: TypeSystemPropertyName = .none, result: Bool = false) {
-        self.target = target
-        self.propertyName = propertyName
-        self.result = result
-    }
+/// A type that is being worked out, for finding circles.
+struct TypeResolution {
+    let target: Entity
+    let propertyName: TypeSystemPropertyName
+    var result: Bool
 }
 
 struct ContextualInfo {
@@ -2161,7 +2156,6 @@ final class Checker {
     var compilerOptions: CompilerOptions!
     var files: Slice<SourceFileNode> = .none
     var fileIndexMap: Map<SourceFileNode, Int> = .none
-    var compareSymbols: ((Symbol, Symbol) -> Int)!
     var totalInstantiationCount: UInt32 = 0
     var instantiationCount: UInt32 = 0
     var memberLayoutCount: UInt32 = 0
@@ -2438,6 +2432,8 @@ final class Checker {
     var packagesMap: Map<Text, Bool> = .none
     var activeMappers: Slice<Mapper> = .none
     var activeTypeMappersCaches: Slice<Map<TypeKey, Type>> = .none
+    /// Empty ones to use again.
+    var spareTypeMapperCaches: Slice<Map<TypeKey, Type>> = .none
     var ambientModules: Slice<Symbol> = .none
     var withinUnreachableCode: Bool = false
     var reportedUnreachableNodes: HandleSet<Node> = .none

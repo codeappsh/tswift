@@ -21,7 +21,7 @@ extension CompilerOptions {
         case .text(let path): self[keyPath: path] = Text(value)
         case .list(let path):
             let items = value.split(separator: ",").map { Text($0.split(whereSeparator: \.isWhitespace).joined(separator: " ")) }
-            self[keyPath: path] = Slice(items)
+            self[keyPath: path] = memory.use { Slice(items) }
             if name.lowercased() == "lib" { hasLib = true }
         case .number(let path):
             guard let number = Int(value) else { return false }

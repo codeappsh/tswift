@@ -713,7 +713,7 @@ func isConflictingPrivateProperty(_ prop: Symbol) -> Bool {
 // a nonzero high half with overwhelming probability, so the two kinds do not collide.
 func getActiveMapperCacheKey(_ t: Type, _ alias: TypeAlias) -> TypeKey {
     if alias.isNone {
-        return TypeKey()
+        return TypeKey(value: UInt64(t.raw))
     }
     var b = TypeKey()
     b.add(t)
@@ -835,7 +835,7 @@ func getNumberLiteralValue(_ t: Type) -> Double {
 }
 
 func getBigIntLiteralValue(_ t: Type) -> BigIntText {
-    return (t.value as! BigIntText)
+    return t.value.bigInt
 }
 
 func getBooleanLiteralValue(_ t: Type) -> Bool {
@@ -1180,8 +1180,7 @@ extension Checker {
         compilerOptions = program.options
         files = program.sourceFiles
         fileIndexMap = createFileIndexMap(files)
-        compareSymbols = compareSymbolsWorker  // Closure optimization
-                languageVersion = compilerOptions.getEmitScriptTarget()
+        languageVersion = compilerOptions.getEmitScriptTarget()
         moduleKind = compilerOptions.getEmitModuleKind()
         moduleResolutionKind = compilerOptions.getModuleResolutionKind()
         legacyDecorators = compilerOptions.experimentalDecorators == .true
@@ -8720,7 +8719,7 @@ extension Checker {
         let isJsxOpeningOrSelfClosingElement = isJsxOpeningLikeElement(node)
         let isInstanceof = node.kind == .binaryExpression
         let reportErrors = !isInferencePartiallyBlocked && candidatesOutArray == nil
-        var s: CallState = .none
+        let s = CallState.make()
         s.node = node
         if !isDecorator && !isInstanceof && !isSuperCall(node) && !(node.kind == .jsxOpeningFragment) {
             s.typeArguments = node.typeArguments.nodes
@@ -10882,7 +10881,7 @@ extension Checker {
     }
 
     func checkSyntheticExpression(_ node: Node) -> Type {
-        let t = (node.asSyntheticExpression.type as! Type)
+        let t = Type(raw: node.asSyntheticExpression.type)
         if node.asSyntheticExpression.isSpread {
             return getIndexedAccessType(t, numberType)
         }
@@ -17804,15 +17803,14 @@ extension Checker {
     func popTypeResolution() -> Bool {
         let lastIndex = typeResolutions.count - 1
         let result = typeResolutions[lastIndex].result
-        typeResolutions[lastIndex] = TypeResolution()  // Clear the last entry to avoid memory leaks
-        typeResolutions.removeLast(typeResolutions.count - lastIndex)
+        typeResolutions.removeLast()
         return result
     }
 
     func findResolutionCycleStartIndex(_ target: Entity, _ propertyName: TypeSystemPropertyName) -> Int {
         var i = typeResolutions.count - 1
         while i >= resolutionStart {
-            let resolution: TypeResolution! = typeResolutions[i]
+            let resolution = typeResolutions[i]
             if typeResolutionHasProperty(resolution) {
                 return -1
             }
@@ -17824,28 +17822,28 @@ extension Checker {
         return -1
     }
 
-    func typeResolutionHasProperty(_ r: TypeResolution!) -> Bool {
+    func typeResolutionHasProperty(_ r: TypeResolution) -> Bool {
         switch r.propertyName {
         case .type:
-            return valueSymbolLinks.get((r.target as! Symbol)).resolvedType.exists
+            return valueSymbolLinks.get(r.target.symbol).resolvedType.exists
         case .declaredType:
-            return typeAliasLinks.get((r.target as! Symbol)).declaredType.exists
+            return typeAliasLinks.get(r.target.symbol).declaredType.exists
         case .resolvedTypeArguments:
-            return (r.target as! Type).typeArguments.exists
+            return r.target.type.typeArguments.exists
         case .resolvedBaseTypes:
-            return (r.target as! Type).baseTypesResolved
+            return r.target.type.baseTypesResolved
         case .resolvedBaseConstructorType:
-            return (r.target as! Type).baseConstructorType.exists
+            return r.target.type.baseConstructorType.exists
         case .resolvedReturnType:
-            return (r.target as! Signature).returnType.exists
+            return r.target.signature.returnType.exists
         case .resolvedBaseConstraint:
-            return (r.target as! Type).baseConstraint.exists
+            return r.target.type.baseConstraint.exists
         case .initializerIsUndefined:
-            return nodeLinks.get((r.target as! Node)).flags.has(.initializerIsUndefinedComputed)
+            return nodeLinks.get(r.target.node).flags.has(.initializerIsUndefinedComputed)
         case .writeType:
-            return valueSymbolLinks.get((r.target as! Symbol)).writeType.exists
+            return valueSymbolLinks.get(r.target.symbol).writeType.exists
         case .aliasTarget:
-            return aliasSymbolLinks.get((r.target as! Symbol)).aliasTarget.exists
+            return aliasSymbolLinks.get(r.target.symbol).aliasTarget.exists
         default:
             break
         }
@@ -18644,7 +18642,7 @@ extension Checker {
         var baseConstraints = typeParameters.mapped({ tp in instantiateType(tp, baseConstraintMapper) })
         // Run the immediate constraint mapper N-1 times so non-circular interdependent type parameters
         // resolve to their external dependencies without adding an extra expansion step for self-recursive constraints.
-        for _ in 0..<(typeParameters.count - 1) {
+        for _ in 0..<max(0, typeParameters.count - 1) {
             baseConstraints = instantiateTypes(baseConstraints, baseConstraintMapper)
         }
         // and then apply a type eraser to remove any remaining circularly dependent type parameters
@@ -21292,22 +21290,17 @@ extension Checker {
 
     func pushActiveMapper(_ mapper: Mapper) {
         activeMappers.append(mapper)
-        let lastIndex = activeTypeMappersCaches.count
-        if activeTypeMappersCaches.capacity > lastIndex {
-            // The cap may contain an empty cache from popActiveMapper; reuse it.
-            activeTypeMappersCaches = activeTypeMappersCaches.prefix(lastIndex + 1)
-        } else {
-            activeTypeMappersCaches.append(Map<TypeKey, Type>.make())
-        }
+        let spare = spareTypeMapperCaches.last
+        if spare.exists { spareTypeMapperCaches.removeLast() }
+        activeTypeMappersCaches.append(spare.or(.make()))
     }
 
     func popActiveMapper() {
-        activeMappers[activeMappers.count - 1] = .none
         activeMappers.removeLast()
-        // Clear the cache, but leave it in the list for later reuse.
-        let lastIndex = activeTypeMappersCaches.count - 1
-        activeTypeMappersCaches[lastIndex].removeAll()
-        activeTypeMappersCaches.removeLast(activeTypeMappersCaches.count - lastIndex)
+        let cache = activeTypeMappersCaches.last
+        cache.removeAll()
+        activeTypeMappersCaches.removeLast()
+        spareTypeMapperCaches.append(cache)
     }
 
     func findActiveMapper(_ mapper: Mapper) -> Int {
@@ -21779,11 +21772,11 @@ extension Checker {
             }
             if modifiers.has(.includeOptional) {
                 if flags.has(.required) {
-                    newElementInfos[i].flags = .optional
+                    newElementInfos[i] = TupleElement.make(flags: .optional, labeledDeclaration: newElementInfos[i].labeledDeclaration)
                 }
             } else if modifiers.has(.excludeOptional) {
                 if flags.has(.optional) {
-                    newElementInfos[i].flags = .required
+                    newElementInfos[i] = TupleElement.make(flags: .required, labeledDeclaration: newElementInfos[i].labeledDeclaration)
                 }
             }
             newElementTypes[i] = mapped
@@ -28002,7 +27995,7 @@ extension Checker {
                 // and the argument are ...x forms.
                 var spreadType: Type = .none
                 if arg.kind == .syntheticExpression {
-                    spreadType = (arg.asSyntheticExpression.type as! Type)
+                    spreadType = Type(raw: arg.asSyntheticExpression.type)
                 } else {
                     spreadType = checkExpressionWithContextualType(arg.expression, restType, context, checkMode)
                 }
@@ -28020,11 +28013,11 @@ extension Checker {
         for i in index..<max(index, argCount) {
             let arg = args[i]
             var t: Type = .none
-            var info: TupleElement = .none
+            let info = TupleElement.make()
             if isSpreadArgument(arg) {
                 var spreadType: Type = .none
                 if arg.kind == .syntheticExpression {
-                    spreadType = (arg.asSyntheticExpression.type as! Type)
+                    spreadType = Type(raw: arg.asSyntheticExpression.type)
                 } else {
                     spreadType = checkExpression(arg.expression)
                 }
@@ -30637,9 +30630,10 @@ extension TupleNormalizer {
             }
         }
         // Turn optional elements preceding the last required element into required elements
-        for i in 0..<lastRequiredIndex {
+        for i in 0..<max(0, lastRequiredIndex) {
             if infos[i].flags.has(.optional) {
-                infos[i].flags = .required
+                // The record may belong to another tuple too.
+                infos[i] = TupleElement.make(flags: .required, labeledDeclaration: infos[i].labeledDeclaration)
             }
         }
         if firstRestIndex >= 0 && firstRestIndex < lastOptionalOrRestIndex {

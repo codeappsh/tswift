@@ -20,6 +20,11 @@ struct TypeKey: Hashable, Sendable {
     /// Long texts are not interned, so only their contents say whether they are the same.
     @inline(__always) mutating func add(_ text: Text) { add(text.raw & 1 == 0 ? text.raw : text.hash) }
 
+    /// For two types and a few flags.
+    init(_ first: Type, _ second: Type, _ flags: UInt64) {
+        value = TextHash.mix(value ^ (UInt64(first.raw) << 32 | UInt64(second.raw)), 0xe703_7ed1_a0b4_28db ^ flags)
+    }
+
     init(of name: StaticString) { self.init(); add(Text(name.description)) }
     init(value: UInt64 = 0xa076_1d64_78bd_642f) { self.value = value }
 
