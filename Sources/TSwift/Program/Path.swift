@@ -1,3 +1,5 @@
+import Darwin
+
 /// Paths as strings, with `/` between their parts.
 enum Path {
     static func isAbsolute(_ path: String) -> Bool { path.utf8.first == UInt8(ascii: "/") }
@@ -15,11 +17,36 @@ enum Path {
 
     static func normalize(_ path: String) -> String {
         if isNormal(path) { return path }
-        var parts: [Substring] = []
-        for part in path.replacing("\\", with: "/").split(separator: "/") where part != "." {
-            if part == ".." { _ = parts.popLast() } else { parts.append(part) }
+        var path = path
+        return path.withUTF8 { source in
+            String(unsafeUninitializedCapacity: source.count + 1) { normalize(source, into: $0) }
         }
-        return "/" + parts.joined(separator: "/")
+    }
+
+    /// Copies one part after the other, and goes back over the last one for `..`. Returns how long the result is.
+    private static func normalize(_ source: UnsafeBufferPointer<UInt8>, into target: UnsafeMutableBufferPointer<UInt8>) -> Int {
+        let (slash, dot) = (UInt8(ascii: "/"), UInt8(ascii: "."))
+        func isSlash(_ byte: UInt8) -> Bool { byte == slash || byte == UInt8(ascii: "\\") }
+        var (count, start) = (0, 0)
+        while start < source.count {
+            var end = start
+            while end < source.count, !isSlash(source[end]) { end += 1 }
+            let length = end - start
+            if length == 2, source[start] == dot, source[start + 1] == dot {
+                while count > 0 {
+                    count -= 1
+                    if target[count] == slash { break }
+                }
+            } else if length > 0, length != 1 || source[start] != dot {
+                target[count] = slash
+                for index in 0..<length { target[count + 1 + index] = source[start + index] }
+                count += length + 1
+            }
+            start = end + 1
+        }
+        if count > 0 { return count }
+        target[0] = slash
+        return 1
     }
 
     /// Most paths need no work. Looks for `//`, `/.` and what is not a slash but means one.
@@ -47,6 +74,27 @@ enum Path {
     static func relative(_ path: String, below folder: String) -> String? {
         let start = folder.hasSuffix("/") ? folder : folder + "/"
         return path.hasPrefix(start) ? String(path.dropFirst(start.count)) : nil
+    }
+
+    static func isInPackages(_ path: String) -> Bool { startOfPackage(path) != nil }
+
+    /// Where the name of the innermost package in a path starts, if it is in `node_modules`.
+    static func startOfPackage(_ path: String) -> String.Index? {
+        let folder: StaticString = "/node_modules/"
+        let length = folder.utf8CodeUnitCount
+        let bytes = path.utf8
+        // Every slash but the last few characters could be the one after the name.
+        let offset = bytes.withContiguousStorageIfAvailable { bytes -> Int? in
+            guard bytes.count >= length, let start = bytes.baseAddress else { return nil }
+            var end = bytes.count
+            while end >= length {
+                if start[end - 1] == UInt8(ascii: "/"), memcmp(start + end - length, folder.utf8Start, length) == 0 { return end }
+                end -= 1
+            }
+            return nil
+        }
+        guard let offset else { return startOfPackage(String(decoding: Array(bytes), as: UTF8.self)) }
+        return offset.map { bytes.index(bytes.startIndex, offsetBy: $0) }
     }
 
     static func hasExtension(_ path: String) -> Bool { fileName(of: path).utf8.contains(UInt8(ascii: ".")) }

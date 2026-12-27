@@ -19,6 +19,8 @@ final class PackageInfo: Sendable {
     let peerDependencies: [String]
     /// Where the files for this version of TypeScript are, from `typesVersions`.
     let versionPaths: PathMapping?
+    /// The versions of the peers, once they have been looked up.
+    private let knownPeers = Mutex<String?>(nil)
 
     /// A file that cannot be read counts as an empty one.
     init(directory: String, _ json: JSONValue?) {
@@ -35,6 +37,15 @@ final class PackageInfo: Sendable {
         imports = json?["imports"]
         peerDependencies = json?["peerDependencies"]?.members?.map(\.name).sorted() ?? []
         versionPaths = json?["typesVersions"].flatMap(Self.versionPaths)
+    }
+
+    /// Which versions of other packages this one is used with. `find` is only called the first time.
+    func peers(_ find: () -> String) -> String {
+        if peerDependencies.isEmpty { return "" }
+        if let known = knownPeers.withLock({ $0 }) { return known }
+        let found = find()
+        knownPeers.withLock { $0 = found }
+        return found
     }
 
     /// `exports` and `imports` can say what a package offers only if they have a value.

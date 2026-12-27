@@ -16,43 +16,6 @@ struct FolderEntries: Sendable {
     var folders: [String] = []
 }
 
-/// The files on disk.
-final class DiskFileSystem: FileSystem {
-    private func mode(_ path: String) -> mode_t? {
-        var info = stat()
-        return stat(path, &info) == 0 ? info.st_mode & S_IFMT : nil
-    }
-
-    func fileExists(_ path: String) -> Bool { mode(path) == S_IFREG }
-    func directoryExists(_ path: String) -> Bool { mode(path) == S_IFDIR }
-    func read(_ path: String) -> SourceText? { SourceText(path: path) }
-
-    func entries(in path: String) -> FolderEntries {
-        guard let directory = opendir(path) else { return FolderEntries() }
-        defer { closedir(directory) }
-        var entries = FolderEntries()
-        while let entry = readdir(directory) {
-            let name = withUnsafePointer(to: &entry.pointee.d_name) {
-                $0.withMemoryRebound(to: CChar.self, capacity: Int(NAME_MAX)) { String(cString: $0) }
-            }
-            if name == "." || name == ".." { continue }
-            let kind = Int32(entry.pointee.d_type)
-            // Only links have to be followed to know what is there.
-            let isFolder = kind == DT_DIR || kind == DT_LNK && directoryExists("\(path)/\(name)")
-            if isFolder { entries.folders.append(name) } else { entries.files.append(name) }
-        }
-        entries.files.sort()
-        entries.folders.sort()
-        return entries
-    }
-
-    func realPath(_ path: String) -> String {
-        guard let resolved = realpath(path, nil) else { return path }
-        defer { free(resolved) }
-        return String(cString: resolved)
-    }
-}
-
 /// Files that exist in memory only, in front of the files of another file system.
 final class MemoryFileSystem: FileSystem {
     private let files: [String: String]

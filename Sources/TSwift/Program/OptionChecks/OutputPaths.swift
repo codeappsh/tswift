@@ -29,7 +29,7 @@ struct OutputPaths {
     }
 
     private func isEmitted(_ file: ProgramFile, hasFixedDirectory: Bool) -> Bool {
-        if file.source.node.asSourceFile.isDeclarationFile || file.isLibrary || file.path.contains("/node_modules/") { return false }
+        if file.source.node.asSourceFile.isDeclarationFile || file.isLibrary || Path.isInPackages(file.path) { return false }
         if options.noEmitForJsFiles.isTrue && file.source.node.isInJavaScriptFile { return false }
         guard file.isJSON else { return true }
         if options.outDir.isEmpty { return false }

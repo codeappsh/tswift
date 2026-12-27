@@ -82,13 +82,13 @@ extension ModuleSearch {
     private func identity(_ package: PackageInfo?, _ path: String) -> PackageID {
         guard let package, let name = package.name, let version = package.version else { return PackageID() }
         let file = path.hasPrefix(package.directory + "/") ? String(path.dropFirst(package.directory.count + 1)) : ""
-        return PackageID(name: name, version: version, file: file, peers: peers(of: package))
+        return PackageID(name: name, version: version, file: file, peers: package.peers { peers(of: package) })
     }
 
     private func peers(of package: PackageInfo) -> String {
-        if package.peerDependencies.isEmpty { return "" }
-        guard let modules = fileSystem.realPath(package.directory).lastRange(of: "/node_modules/") else { return "" }
-        let folder = fileSystem.realPath(package.directory)[..<modules.upperBound]
+        let directory = fileSystem.realPath(package.directory)
+        guard let start = Path.startOfPackage(directory) else { return "" }
+        let folder = directory[..<start]
         return package.peerDependencies.map { name in
             resolver.packages.info(in: "\(folder)\(name)").map { "+\(name)@\($0.version ?? "")" } ?? ""
         }.joined()

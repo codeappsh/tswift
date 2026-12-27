@@ -16,11 +16,11 @@ enum PackageName {
 
     /// The folder of the package that a file belongs to, if it is in `node_modules`.
     static func directory(of path: String) -> String? {
-        let folder = "/node_modules/"
-        guard let start = path.lastRange(of: folder)?.upperBound else { return nil }
-        let isScoped = path[start...].hasPrefix("@")
-        guard var end = path[start...].firstIndex(of: "/") else { return String(path[..<path.index(before: start)]) }
-        if isScoped, let next = path[path.index(after: end)...].firstIndex(of: "/") { end = next }
+        guard let start = Path.startOfPackage(path) else { return nil }
+        let (bytes, slash) = (path.utf8, UInt8(ascii: "/"))
+        let isScoped = bytes[start...].first == UInt8(ascii: "@")
+        guard var end = bytes[start...].firstIndex(of: slash) else { return String(path[..<bytes.index(before: start)]) }
+        if isScoped, let next = bytes[bytes.index(after: end)...].firstIndex(of: slash) { end = next }
         return String(path[..<end])
     }
 }
@@ -33,8 +33,4 @@ struct PackageID: Hashable, Sendable {
     var file = ""
     /// The versions of the packages it is used with.
     var peers = ""
-}
-
-extension StringProtocol {
-    func lastRange(of other: String) -> Range<Index>? { ranges(of: other).last }
 }

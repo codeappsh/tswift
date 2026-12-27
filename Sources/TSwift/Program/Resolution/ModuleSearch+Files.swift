@@ -29,7 +29,15 @@ extension ModuleSearch {
         ".d.ts", ".d.mts", ".d.cts", ".mjs", ".mts", ".cjs", ".cts", ".ts", ".js", ".tsx", ".jsx", ".json",
     ]
 
-    static func knownExtension(_ path: String) -> String? { knownExtensions.first { path.hasSuffix($0) } }
+    static func knownExtension(_ path: String) -> String? {
+        let bytes = path.utf8
+        // None is longer than six characters.
+        guard let dot = bytes.suffix(6).lastIndex(of: UInt8(ascii: ".")) else { return nil }
+        let last = String(path[dot...])
+        guard knownExtensions.contains(last) else { return nil }
+        let isDeclaration = last.hasSuffix("ts") && bytes[..<dot].suffix(2).elementsEqual(".d".utf8)
+        return isDeclaration && last != ".tsx" ? ".d" + last : last
+    }
 
     static func splitExtension(_ path: String) -> (stem: String, fileExtension: String)? {
         if let known = knownExtension(path) { return (String(path.dropLast(known.count)), known) }

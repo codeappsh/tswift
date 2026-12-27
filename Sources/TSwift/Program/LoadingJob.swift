@@ -136,7 +136,7 @@ final class LoadingJob: @unchecked Sendable {
         let scope = resolver.packageScope(of: path)
         let resolution = loader.options.getModuleResolutionKind()
         let saysItself = name.hasExtension(among: [FileExtension.mts, FileExtension.cts, FileExtension.mjs, FileExtension.cjs])
-        let counts = !saysItself && resolution >= .node16 && resolution <= .nodeNext || path.contains("/node_modules/")
+        let counts = !saysItself && resolution >= .node16 && resolution <= .nodeNext || Path.isInPackages(path)
         let type = counts ? Text(scope?.type ?? "") : .none
         return SourceFileMetaData(packageJsonType: type, packageJsonDirectory: Text(scope?.directory ?? ""),
                                   impliedNodeFormat: ModuleFormat.implied(by: name, packageType: type))

@@ -6,7 +6,7 @@ extension ModuleSearch {
         guard name == own || name.hasPrefix(own + "/") else { return nil }
         let rest = name.dropFirst(own.count + 1)
         let place = rest.isEmpty ? "." : "./" + rest
-        if options.getAllowJS(), !directory.contains("/node_modules/") { return searchExports(of: package, kinds, place) }
+        if options.getAllowJS(), !Path.isInPackages(directory) { return searchExports(of: package, kinds, place) }
         return searchExports(of: package, kinds.intersection(.typed), place)
             ?? searchExports(of: package, kinds.subtracting(.typed), place)
     }
@@ -122,7 +122,7 @@ extension ModuleSearch {
     fileprivate mutating func searchSource(of candidate: Candidate, _ entry: String, _ package: PackageInfo, isImport: Bool) -> Found? {
         let outputs = [options.declarationDir, options.outDir].filter { !$0.isEmpty }.map { resolver.absolute($0) }
         let configuration = options.configFilePath.string
-        guard !candidate.isDirectory, !isForConfiguration, !outputs.isEmpty, !candidate.path.contains("/node_modules/"),
+        guard !candidate.isDirectory, !isForConfiguration, !outputs.isEmpty, !Path.isInPackages(candidate.path),
               configuration.isEmpty || configuration.hasPrefix(package.directory == "/" ? "/" : package.directory + "/") else { return nil }
         guard !options.rootDir.isEmpty || !configuration.isEmpty else {
             let message: Message = isImport

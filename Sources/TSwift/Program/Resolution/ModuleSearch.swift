@@ -103,7 +103,7 @@ struct ModuleSearch {
         if let found = searchConfiguredPlaces() { return followingLinks(found) }
         if isRelative {
             let found = search(Candidate(relative: name, in: directory), kinds)
-            return module(found, isExternal: found?.path.contains("/node_modules/") == true)
+            return module(found, isExternal: found.map { Path.isInPackages($0.path) } ?? false)
         }
         if features.contains(.imports), name.hasPrefix("#"), let found = searchImports() { return followingLinks(found) }
         if features.contains(.selfName), let found = searchOwnPackage() { return followingLinks(found) }
@@ -115,7 +115,7 @@ struct ModuleSearch {
 
     private func followingLinks(_ found: Found) -> ResolvedModule {
         var found = found
-        let isExternal = found.path.contains("/node_modules/")
+        let isExternal = Path.isInPackages(found.path)
         if isExternal, found.linkPath.isEmpty, !options.preserveSymlinks.isTrue, !isRelative { follow(&found) }
         return module(found, isExternal: isExternal)
     }
@@ -155,7 +155,7 @@ struct ModuleSearch {
 
     private func types(_ found: Found?) -> ResolvedModule {
         guard var found, found.isResolved else { return module(nil, isExternal: false) }
-        let isExternal = found.path.contains("/node_modules/")
+        let isExternal = Path.isInPackages(found.path)
         if !options.preserveSymlinks.isTrue { follow(&found) }
         return module(found, isExternal: isExternal)
     }

@@ -104,7 +104,7 @@ struct ReferenceFinder {
         let isScript = scripts.contains(module.fileExtension)
         if isScript, !options.getAllowJS() { return false }
         // Packages are seldom written with checking in mind, so their JavaScript is not followed.
-        if isScript, module.isExternalLibrary, options.maxNodeModuleJsDepth == 0, module.fileName.string.contains("/node_modules/") { return false }
+        if isScript, module.isExternalLibrary, options.maxNodeModuleJsDepth == 0, Path.isInPackages(module.fileName.string) { return false }
         return module.problem(options, isInDeclarationFile: source.isDeclarationFile) == nil
     }
 }
