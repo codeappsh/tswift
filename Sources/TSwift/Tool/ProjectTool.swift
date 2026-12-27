@@ -1,0 +1,84 @@
+import Darwin
+
+/// Checks a whole project, for the command-line tool.
+package struct ProjectTool {
+    private let path: String
+    private let threads: Int
+    private let libraryDirectory: String
+
+    /// `path` is the project's folder or its configuration file.
+    package init(path: String, threads: Int, libraryDirectory: String) {
+        let absolute = Path.join(Self.currentDirectory, path)
+        self.path = absolute.hasSuffix(".json") ? absolute : Path.join(absolute, "tsconfig.json")
+        self.threads = threads > 0 ? threads : WorkerThreads.coreCount
+        self.libraryDirectory = Path.join(Self.currentDirectory, libraryDirectory)
+    }
+
+    private static var currentDirectory: String {
+        guard let path = getcwd(nil, 0) else { return "/" }
+        defer { free(path) }
+        return String(cString: path)
+    }
+
+    /// The errors as `tsc --pretty false` writes them, and how long each step took.
+    package func check() -> (errors: String, times: String)? {
+        var clock = StepClock()
+        let fileSystem = DiskFileSystem()
+        guard let configuration = ConfigurationReader.read(path, fileSystem) else { return nil }
+        clock.finish("config")
+        let loader = ProgramLoader(
+            options: configuration.options, fileSystem: fileSystem, directory: configuration.file.folder,
+            libraryDirectory: libraryDirectory, threads: threads)
+        let program = loader.load(configuration.fileNames)
+        clock.finish("load")
+        let found = ProgramChecker.check(program, threads: threads)
+        clock.finish("check")
+        let errors = text(of: syntaxErrors(program) + configuration.diagnostics + program.diagnostics + found)
+        extendLifetime(program)
+        return (errors, "\(program.files.count) files, \(threads) threads: \(clock.summary)")
+    }
+
+    /// The files of the project, in the order they are checked.
+    package func files() -> [String] {
+        let fileSystem = DiskFileSystem()
+        guard let configuration = ConfigurationReader.read(path, fileSystem) else { return [] }
+        let loader = ProgramLoader(
+            options: configuration.options, fileSystem: fileSystem, directory: configuration.file.folder,
+            libraryDirectory: libraryDirectory, threads: threads)
+        return loader.load(configuration.fileNames).files.map(\.path)
+    }
+
+    private func syntaxErrors(_ program: Program) -> [Diagnostic] {
+        program.files.flatMap { $0.source.diagnostics + $0.source.jsDiagnostics }
+    }
+
+    private func text(of diagnostics: [Diagnostic]) -> String {
+        var seen: Set<String> = []
+        return diagnostics.filter { $0.category == .error }.map(line).sorted().filter { seen.insert($0).inserted }.joined()
+    }
+
+    private func line(_ diagnostic: Diagnostic) -> String {
+        let message = "error TS\(diagnostic.code): \(diagnostic.text)\n" + chain(diagnostic.chain, depth: 1)
+        guard diagnostic.file.exists else { return message }
+        let file = diagnostic.file.file
+        let (line, column) = file.lineMap.position(diagnostic.range.pos, in: file.source)
+        let name = Text(file.options.fileName).relative(toDirectory: Text(Self.currentDirectory)).string
+        return "\(name.hasPrefix("./") ? String(name.dropFirst(2)) : name)(\(line + 1),\(column + 1)): \(message)"
+    }
+
+    private func chain(_ diagnostics: [Diagnostic], depth: Int) -> String {
+        diagnostics.map { String(repeating: "  ", count: depth) + $0.text + "\n" + chain($0.chain, depth: depth + 1) }.joined()
+    }
+}
+
+/// Times the steps of a longer job.
+private struct StepClock {
+    private var last = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+    private(set) var summary = ""
+
+    mutating func finish(_ step: String) {
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        summary += "\(summary.isEmpty ? "" : ", ")\(step) \(Double((now - last) / 10_000) / 100) ms"
+        last = now
+    }
+}

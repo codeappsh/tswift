@@ -3,7 +3,9 @@ import TSwift
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 let usage = """
-usage: tswift scan <file>                       print the tokens
+usage: tswift check <project> <libraries> [threads]   check a project, given the folder of the standard library
+       tswift files <project> <libraries>       list the files of a project
+       tswift scan <file>                       print the tokens
        tswift tree <file>                       print the syntax tree
        tswift bindings <file>                   print the symbols and the control flow
        tswift errors <list>                    print the syntax errors of the files named in a list
@@ -38,6 +40,16 @@ case ("bindings", 2): print(ParseTools.dumpBindings(arguments[1]), terminator: "
 case ("cases", 3):
     let runner = CaseRunner(reference: arguments[1])
     for path in lines(of: arguments[2]) { runner.run(path) }
+case ("check", 3), ("check", 4):
+    let threads = arguments.count == 4 ? Int(arguments[3]) ?? 0 : 0
+    let tool = ProjectTool(path: arguments[1], threads: threads, libraryDirectory: arguments[2])
+    guard let (errors, times) = tool.check() else {
+        print("cannot read the configuration of \(arguments[1])")
+        exit(2)
+    }
+    print(errors, terminator: "")
+    fputs(times + "\n", stderr)
+case ("files", 3): ProjectTool(path: arguments[1], threads: 0, libraryDirectory: arguments[2]).files().forEach { print($0) }
 case ("bind-errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1]), fromBinder: true), terminator: "")
 case ("errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1])), terminator: "")
 case ("time", 4), ("time-bind", 4):
