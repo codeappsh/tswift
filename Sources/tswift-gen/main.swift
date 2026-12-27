@@ -16,3 +16,5 @@ try emitDiagnostics(goSource: checkout + "/tsc/internal/diagnostics/diagnostics_
 try emitSyntaxFlags(goAST: checkout + "/tsc/internal/ast").write(to: target + "/AST/Generated/Flags.swift")
 try emitSymbolFlags(goInternal: checkout + "/tsc/internal").write(to: target + "/AST/Generated/SymbolFlags.swift")
 try emitUnicode(checkout).write(to: target + "/Core/Generated/IdentifierRanges.swift")
+try emitCheckerFlags(goInternal: checkout + "/tsc/internal").write(to: target + "/Checker/Generated/CheckerFlags.swift")
+try emitRecords().write(to: target + "/Checker/Generated/Records.swift")

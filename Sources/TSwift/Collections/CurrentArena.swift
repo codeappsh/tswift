@@ -1,0 +1,34 @@
+import Darwin
+
+/// The arena of the checker that runs on this thread. Lists and maps grow in it.
+///
+/// Passing the arena to everything that may add to a list would touch most of the checker. Only the
+/// slow path, where a list is out of room, looks it up.
+enum CurrentArena {
+    private static let key: pthread_key_t = {
+        var key = pthread_key_t()
+        precondition(pthread_key_create(&key, nil) == 0, "TSwift could not reserve thread storage")
+        return key
+    }()
+
+    /// Makes `arena` this thread's arena while `body` runs.
+    static func with<Result>(_ arena: UnsafeMutablePointer<Arena>, _ body: () throws -> Result) rethrows -> Result {
+        let previous = pthread_getspecific(key)
+        pthread_setspecific(key, arena)
+        defer { pthread_setspecific(key, previous) }
+        return try body()
+    }
+
+    /// The handle of `slots` fresh slots with undefined contents.
+    @inline(never)
+    static func allocate(slots: Int) -> UInt32 {
+        guard let arena = pthread_getspecific(key) else { fatalError("No checker is running on this thread") }
+        return Heap.handle(arena.assumingMemoryBound(to: Arena.self).pointee.allocate(slots &* 4))
+    }
+
+    static func allocateZeroed(slots: Int) -> UInt32 {
+        let handle = allocate(slots: slots)
+        Heap.pointer(handle).initializeMemory(as: UInt32.self, repeating: 0, count: slots)
+        return handle
+    }
+}

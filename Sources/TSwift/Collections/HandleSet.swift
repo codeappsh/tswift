@@ -1,0 +1,28 @@
+/// A set in the heap that keeps the order things were added in. It is made when first added to.
+struct HandleSet<Element: MapKey & SlotValue>: SlotValue, Sequence, Sendable {
+    private var map: Map<Element, Bool>
+
+    @inline(__always) init(slot: UInt32) { map = Map(slot: slot) }
+    @inline(__always) var slot: UInt32 { map.slot }
+    @inline(__always) static var none: HandleSet { HandleSet(slot: 0) }
+
+    @inline(__always) var count: Int { map.count }
+    @inline(__always) var isEmpty: Bool { map.isEmpty }
+    @inline(__always) func contains(_ element: Element) -> Bool { map.has(element) }
+    @inline(__always) func remove(_ element: Element) { map.remove(element) }
+
+    /// Returns whether the element is new.
+    @discardableResult
+    mutating func insert(_ element: Element) -> Bool {
+        if map.isNone { map = .make() }
+        let before = map.count
+        map[element] = true
+        return map.count != before
+    }
+
+    struct Iterator: IteratorProtocol {
+        fileprivate var entries: Map<Element, Bool>.Iterator
+        mutating func next() -> Element? { entries.next()?.0 }
+    }
+    func makeIterator() -> Iterator { Iterator(entries: map.makeIterator()) }
+}

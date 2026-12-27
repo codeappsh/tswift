@@ -14,6 +14,7 @@ struct FlagsEmitter {
     }
 
     private mutating func read(_ source: String, _ prefixes: [String]) {
+        var waiting: [(name: String, prefixLength: Int, expression: String, iota: UInt64)] = []
         var iota: UInt64 = 0
         var lastExpression = ""
         for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
@@ -21,15 +22,27 @@ struct FlagsEmitter {
             if code == "const (" { iota = 0; lastExpression = ""; continue }
             guard line.hasPrefix("\t"), let prefix = prefixes.first(where: code.hasPrefix) else { continue }
             let parts = code.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-            let name = String(parts[0].split(separator: " ")[0])
             if parts.count == 2 { lastExpression = parts[1] }
-            var evaluator = Evaluator(tokens: tokenize(lastExpression), values: values, iota: iota)
-            let value = evaluator.expression()
-            values[name] = value
-            order.append((String(name.dropFirst(prefix.count)), value))
+            waiting.append((String(parts[0].split(separator: " ")[0]), prefix.count, lastExpression, iota))
             iota += 1
         }
+        // A constant may use ones declared further down.
+        while !waiting.isEmpty {
+            let before = waiting.count
+            waiting.removeAll { item in
+                let tokens = tokenize(item.expression)
+                guard tokens.allSatisfy({ !isName($0) || values[$0] != nil }) else { return false }
+                var evaluator = Evaluator(tokens: tokens, values: values, iota: item.iota)
+                let value = evaluator.expression()
+                values[item.name] = value
+                order.append((String(item.name.dropFirst(item.prefixLength)), value))
+                return true
+            }
+            precondition(waiting.count < before, "unknown constants in \(waiting.map(\.expression))")
+        }
     }
+
+    private func isName(_ token: String) -> Bool { token.first!.isLetter && token != "iota" }
 
     func emit(to out: inout Output) {
         out.line("struct \(swiftType): FlagSet {")
@@ -130,5 +143,16 @@ func emitSymbolFlags(goInternal directory: String) throws -> Output {
         let source = try String(contentsOfFile: directory + "/" + file, encoding: .utf8)
         FlagsEmitter(goType: type, source: source).emit(to: &out)
     }
+    return out
+}
+
+func emitCheckerFlags(goInternal directory: String) throws -> Output {
+    var out = Output()
+    let types = try String(contentsOfFile: directory + "/checker/types.go", encoding: .utf8)
+    for type in ["TypeFlags", "ObjectFlags", "ElementFlags", "IndexFlags", "AccessFlags", "VarianceFlags",
+                 "ContextFlags", "NodeCheckFlags"] {
+        FlagsEmitter(goType: type, source: types).emit(to: &out)
+    }
+    FlagsEmitter(goType: "SignatureFlags", source: types, prefixes: ["SignatureFlags", "signatureFlags"]).emit(to: &out)
     return out
 }
