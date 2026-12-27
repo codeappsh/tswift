@@ -1517,8 +1517,8 @@ final class ErrorChain {
 }
 
 final class Relater {
-    /// Outlives this. Counting references to it on every step would cost more than some of the steps.
-    unowned(unsafe) let c: Checker
+    /// Strong and never changed, so that calls need not count references to it. `Checker.close` ends the circle.
+    let c: Checker
     var relation: Relation = .none
     var errorNode: Node = .none
     /// Kept alive by `allErrorChains`.
@@ -2295,6 +2295,8 @@ final class Checker {
     var lastFlowNodeReachable: Bool = false
     var flowNodeReachable: Map<FlowNode, Bool> = .none
     var flowNodePostSuper: Map<FlowNode, Bool> = .none
+    /// The `yield`s in the bodies of generators.
+    var yieldExpressions: Map<Node, Slice<Node>> = .none
     var renamedBindingElementsInTypes: Slice<Node> = .none
     var contextualInfos: [ContextualInfo] = .none
     var inferenceContextInfos: [InferenceContextInfo] = .none

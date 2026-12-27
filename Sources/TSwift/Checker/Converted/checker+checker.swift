@@ -529,7 +529,9 @@ func getNodeListKey(_ nodes: Slice<Node>) -> TypeKey {
 }
 
 func isTypeReferenceWithGenericArguments(_ t: Type) -> Bool {
-    return isNonDeferredTypeReference(t) && Checker.current.getTypeArguments(t).some({ t in t.flags.has(.typeParameter) || isTypeReferenceWithGenericArguments(t) })
+    // Without type variables anywhere, which each type remembers, there are none to look for.
+    if !isNonDeferredTypeReference(t) || !Checker.current.couldContainTypeVariables(t) { return false }
+    return Checker.current.getTypeArguments(t).some({ t in t.flags.has(.typeParameter) || isTypeReferenceWithGenericArguments(t) })
 }
 
 func isNonDeferredTypeReference(_ t: Type) -> Bool {
@@ -1321,6 +1323,7 @@ extension Checker {
         flowLoopCache = Map<FlowLoopKey, Type>.make()
         flowNodeReachable = Map<FlowNode, Bool>.make()
         flowNodePostSuper = Map<FlowNode, Bool>.make()
+        yieldExpressions = Map<Node, Slice<Node>>.make()
         subtypeRelation = Relation()
         strictSubtypeRelation = Relation()
         assignableRelation = Relation()
@@ -2066,11 +2069,11 @@ extension Checker {
     func isBlockScopedNameDeclaredBeforeUse(_ declaration: Node, _ usage: Node) -> Bool {
         let declarationFile = declaration.sourceFile
         let useFile = usage.sourceFile
-        let declContainer = getEnclosingBlockScopeContainer(declaration)
         if declarationFile != useFile {
             // nodes are in different files and order cannot be determined
             return true
         }
+        let declContainer = getEnclosingBlockScopeContainer(declaration)
         // deferred usage in a type context is always OK regardless of the usage position:
         if usage.flags.has(.jsDoc) || isInTypeQuery(usage) || isInAmbientOrTypeNode(usage) {
             return true
@@ -11522,12 +11525,17 @@ extension Checker {
 
     func checkPropertyNotUsedBeforeDeclaration(_ prop: Symbol, _ node: Node, _ right: Node) {
         let valueDeclaration = prop.valueDeclaration
-        if valueDeclaration.isNone || node.sourceFile.isDeclarationFile {
+        if valueDeclaration.isNone {
+            return
+        }
+        // Only these two cases can be wrong. Going up to the file, twice, costs more than finding that out.
+        let isInInitializer = isInPropertyInitializerOrClassStaticBlock(node, false)
+        if !isInInitializer && valueDeclaration.kind != .classDeclaration || node.sourceFile.isDeclarationFile {
             return
         }
         var diagnostic: Diagnostic!
         let declarationName = right.text
-        if isInPropertyInitializerOrClassStaticBlock(node, false) && !isOptionalPropertyDeclaration(valueDeclaration) && !(isAccessExpression(node) && isAccessExpression(node.expression)) && !isBlockScopedNameDeclaredBeforeUse(valueDeclaration, right) && !(valueDeclaration.kind == .methodDeclaration && getCombinedModifierFlagsCached(valueDeclaration).has(.static)) && (compilerOptions.getUseDefineForClassFields() || !isPropertyDeclaredInAncestorClass(prop)) {
+        if isInInitializer && !isOptionalPropertyDeclaration(valueDeclaration) && !(isAccessExpression(node) && isAccessExpression(node.expression)) && !isBlockScopedNameDeclaredBeforeUse(valueDeclaration, right) && !(valueDeclaration.kind == .methodDeclaration && getCombinedModifierFlagsCached(valueDeclaration).has(.static)) && (compilerOptions.getUseDefineForClassFields() || !isPropertyDeclaredInAncestorClass(prop)) {
             diagnostic = error(right, .property_0_is_used_before_its_initialization, [.string(declarationName)])
         } else if valueDeclaration.kind == .classDeclaration && !(node.parent.kind == .typeReference) && !valueDeclaration.flags.has(.ambient) && !isBlockScopedNameDeclaredBeforeUse(valueDeclaration, right) {
             diagnostic = error(right, .class_0_used_before_its_declaration, [.string(declarationName)])

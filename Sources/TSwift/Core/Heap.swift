@@ -13,7 +13,7 @@ enum Heap {
 
     @inline(__always)
     static func pointer(_ handle: UInt32) -> UnsafeMutableRawPointer {
-        UnsafeMutableRawPointer(bitPattern: base &+ (UInt(handle) << 2)).unsafelyUnwrapped
+        UnsafeMutableRawPointer(UnsafeMutablePointer<UInt32>(bitPattern: base).unsafelyUnwrapped + Int(handle))
     }
 
     @inline(__always)
@@ -23,11 +23,11 @@ enum Heap {
 
     @inline(__always)
     static func load(_ handle: UInt32, _ slot: Int) -> UInt32 {
-        pointer(handle).load(fromByteOffset: slot << 2, as: UInt32.self)
+        UnsafePointer<UInt32>(bitPattern: base).unsafelyUnwrapped[Int(handle) &+ slot]
     }
 
     @inline(__always)
     static func store(_ handle: UInt32, _ slot: Int, _ value: UInt32) {
-        pointer(handle).storeBytes(of: value, toByteOffset: slot << 2, as: UInt32.self)
+        UnsafeMutablePointer<UInt32>(bitPattern: base).unsafelyUnwrapped[Int(handle) &+ slot] = value
     }
 }

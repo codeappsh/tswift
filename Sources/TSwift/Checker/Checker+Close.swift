@@ -1,6 +1,7 @@
 extension Checker {
     /// Lets go of the functions that hold on to this checker, so that its memory can be freed. It cannot be used after this.
     func close() {
+        freeRelater = nil
         resolveName = nil
         resolveNameForSymbolSuggestion = nil
         getGlobalESSymbolType = nil

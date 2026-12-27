@@ -1064,40 +1064,6 @@ func getSuperContainer(_ node: Node, _ stopOnFunctions: Bool) -> Node {
 }
 
 @discardableResult
-func forEachYieldExpression(_ body: Node, _ visitor: (Node) -> Bool) -> Bool {
-    func traverse(_ node: Node) -> Bool {
-        switch node.kind {
-        case .yieldExpression:
-            if visitor(node) {
-                return true
-            }
-            let operand = node.expression
-            if operand.isNone {
-                return false
-            }
-            return traverse(operand)
-        case .enumDeclaration, .interfaceDeclaration, .moduleDeclaration, .typeAliasDeclaration:
-            break
-        // These are not allowed inside a generator now, but eventually they may be allowed
-        // as local types. Regardless, skip them to avoid the work.
-        default:
-            if node.isFunctionLike {
-                if node.name.exists && node.name.kind == .computedPropertyName {
-                    // Note that we will not include methods/accessors of a class because they would require
-                    // first descending into the class. This is by design.
-                    return traverse(node.name.expression)
-                }
-            } else if !isPartOfTypeNode(node) {
-                // This is the general case, which should include mostly expressions and statements.
-                // Also includes NodeArrays.
-                return node.forEachChild(traverse)
-            }
-        }
-        return false
-    }
-    return traverse(body)
-}
-
 func getEnclosingContainer(_ node: Node) -> Node {
     return findAncestor(node.parent, { n in n.containerFlags.has(.isContainer) })
 }
