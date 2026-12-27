@@ -14,4 +14,5 @@ try emitFactory(schema).write(to: target + "/AST/Generated/NodeFactory+Make.swif
 try emitDiagnostics(goSource: checkout + "/tsc/internal/diagnostics/diagnostics_generated.go")
     .write(to: target + "/Diagnostics/Generated/Messages.swift")
 try emitSyntaxFlags(goAST: checkout + "/tsc/internal/ast").write(to: target + "/AST/Generated/Flags.swift")
+try emitSymbolFlags(goInternal: checkout + "/tsc/internal").write(to: target + "/AST/Generated/SymbolFlags.swift")
 try emitUnicode(checkout).write(to: target + "/Core/Generated/IdentifierRanges.swift")

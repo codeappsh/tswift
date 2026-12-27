@@ -122,3 +122,13 @@ func emitSyntaxFlags(goAST directory: String) throws -> Output {
                  prefixes: ["SubtreeFacts", "Subtree"]).emit(to: &out)
     return out
 }
+
+func emitSymbolFlags(goInternal directory: String) throws -> Output {
+    var out = Output()
+    for (type, file) in [("SymbolFlags", "ast/symbolflags.go"), ("CheckFlags", "ast/checkflags.go"),
+                         ("FlowFlags", "ast/flow.go"), ("ContainerFlags", "binder/binder.go")] {
+        let source = try String(contentsOfFile: directory + "/" + file, encoding: .utf8)
+        FlagsEmitter(goType: type, source: source).emit(to: &out)
+    }
+    return out
+}

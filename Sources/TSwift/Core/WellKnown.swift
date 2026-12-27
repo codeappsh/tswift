@@ -36,6 +36,7 @@ enum WellKnown {
             record.storeBytes(of: TextHash.short(block, count), toByteOffset: 4, as: UInt32.self)
             record.storeBytes(of: UInt32(kind.raw), toByteOffset: 24, as: UInt32.self)
         }
+        SymbolName.writeRecords()
     }
 
     static let keywords: [(StaticString, Kind)] = [

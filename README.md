@@ -9,7 +9,8 @@ Based on TypeScript 7.1.2, commit `715a8bf8d11b6ffac48be74167ea8caefa09e7a7`.
 | Part | State |
 | --- | --- |
 | Scanner and parser | working |
-| Binder, checker, module resolution, language service | not started |
+| Binder | working |
+| Checker, module resolution, language service | not started |
 
 ## Use
 
@@ -24,6 +25,7 @@ As a library: add this folder as a local package and `import TSwift`.
 
 - `Sources/TSwift/Core`: the memory region, text and small helpers.
 - `Sources/TSwift/Scanner`, `Parser`, `AST`, `SourceFile`: source text to syntax tree.
+- `Sources/TSwift/Symbols`, `Binder`: declarations, scopes and control flow.
 - `Sources/TSwift/*/Generated`: written by `tswift-gen` from Microsoft's own tables. Do not edit.
 
 ```bash

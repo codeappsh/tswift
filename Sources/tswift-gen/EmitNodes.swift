@@ -34,9 +34,20 @@ private func swiftType(_ field: Field) -> String {
     case .list: "NodeList"
     case .text: "Text"
     case .flags: "TokenFlags"
-    case .raw: "UInt32"
+    case .raw: binderType(field.name)
     case .kind: "Kind"
     case .bool: "Bool"
+    }
+}
+
+/// What the binder keeps in a node.
+private func binderType(_ name: String) -> String {
+    switch name {
+    case "symbol", "localSymbol": "Symbol"
+    case "locals": "SymbolTable"
+    case "nextContainer": "Node"
+    case _ where name.lowercased().hasSuffix("flownode"): "FlowNode"
+    default: "UInt32"
     }
 }
 
@@ -95,7 +106,9 @@ private func emitFieldLookup(_ layouts: [Layout], _ out: inout Output) {
     out.line("extension Node {")
     for name in fields.keys.sorted() {
         let (type, slots) = fields[name]!
-        out.line("private static func \(name)Slot(_ kind: Kind) -> Int {", indent: 1)
+        // The binder asks whether a kind has a field before setting it.
+        let access = binderType(name) == "UInt32" ? "private static" : "static"
+        out.line("\(access) func \(name)Slot(_ kind: Kind) -> Int {", indent: 1)
         out.line("switch kind {", indent: 2)
         for slot in slots.keys.sorted() { out.line("case \(caseList(slots[slot]!)): \(slot)", indent: 2) }
         out.line("default: 0", indent: 2)

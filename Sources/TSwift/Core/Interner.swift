@@ -13,6 +13,7 @@ final class InternTable: @unchecked Sendable {
         _ = ChunkPool.shared
         for index in 0..<count { (shards + index).initialize(to: Shard()) }
         for index in 0..<WellKnown.keywordCount { insert(WellKnown.text(index)) }
+        for name in SymbolName.all { insert(name) }
     }
 
     private func insert(_ text: Text) {

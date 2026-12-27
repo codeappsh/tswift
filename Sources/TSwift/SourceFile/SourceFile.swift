@@ -84,8 +84,16 @@ final class SourceFile: @unchecked Sendable {
     var nodeCount = 0
     var identifierCount = 0
 
+    // Set by the binder. The tree itself holds the symbols.
+    private(set) var isBound = false
+    private(set) var symbolCount = 0
+    private(set) var bindDiagnostics: [Diagnostic] = []
+    var patternModules: [PatternModule] = []
+    /// Names from `export as namespace`.
+    var globalExports = SymbolTable.none
+
     private(set) lazy var lineMap = LineMap(source)
-    private let chunks: [Chunk]
+    private var chunks: [Chunk]
 
     init(options: ParseOptions, source: SourceText, scriptKind: ScriptKind, node: Node, chunks: [Chunk]) {
         self.options = options
@@ -97,6 +105,14 @@ final class SourceFile: @unchecked Sendable {
     }
 
     deinit { ChunkPool.shared.give(chunks) }
+
+    /// The file now owns the memory of its symbols too.
+    func finishBinding(chunks: [Chunk], symbolCount: Int, diagnostics: [Diagnostic]) {
+        self.chunks += chunks
+        self.symbolCount = symbolCount
+        bindDiagnostics = diagnostics
+        isBound = true
+    }
 
     var statements: NodeList { node.asSourceFile.statements }
     var isExternalModule: Bool { externalModuleIndicator.exists }
@@ -121,11 +137,7 @@ struct LineMap {
 
     /// Zero-based line, and column in UTF-16 units as editors count them.
     func position(_ pos: Int, in source: SourceText) -> (line: Int, column: Int) {
-        var (low, high) = (0, starts.count)
-        while high - low > 1 {
-            let middle = (low + high) / 2
-            if starts[middle] <= pos { low = middle } else { high = middle }
-        }
-        return (low, source.string(starts[low], max(pos, starts[low])).utf16.count)
+        let line = line(of: pos)
+        return (line, source.string(starts[line], max(pos, starts[line])).utf16.count)
     }
 }

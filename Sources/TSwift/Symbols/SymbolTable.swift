@@ -1,0 +1,114 @@
+/// Symbols by name, in the order they were added. A handle to `[count][capacity][entries][index]`.
+///
+/// Entries are pairs of name and symbol, and start right behind the header. Up to 16 are searched
+/// in order. Names are interned, so that is a scan over integers. Larger tables get a hash index.
+struct SymbolTable: Hashable, Sendable, Sequence {
+    var raw: UInt32
+
+    static let none = SymbolTable(raw: 0)
+    private static let headerSlots = 4
+    private static let firstCapacity = 4
+    private static let scanLimit = 16
+
+    @inline(__always) init(raw: UInt32) { self.raw = raw }
+    @inline(__always) var exists: Bool { raw != 0 }
+    @inline(__always) var isNone: Bool { raw == 0 }
+    @inline(__always) var count: Int { Int(Heap.load(raw, 0)) }
+    @inline(__always) private var capacity: Int { Int(Heap.load(raw, 1)) }
+    @inline(__always) private var entries: UInt32 { Heap.load(raw, 2) }
+    @inline(__always) private var index: UInt32 { Heap.load(raw, 3) }
+
+    static func make(in arena: inout Arena) -> SymbolTable {
+        let address = arena.allocate((headerSlots + firstCapacity * 2) * 4)
+        let handle = Heap.handle(address)
+        UnsafeMutableRawPointer(bitPattern: address).unsafelyUnwrapped
+            .storeBytes(of: SIMD4(0, UInt32(firstCapacity), handle &+ UInt32(headerSlots), 0), as: SIMD4<UInt32>.self)
+        return SymbolTable(raw: handle)
+    }
+
+    @inline(__always) func name(at position: Int) -> Text { Text(raw: Heap.load(entries, position &* 2)) }
+    @inline(__always) func symbol(at position: Int) -> Symbol { Symbol(raw: Heap.load(entries, position &* 2 &+ 1)) }
+
+    /// The symbol with this name, or none. Also works on a table that does not exist.
+    subscript(_ name: Text) -> Symbol {
+        let position = find(name)
+        return position < 0 ? .none : symbol(at: position)
+    }
+
+    private func find(_ name: Text) -> Int {
+        let count = count
+        if count > Self.scanLimit { return findInIndex(name) }
+        let entries = entries
+        for position in 0..<count where Text(raw: Heap.load(entries, position &* 2)) == name { return position }
+        return -1
+    }
+
+    func set(_ name: Text, _ symbol: Symbol, in arena: inout Arena) {
+        let position = find(name)
+        if position >= 0 { Heap.store(entries, position * 2 + 1, symbol.raw) } else { add(name, symbol, in: &arena) }
+    }
+
+    /// Adds a name that is known not to be in the table.
+    func add(_ name: Text, _ symbol: Symbol, in arena: inout Arena) {
+        let count = count
+        if count == capacity { grow(in: &arena) }
+        Heap.store(entries, count &* 2, name.raw)
+        Heap.store(entries, count &* 2 &+ 1, symbol.raw)
+        Heap.store(raw, 0, UInt32(truncatingIfNeeded: count &+ 1))
+        if index != 0 { insertInIndex(name, count) }
+    }
+
+    private func grow(in arena: inout Arena) {
+        let (count, old) = (count, entries)
+        let capacity = count * 2
+        let grown = Heap.handle(arena.allocate(capacity * 8))
+        for slot in 0..<count * 2 { Heap.store(grown, slot, Heap.load(old, slot)) }
+        Heap.store(raw, 1, UInt32(capacity))
+        Heap.store(raw, 2, grown)
+        if capacity > Self.scanLimit { rebuildIndex(capacity, in: &arena) }
+    }
+
+    // MARK: Hash index: positions plus one, in twice as many slots as there can be entries
+
+    private func rebuildIndex(_ capacity: Int, in arena: inout Arena) {
+        let size = capacity * 2
+        let handle = Heap.handle(arena.allocate(size * 4))
+        Heap.pointer(handle).initializeMemory(as: UInt32.self, repeating: 0, count: size)
+        Heap.store(raw, 3, handle)
+        for position in 0..<count { insertInIndex(name(at: position), position) }
+    }
+
+    @inline(__always)
+    private static func hash(_ name: Text) -> Int {
+        let value = name.raw & 1 == 0 ? name.raw : name.hash
+        return Int((value &* 0x9E37_79B1) >> 7)
+    }
+
+    private func insertInIndex(_ name: Text, _ position: Int) {
+        let (index, mask) = (index, capacity * 2 - 1)
+        var slot = Self.hash(name) & mask
+        while Heap.load(index, slot) != 0 { slot = (slot &+ 1) & mask }
+        Heap.store(index, slot, UInt32(position + 1))
+    }
+
+    private func findInIndex(_ name: Text) -> Int {
+        let (index, entries, mask) = (index, entries, capacity &* 2 &- 1)
+        var slot = Self.hash(name) & mask
+        while true {
+            let position = Int(Heap.load(index, slot)) &- 1
+            if position < 0 || Text(raw: Heap.load(entries, position &* 2)) == name { return position }
+            slot = (slot &+ 1) & mask
+        }
+    }
+
+    struct Iterator: IteratorProtocol {
+        let table: SymbolTable
+        var position = 0
+        mutating func next() -> (name: Text, symbol: Symbol)? {
+            if position == table.count { return nil }
+            defer { position += 1 }
+            return (table.name(at: position), table.symbol(at: position))
+        }
+    }
+    func makeIterator() -> Iterator { Iterator(table: self) }
+}

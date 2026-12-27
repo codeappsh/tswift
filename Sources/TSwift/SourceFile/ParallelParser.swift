@@ -1,6 +1,6 @@
 import Darwin
 
-/// Parses many files at once.
+/// Parses, and if asked binds, many files at once.
 enum ParallelParser {
     /// Deeply nested code needs a deep stack. Only the pages that are used take memory.
     private static let stackBytes = 256 << 20
@@ -32,8 +32,8 @@ enum ParallelParser {
     }
 
     /// Files that cannot be read are left out as nil.
-    static func parse(_ paths: [String], threads: Int = defaultThreadCount) -> [SourceFile?] {
-        let job = ParsingJob(paths, readerLimit: readerLimit)
+    static func parse(_ paths: [String], threads: Int = defaultThreadCount, binds: Bool = false) -> [SourceFile?] {
+        let job = ParsingJob(paths, readerLimit: readerLimit, binds: binds)
         let handles = (0..<max(1, min(threads, paths.count))).map { _ in start(job) }
         for handle in handles { pthread_join(handle, nil) }
         return job.takeResults()

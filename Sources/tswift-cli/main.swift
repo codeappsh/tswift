@@ -5,8 +5,11 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 let usage = """
 usage: tswift scan <file>                       print the tokens
        tswift tree <file>                       print the syntax tree
+       tswift bindings <file>                   print the symbols and the control flow
        tswift errors <list>                    print the syntax errors of the files named in a list
+       tswift bind-errors <list>                the same for errors the binder finds
        tswift time <threads> <rounds> <list>    time parsing the files named in a list, 0 threads for all cores
+       tswift time-bind <threads> <rounds> <list>   the same, with binding
 """
 
 func lines(of path: String) -> [String] {
@@ -30,7 +33,11 @@ func readLine(from file: UnsafeMutablePointer<FILE>) -> String? {
 switch (arguments.first, arguments.count) {
 case ("scan", 2): print(dumpTokens(path: arguments[1], isJSX: arguments[1].hasSuffix("x")), terminator: "")
 case ("tree", 2): print(ParseTools.dumpTree(arguments[1]), terminator: "")
+case ("bindings", 2): print(ParseTools.dumpBindings(arguments[1]), terminator: "")
+case ("bind-errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1]), fromBinder: true), terminator: "")
 case ("errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1])), terminator: "")
-case ("time", 4): ParseTools.time(lines(of: arguments[3]), threads: Int(arguments[1]) ?? 0, rounds: Int(arguments[2]) ?? 1)
+case ("time", 4), ("time-bind", 4):
+    ParseTools.time(lines(of: arguments[3]), threads: Int(arguments[1]) ?? 0, rounds: Int(arguments[2]) ?? 1,
+                    binds: arguments[0] == "time-bind")
 default: print(usage)
 }

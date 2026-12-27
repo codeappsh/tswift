@@ -399,7 +399,7 @@ extension Node {
         nonmutating set { setField(Self.elseStatementSlot(kind), newValue.raw) }
     }
 
-    private static func endFlowNodeSlot(_ kind: Kind) -> Int {
+    static func endFlowNodeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .moduleDeclaration: 9
         case .arrowFunction, .constructor, .getAccessor, .setAccessor: 12
@@ -407,9 +407,9 @@ extension Node {
         default: 0
         }
     }
-    var endFlowNode: UInt32 {
-        get { field(Self.endFlowNodeSlot(kind)) }
-        nonmutating set { setField(Self.endFlowNodeSlot(kind), newValue) }
+    var endFlowNode: FlowNode {
+        get { FlowNode(raw: field(Self.endFlowNodeSlot(kind))) }
+        nonmutating set { setField(Self.endFlowNodeSlot(kind), newValue.raw) }
     }
 
     private static func endOfFileTokenSlot(_ kind: Kind) -> Int {
@@ -526,16 +526,16 @@ extension Node {
         nonmutating set { setField(Self.factsSlot(kind), newValue) }
     }
 
-    private static func fallthroughFlowNodeSlot(_ kind: Kind) -> Int {
+    static func fallthroughFlowNodeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .defaultClause: 6
         case .caseClause: 7
         default: 0
         }
     }
-    var fallthroughFlowNode: UInt32 {
-        get { field(Self.fallthroughFlowNodeSlot(kind)) }
-        nonmutating set { setField(Self.fallthroughFlowNodeSlot(kind), newValue) }
+    var fallthroughFlowNode: FlowNode {
+        get { FlowNode(raw: field(Self.fallthroughFlowNodeSlot(kind))) }
+        nonmutating set { setField(Self.fallthroughFlowNodeSlot(kind), newValue.raw) }
     }
 
     private static func falseTypeSlot(_ kind: Kind) -> Int {
@@ -571,7 +571,7 @@ extension Node {
         nonmutating set { setField(Self.finallyBlockSlot(kind), newValue.raw) }
     }
 
-    private static func flowNodeSlot(_ kind: Kind) -> Int {
+    static func flowNodeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .debuggerStatement, .emptyStatement, .nullKeyword, .trueKeyword, .falseKeyword, .thisKeyword, .superKeyword, .importKeyword, .notEmittedStatement: 5
         case .block, .breakStatement, .continueStatement, .expressionStatement, .identifier, .metaProperty, .missingDeclaration, .moduleBlock, .returnStatement, .throwStatement: 6
@@ -584,9 +584,9 @@ extension Node {
         default: 0
         }
     }
-    var flowNode: UInt32 {
-        get { field(Self.flowNodeSlot(kind)) }
-        nonmutating set { setField(Self.flowNodeSlot(kind), newValue) }
+    var flowNode: FlowNode {
+        get { FlowNode(raw: field(Self.flowNodeSlot(kind))) }
+        nonmutating set { setField(Self.flowNodeSlot(kind), newValue.raw) }
     }
 
     private static func fullSignatureSlot(_ kind: Kind) -> Int {
@@ -719,7 +719,7 @@ extension Node {
         nonmutating set { setField(Self.literalSlot(kind), newValue.raw) }
     }
 
-    private static func localSymbolSlot(_ kind: Kind) -> Int {
+    static func localSymbolSlot(_ kind: Kind) -> Int {
         switch kind {
         case .namespaceImport: 6
         case .exportSpecifier, .importClause, .importSpecifier: 7
@@ -730,12 +730,12 @@ extension Node {
         default: 0
         }
     }
-    var localSymbol: UInt32 {
-        get { field(Self.localSymbolSlot(kind)) }
-        nonmutating set { setField(Self.localSymbolSlot(kind), newValue) }
+    var localSymbol: Symbol {
+        get { Symbol(raw: field(Self.localSymbolSlot(kind))) }
+        nonmutating set { setField(Self.localSymbolSlot(kind), newValue.raw) }
     }
 
-    private static func localsSlot(_ kind: Kind) -> Int {
+    static func localsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .caseBlock: 6
         case .block, .catchClause, .sourceFile: 7
@@ -751,9 +751,9 @@ extension Node {
         default: 0
         }
     }
-    var locals: UInt32 {
-        get { field(Self.localsSlot(kind)) }
-        nonmutating set { setField(Self.localsSlot(kind), newValue) }
+    var locals: SymbolTable {
+        get { SymbolTable(raw: field(Self.localsSlot(kind))) }
+        nonmutating set { setField(Self.localsSlot(kind), newValue.raw) }
     }
 
     private static func membersSlot(_ kind: Kind) -> Int {
@@ -860,7 +860,7 @@ extension Node {
         nonmutating set { setField(Self.namespaceSlot(kind), newValue.raw) }
     }
 
-    private static func nextContainerSlot(_ kind: Kind) -> Int {
+    static func nextContainerSlot(_ kind: Kind) -> Int {
         switch kind {
         case .caseBlock: 7
         case .block, .catchClause, .sourceFile: 8
@@ -876,9 +876,9 @@ extension Node {
         default: 0
         }
     }
-    var nextContainer: UInt32 {
-        get { field(Self.nextContainerSlot(kind)) }
-        nonmutating set { setField(Self.nextContainerSlot(kind), newValue) }
+    var nextContainer: Node {
+        get { Node(raw: field(Self.nextContainerSlot(kind))) }
+        nonmutating set { setField(Self.nextContainerSlot(kind), newValue.raw) }
     }
 
     private static func objectAssignmentInitializerSlot(_ kind: Kind) -> Int {
@@ -1065,7 +1065,7 @@ extension Node {
         nonmutating set { setField(Self.readonlyTokenSlot(kind), newValue.raw) }
     }
 
-    private static func returnFlowNodeSlot(_ kind: Kind) -> Int {
+    static func returnFlowNodeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .classStaticBlockDeclaration: 7
         case .constructor: 11
@@ -1073,9 +1073,9 @@ extension Node {
         default: 0
         }
     }
-    var returnFlowNode: UInt32 {
-        get { field(Self.returnFlowNodeSlot(kind)) }
-        nonmutating set { setField(Self.returnFlowNodeSlot(kind), newValue) }
+    var returnFlowNode: FlowNode {
+        get { FlowNode(raw: field(Self.returnFlowNodeSlot(kind))) }
+        nonmutating set { setField(Self.returnFlowNodeSlot(kind), newValue.raw) }
     }
 
     private static func rightSlot(_ kind: Kind) -> Int {
@@ -1115,7 +1115,7 @@ extension Node {
         nonmutating set { setField(Self.statementsSlot(kind), newValue.raw) }
     }
 
-    private static func symbolSlot(_ kind: Kind) -> Int {
+    static func symbolSlot(_ kind: Kind) -> Int {
         switch kind {
         case .notEmittedTypeElement, .semicolonClassElement: 5
         case .jsDocTypeLiteral, .jsxAttributes, .jsxSpreadAttribute, .namespaceExport, .objectLiteralExpression, .spreadAssignment, .typeLiteral: 6
@@ -1134,9 +1134,9 @@ extension Node {
         default: 0
         }
     }
-    var symbol: UInt32 {
-        get { field(Self.symbolSlot(kind)) }
-        nonmutating set { setField(Self.symbolSlot(kind), newValue) }
+    var symbol: Symbol {
+        get { Symbol(raw: field(Self.symbolSlot(kind))) }
+        nonmutating set { setField(Self.symbolSlot(kind), newValue.raw) }
     }
 
     private static func tagSlot(_ kind: Kind) -> Int {
@@ -1480,25 +1480,25 @@ struct ArrowFunction {
         get { Node(raw: node.slot(11)) }
         nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var endFlowNode: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var endFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(14) }
-        nonmutating set { node.setSlot(14, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(14)) }
+        nonmutating set { node.setSlot(14, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(15) }
-        nonmutating set { node.setSlot(15, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(15)) }
+        nonmutating set { node.setSlot(15, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(16) }
-        nonmutating set { node.setSlot(16, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(16)) }
+        nonmutating set { node.setSlot(16, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(17) }
@@ -1568,9 +1568,9 @@ struct BinaryExpression {
         get { Node(raw: node.slot(9)) }
         nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(11) }
@@ -1598,17 +1598,17 @@ struct BindingElement {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(12) }
@@ -1638,17 +1638,17 @@ struct Block {
         get { NodeList(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(9) }
@@ -1668,9 +1668,9 @@ struct BreakStatement {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asBreakStatement: BreakStatement { BreakStatement(self) } }
@@ -1694,9 +1694,9 @@ struct CallExpression {
         get { NodeList(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(10) }
@@ -1720,17 +1720,17 @@ struct CallSignatureDeclaration {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asCallSignatureDeclaration: CallSignatureDeclaration { CallSignatureDeclaration(self) } }
@@ -1742,13 +1742,13 @@ struct CaseBlock {
         get { NodeList(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }
@@ -1768,9 +1768,9 @@ struct CaseClause {
         get { NodeList(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var fallthroughFlowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var fallthroughFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }
@@ -1790,13 +1790,13 @@ struct CatchClause {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(9) }
@@ -1828,25 +1828,25 @@ struct ClassDeclaration {
         get { NodeList(raw: node.slot(9)) }
         nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(14) }
-        nonmutating set { node.setSlot(14, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(14)) }
+        nonmutating set { node.setSlot(14, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(15) }
@@ -1878,21 +1878,21 @@ struct ClassExpression {
         get { NodeList(raw: node.slot(9)) }
         nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(14) }
@@ -1912,21 +1912,21 @@ struct ClassStaticBlockDeclaration {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var returnFlowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var returnFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(11) }
@@ -1998,13 +1998,13 @@ struct ConditionalTypeNode {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asConditionalTypeNode: ConditionalTypeNode { ConditionalTypeNode(self) } }
@@ -2024,17 +2024,17 @@ struct ConstructSignatureDeclaration {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asConstructSignatureDeclaration: ConstructSignatureDeclaration { ConstructSignatureDeclaration(self) } }
@@ -2066,25 +2066,25 @@ struct ConstructorDeclaration {
         get { Node(raw: node.slot(10)) }
         nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var returnFlowNode: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var returnFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var endFlowNode: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var endFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(14) }
-        nonmutating set { node.setSlot(14, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(14)) }
+        nonmutating set { node.setSlot(14, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(15) }
-        nonmutating set { node.setSlot(15, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(15)) }
+        nonmutating set { node.setSlot(15, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(16) }
@@ -2112,17 +2112,17 @@ struct ConstructorTypeNode {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asConstructorTypeNode: ConstructorTypeNode { ConstructorTypeNode(self) } }
@@ -2134,9 +2134,9 @@ struct ContinueStatement {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asContinueStatement: ContinueStatement { ContinueStatement(self) } }
@@ -2144,9 +2144,9 @@ extension Node { @inline(__always) var asContinueStatement: ContinueStatement { 
 struct DebuggerStatement {
     let node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(5) }
-        nonmutating set { node.setSlot(5, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(5)) }
+        nonmutating set { node.setSlot(5, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asDebuggerStatement: DebuggerStatement { DebuggerStatement(self) } }
@@ -2172,9 +2172,9 @@ struct DefaultClause {
         get { NodeList(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var fallthroughFlowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var fallthroughFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(7) }
@@ -2204,9 +2204,9 @@ struct DoStatement {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }
@@ -2230,9 +2230,9 @@ struct ElementAccessExpression {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(9) }
@@ -2244,9 +2244,9 @@ extension Node { @inline(__always) var asElementAccessExpression: ElementAccessE
 struct EmptyStatement {
     let node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(5) }
-        nonmutating set { node.setSlot(5, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(5)) }
+        nonmutating set { node.setSlot(5, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asEmptyStatement: EmptyStatement { EmptyStatement(self) } }
@@ -2266,17 +2266,17 @@ struct EnumDeclaration {
         get { NodeList(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(11) }
@@ -2296,9 +2296,9 @@ struct EnumMember {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }
@@ -2322,13 +2322,13 @@ struct ExportAssignment {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(10) }
@@ -2360,13 +2360,13 @@ struct ExportDeclaration {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(11) }
@@ -2390,13 +2390,13 @@ struct ExportSpecifier {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(9) }
@@ -2416,9 +2416,9 @@ struct ExpressionStatement {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asExpressionStatement: ExpressionStatement { ExpressionStatement(self) } }
@@ -2470,17 +2470,17 @@ struct ForInOrOfStatement {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(12) }
@@ -2508,17 +2508,17 @@ struct ForStatement {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(12) }
@@ -2562,33 +2562,33 @@ struct FunctionDeclaration {
         get { Node(raw: node.slot(12)) }
         nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var returnFlowNode: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var returnFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
-    @inline(__always) var endFlowNode: UInt32 {
-        get { node.slot(14) }
-        nonmutating set { node.setSlot(14, newValue) }
+    @inline(__always) var endFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(14)) }
+        nonmutating set { node.setSlot(14, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(15) }
-        nonmutating set { node.setSlot(15, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(15)) }
+        nonmutating set { node.setSlot(15, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(16) }
-        nonmutating set { node.setSlot(16, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(16)) }
+        nonmutating set { node.setSlot(16, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(17) }
-        nonmutating set { node.setSlot(17, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(17)) }
+        nonmutating set { node.setSlot(17, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(18) }
-        nonmutating set { node.setSlot(18, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(18)) }
+        nonmutating set { node.setSlot(18, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(19) }
-        nonmutating set { node.setSlot(19, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(19)) }
+        nonmutating set { node.setSlot(19, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(20) }
@@ -2632,29 +2632,29 @@ struct FunctionExpression {
         get { Node(raw: node.slot(12)) }
         nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var returnFlowNode: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var returnFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
-    @inline(__always) var endFlowNode: UInt32 {
-        get { node.slot(14) }
-        nonmutating set { node.setSlot(14, newValue) }
+    @inline(__always) var endFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(14)) }
+        nonmutating set { node.setSlot(14, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(15) }
-        nonmutating set { node.setSlot(15, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(15)) }
+        nonmutating set { node.setSlot(15, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(16) }
-        nonmutating set { node.setSlot(16, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(16)) }
+        nonmutating set { node.setSlot(16, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(17) }
-        nonmutating set { node.setSlot(17, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(17)) }
+        nonmutating set { node.setSlot(17, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(18) }
-        nonmutating set { node.setSlot(18, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(18)) }
+        nonmutating set { node.setSlot(18, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(19) }
@@ -2678,17 +2678,17 @@ struct FunctionTypeNode {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asFunctionTypeNode: FunctionTypeNode { FunctionTypeNode(self) } }
@@ -2724,25 +2724,25 @@ struct GetAccessorDeclaration {
         get { Node(raw: node.slot(11)) }
         nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var endFlowNode: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var endFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(14) }
-        nonmutating set { node.setSlot(14, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(14)) }
+        nonmutating set { node.setSlot(14, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(15) }
-        nonmutating set { node.setSlot(15, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(15)) }
+        nonmutating set { node.setSlot(15, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(16) }
-        nonmutating set { node.setSlot(16, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(16)) }
+        nonmutating set { node.setSlot(16, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(17) }
@@ -2776,9 +2776,9 @@ struct Identifier {
         get { Text(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asIdentifier: Identifier { Identifier(self) } }
@@ -2798,9 +2798,9 @@ struct IfStatement {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(9) }
@@ -2860,13 +2860,13 @@ struct ImportClause {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(9) }
@@ -2898,13 +2898,13 @@ struct ImportDeclaration {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(11) }
@@ -2928,17 +2928,17 @@ struct ImportEqualsDeclaration {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(11) }
@@ -2962,13 +2962,13 @@ struct ImportSpecifier {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(9) }
@@ -3022,17 +3022,17 @@ struct IndexSignatureDeclaration {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asIndexSignatureDeclaration: IndexSignatureDeclaration { IndexSignatureDeclaration(self) } }
@@ -3084,17 +3084,17 @@ struct InterfaceDeclaration {
         get { NodeList(raw: node.slot(9)) }
         nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asInterfaceDeclaration: InterfaceDeclaration { InterfaceDeclaration(self) } }
@@ -3496,9 +3496,9 @@ struct JSDocSignature {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asJSDocSignature: JSDocSignature { JSDocSignature(self) } }
@@ -3588,9 +3588,9 @@ struct JSDocTypeLiteral {
         get { NodeList(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
     @inline(__always) var isArrayType: Bool {
         get { node.packedBit(15) }
@@ -3674,9 +3674,9 @@ struct JsxAttribute {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }
@@ -3692,9 +3692,9 @@ struct JsxAttributes {
         get { NodeList(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(7) }
@@ -3852,9 +3852,9 @@ struct JsxSpreadAttribute {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asJsxSpreadAttribute: JsxSpreadAttribute { JsxSpreadAttribute(self) } }
@@ -3876,9 +3876,9 @@ extension Node { @inline(__always) var asJsxText: JsxText { JsxText(self) } }
 struct KeywordExpression {
     let node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(5) }
-        nonmutating set { node.setSlot(5, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(5)) }
+        nonmutating set { node.setSlot(5, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asKeywordExpression: KeywordExpression { KeywordExpression(self) } }
@@ -3900,9 +3900,9 @@ struct LabeledStatement {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asLabeledStatement: LabeledStatement { LabeledStatement(self) } }
@@ -3944,17 +3944,17 @@ struct MappedTypeNode {
         get { NodeList(raw: node.slot(10)) }
         nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asMappedTypeNode: MappedTypeNode { MappedTypeNode(self) } }
@@ -3966,9 +3966,9 @@ struct MetaProperty {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(7) }
@@ -4020,25 +4020,25 @@ struct MethodDeclaration {
         get { Node(raw: node.slot(13)) }
         nonmutating set { node.setSlot(13, newValue.raw) }
     }
-    @inline(__always) var endFlowNode: UInt32 {
-        get { node.slot(14) }
-        nonmutating set { node.setSlot(14, newValue) }
+    @inline(__always) var endFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(14)) }
+        nonmutating set { node.setSlot(14, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(15) }
-        nonmutating set { node.setSlot(15, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(15)) }
+        nonmutating set { node.setSlot(15, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(16) }
-        nonmutating set { node.setSlot(16, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(16)) }
+        nonmutating set { node.setSlot(16, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(17) }
-        nonmutating set { node.setSlot(17, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(17)) }
+        nonmutating set { node.setSlot(17, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(18) }
-        nonmutating set { node.setSlot(18, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(18)) }
+        nonmutating set { node.setSlot(18, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(19) }
@@ -4074,17 +4074,17 @@ struct MethodSignatureDeclaration {
         get { Node(raw: node.slot(10)) }
         nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asMethodSignatureDeclaration: MethodSignatureDeclaration { MethodSignatureDeclaration(self) } }
@@ -4096,13 +4096,13 @@ struct MissingDeclaration {
         get { NodeList(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asMissingDeclaration: MissingDeclaration { MissingDeclaration(self) } }
@@ -4114,9 +4114,9 @@ struct ModuleBlock {
         get { NodeList(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(7) }
@@ -4144,29 +4144,29 @@ struct ModuleDeclaration {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var endFlowNode: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var endFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(14) }
-        nonmutating set { node.setSlot(14, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(14)) }
+        nonmutating set { node.setSlot(14, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(15) }
@@ -4226,9 +4226,9 @@ struct NamedTupleMember {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asNamedTupleMember: NamedTupleMember { NamedTupleMember(self) } }
@@ -4240,9 +4240,9 @@ struct NamespaceExport {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asNamespaceExport: NamespaceExport { NamespaceExport(self) } }
@@ -4258,13 +4258,13 @@ struct NamespaceExportDeclaration {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asNamespaceExportDeclaration: NamespaceExportDeclaration { NamespaceExportDeclaration(self) } }
@@ -4276,13 +4276,13 @@ struct NamespaceImport {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asNamespaceImport: NamespaceImport { NamespaceImport(self) } }
@@ -4320,9 +4320,9 @@ struct NoSubstitutionTemplateLiteral {
         get { TokenFlags(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asNoSubstitutionTemplateLiteral: NoSubstitutionTemplateLiteral { NoSubstitutionTemplateLiteral(self) } }
@@ -4340,9 +4340,9 @@ extension Node { @inline(__always) var asNonNullExpression: NonNullExpression { 
 struct NotEmittedStatement {
     let node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(5) }
-        nonmutating set { node.setSlot(5, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(5)) }
+        nonmutating set { node.setSlot(5, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asNotEmittedStatement: NotEmittedStatement { NotEmittedStatement(self) } }
@@ -4350,9 +4350,9 @@ extension Node { @inline(__always) var asNotEmittedStatement: NotEmittedStatemen
 struct NotEmittedTypeElement {
     let node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(5) }
-        nonmutating set { node.setSlot(5, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(5)) }
+        nonmutating set { node.setSlot(5, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asNotEmittedTypeElement: NotEmittedTypeElement { NotEmittedTypeElement(self) } }
@@ -4378,9 +4378,9 @@ struct ObjectLiteralExpression {
         get { NodeList(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(7) }
@@ -4436,9 +4436,9 @@ struct ParameterDeclaration {
         get { Node(raw: node.slot(10)) }
         nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(12) }
@@ -4530,9 +4530,9 @@ struct PropertyAccessExpression {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(9) }
@@ -4564,9 +4564,9 @@ struct PropertyAssignment {
         get { Node(raw: node.slot(9)) }
         nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(11) }
@@ -4598,9 +4598,9 @@ struct PropertyDeclaration {
         get { Node(raw: node.slot(9)) }
         nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(11) }
@@ -4632,9 +4632,9 @@ struct PropertySignatureDeclaration {
         get { Node(raw: node.slot(9)) }
         nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asPropertySignatureDeclaration: PropertySignatureDeclaration { PropertySignatureDeclaration(self) } }
@@ -4650,9 +4650,9 @@ struct QualifiedName {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }
@@ -4692,9 +4692,9 @@ struct ReturnStatement {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(7) }
@@ -4720,9 +4720,9 @@ extension Node { @inline(__always) var asSatisfiesExpression: SatisfiesExpressio
 struct SemicolonClassElement {
     let node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(5) }
-        nonmutating set { node.setSlot(5, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(5)) }
+        nonmutating set { node.setSlot(5, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asSemicolonClassElement: SemicolonClassElement { SemicolonClassElement(self) } }
@@ -4758,25 +4758,25 @@ struct SetAccessorDeclaration {
         get { Node(raw: node.slot(11)) }
         nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var endFlowNode: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var endFlowNode: FlowNode {
+        get { FlowNode(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(14) }
-        nonmutating set { node.setSlot(14, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(14)) }
+        nonmutating set { node.setSlot(14, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(15) }
-        nonmutating set { node.setSlot(15, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(15)) }
+        nonmutating set { node.setSlot(15, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(16) }
-        nonmutating set { node.setSlot(16, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(16)) }
+        nonmutating set { node.setSlot(16, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(17) }
@@ -4812,9 +4812,9 @@ struct ShorthandPropertyAssignment {
         get { Node(raw: node.slot(10)) }
         nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(12) }
@@ -4834,17 +4834,17 @@ struct SourceFileNode {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(10) }
@@ -4864,9 +4864,9 @@ struct SpreadAssignment {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asSpreadAssignment: SpreadAssignment { SpreadAssignment(self) } }
@@ -4906,9 +4906,9 @@ struct SwitchStatement {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }
@@ -5112,9 +5112,9 @@ struct ThrowStatement {
         get { Node(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(7) }
@@ -5144,9 +5144,9 @@ struct TryStatement {
         get { Node(raw: node.slot(7)) }
         nonmutating set { node.setSlot(7, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(8) }
-        nonmutating set { node.setSlot(8, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(8)) }
+        nonmutating set { node.setSlot(8, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(9) }
@@ -5184,25 +5184,25 @@ struct TypeAliasDeclaration {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
-    @inline(__always) var locals: UInt32 {
-        get { node.slot(11) }
-        nonmutating set { node.setSlot(11, newValue) }
+    @inline(__always) var locals: SymbolTable {
+        get { SymbolTable(raw: node.slot(11)) }
+        nonmutating set { node.setSlot(11, newValue.raw) }
     }
-    @inline(__always) var nextContainer: UInt32 {
-        get { node.slot(12) }
-        nonmutating set { node.setSlot(12, newValue) }
+    @inline(__always) var nextContainer: Node {
+        get { Node(raw: node.slot(12)) }
+        nonmutating set { node.setSlot(12, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(13) }
-        nonmutating set { node.setSlot(13, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(13)) }
+        nonmutating set { node.setSlot(13, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asTypeAliasDeclaration: TypeAliasDeclaration { TypeAliasDeclaration(self) } }
@@ -5228,9 +5228,9 @@ struct TypeLiteralNode {
         get { NodeList(raw: node.slot(5)) }
         nonmutating set { node.setSlot(5, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(6) }
-        nonmutating set { node.setSlot(6, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(6)) }
+        nonmutating set { node.setSlot(6, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asTypeLiteralNode: TypeLiteralNode { TypeLiteralNode(self) } }
@@ -5282,9 +5282,9 @@ struct TypeParameterDeclaration {
         get { Node(raw: node.slot(9)) }
         nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
 }
 extension Node { @inline(__always) var asTypeParameterDeclaration: TypeParameterDeclaration { TypeParameterDeclaration(self) } }
@@ -5364,13 +5364,13 @@ struct VariableDeclaration {
         get { Node(raw: node.slot(8)) }
         nonmutating set { node.setSlot(8, newValue.raw) }
     }
-    @inline(__always) var localSymbol: UInt32 {
-        get { node.slot(9) }
-        nonmutating set { node.setSlot(9, newValue) }
+    @inline(__always) var localSymbol: Symbol {
+        get { Symbol(raw: node.slot(9)) }
+        nonmutating set { node.setSlot(9, newValue.raw) }
     }
-    @inline(__always) var symbol: UInt32 {
-        get { node.slot(10) }
-        nonmutating set { node.setSlot(10, newValue) }
+    @inline(__always) var symbol: Symbol {
+        get { Symbol(raw: node.slot(10)) }
+        nonmutating set { node.setSlot(10, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(11) }
@@ -5404,9 +5404,9 @@ struct VariableStatement {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }
@@ -5436,9 +5436,9 @@ struct WhileStatement {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }
@@ -5458,9 +5458,9 @@ struct WithStatement {
         get { Node(raw: node.slot(6)) }
         nonmutating set { node.setSlot(6, newValue.raw) }
     }
-    @inline(__always) var flowNode: UInt32 {
-        get { node.slot(7) }
-        nonmutating set { node.setSlot(7, newValue) }
+    @inline(__always) var flowNode: FlowNode {
+        get { FlowNode(raw: node.slot(7)) }
+        nonmutating set { node.setSlot(7, newValue.raw) }
     }
     @inline(__always) var facts: UInt32 {
         get { node.slot(8) }

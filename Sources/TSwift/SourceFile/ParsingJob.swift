@@ -1,12 +1,14 @@
 import Darwin
 
 /// Files on their way from disk to tree. A few threads read while the others parse what is ready.
+/// The thread that parsed a file also binds it, while the tree is still in its cache.
 final class ParsingJob: @unchecked Sendable {
     /// Reading takes files in small groups, so threads rarely meet at the lock.
     private static let groupSize = 8
 
     private let paths: [String]
     private let readerLimit: Int
+    private let binds: Bool
     private let results: UnsafeMutablePointer<SourceFile?>
 
     private var mutex = pthread_mutex_t()
@@ -17,9 +19,10 @@ final class ParsingJob: @unchecked Sendable {
     private var ready: [(index: Int, source: SourceText)] = []
     private var waiting = 0
 
-    init(_ paths: [String], readerLimit: Int) {
+    init(_ paths: [String], readerLimit: Int, binds: Bool) {
         self.paths = paths
         self.readerLimit = readerLimit
+        self.binds = binds
         results = .allocate(capacity: paths.count)
         results.initialize(repeating: nil, count: paths.count)
         ready.reserveCapacity(paths.count)
@@ -84,8 +87,10 @@ final class ParsingJob: @unchecked Sendable {
 
     /// Every file has its own slot, so results need no lock.
     private func parse(_ index: Int, _ source: SourceText, _ cache: TextCache) {
-        results[index] = SourceFile.parse(source, options: ParseOptions(fileName: paths[index]),
-                                          scriptKind: ParseOptions.scriptKind(of: paths[index]), cache: cache)
+        let file = SourceFile.parse(source, options: ParseOptions(fileName: paths[index]),
+                                    scriptKind: ParseOptions.scriptKind(of: paths[index]), cache: cache)
+        if binds { Binder.bind(file, cache: cache) }
+        results[index] = file
     }
 
     func takeResults() -> [SourceFile?] {

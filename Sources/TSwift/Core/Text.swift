@@ -68,6 +68,11 @@ enum TextHash {
         return UInt32(truncatingIfNeeded: h ^ (h >> 32))
     }
 
+    /// Hash of any text. The 16 bytes from `start` must be readable.
+    static func of(_ start: UInt, _ count: Int) -> UInt32 {
+        count <= 16 ? short(keepPrefix(loadBlock(start), count), count) : long(start, count)
+    }
+
     static func long(_ start: UInt, _ count: Int) -> UInt32 {
         var state = k0 ^ UInt64(truncatingIfNeeded: count)
         var at = start
