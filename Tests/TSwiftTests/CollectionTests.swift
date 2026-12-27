@@ -103,3 +103,20 @@ import Testing
         }
     }
 }
+
+@Test func mapsForgetWhatWasRemovedLast() {
+    var arena = Arena()
+    withUnsafeMutablePointer(to: &arena) { arena in
+        CurrentArena.with(arena) {
+            let map = Map<Text, Int>.make()
+            let names = (0..<100).map { Text("name\($0)") }
+            for (index, name) in names.enumerated() { map[name] = index }
+            for name in names.suffix(40).reversed() { map.remove(name) }
+            map.remove(names[10])
+            #expect(map.count == 59)
+            #expect(names.enumerated().allSatisfy { map.has($1) == ($0 < 60 && $0 != 10) })
+            map[names[80]] = 7
+            #expect(map[names[80]] == 7)
+        }
+    }
+}

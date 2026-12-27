@@ -1498,9 +1498,10 @@ final class TypeDiscriminator {
     }
 }
 
+/// What was reported at some moment, to go back to. Saved at every step of a comparison, so it has nothing to count.
 struct ErrorState {
-    var errorChain: ErrorChain!
-    var relatedInfo: [Diagnostic] = .none
+    unowned(unsafe) var errorChain: ErrorChain?
+    var relatedInfoCount = 0
 }
 
 final class ErrorChain {
@@ -1520,7 +1521,9 @@ final class Relater {
     unowned(unsafe) let c: Checker
     var relation: Relation = .none
     var errorNode: Node = .none
-    var errorChain: ErrorChain!
+    /// Kept alive by `allErrorChains`.
+    unowned(unsafe) var errorChain: ErrorChain?
+    var allErrorChains: [ErrorChain] = .none
     var relatedInfo: [Diagnostic] = .none
     var maybeKeys: [TypeKey] = .none
     var maybeKeysSet: HandleSet<TypeKey> = .none
@@ -1538,7 +1541,9 @@ final class Relater {
 
     /// Ready to be used again. The lists keep their room.
     func reset(next: Relater?) {
-        (relation, errorNode, errorChain, relatedInfo) = (.none, .none, nil, [])
+        (relation, errorNode, errorChain) = (.none, .none, nil)
+        if !allErrorChains.isEmpty { allErrorChains = [] }
+        if !relatedInfo.isEmpty { relatedInfo = [] }
         maybeKeys.removeAll(keepingCapacity: true)
         (sourceStack, targetStack) = (sourceStack.emptied, targetStack.emptied)
         (maybeCount, sourceDepth, targetDepth, relationCount) = (0, 0, 0, 0)
@@ -2056,6 +2061,9 @@ final class Checker {
     var jsDocCommentsByFile: [SourceFileNode: [Node: Slice<Node>]] = [:]
     let results = Results()
     let arena = UnsafeMutablePointer<Arena>.allocate(capacity: 1)
+    /// Symbols are kept together, away from types and lists. `results` has memory for every page with a symbol, and
+    /// that would be all pages if they were mixed.
+    var symbolArena = Arena()
     var factory: NodeFactory
     var typeCount = 0
     var signatureCount = 0
@@ -2075,6 +2083,7 @@ final class Checker {
     deinit {
         ChunkPool.shared.give(factory.arena.finish().used)
         ChunkPool.shared.give(arena.pointee.finish().used)
+        ChunkPool.shared.give(symbolArena.finish().used)
         arena.deinitialize(count: 1)
         arena.deallocate()
     }
@@ -2290,6 +2299,7 @@ final class Checker {
     var awaitedTypeStack: Slice<Type> = .none
     var reverseMappedSourceStack: Slice<Type> = .none
     var reverseMappedTargetStack: Slice<Type> = .none
+    var quotedNames: Map<Text, Text> = .none
     var resolvingObjectTypeStack: [ResolvingObjectType] = .none
     var reverseExpandingFlags: ExpandingFlags = .none
     var freeRelater: Relater!

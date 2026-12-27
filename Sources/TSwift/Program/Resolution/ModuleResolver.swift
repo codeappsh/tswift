@@ -7,6 +7,10 @@ final class ModuleResolver: @unchecked Sendable {
         let directory: String
         let mode: Int32
         var isAutomatic = false
+
+        func hash(into hasher: inout Hasher) { hasher.combine(fastHash) }
+        func _rawHashValue(seed: Int) -> Int { Int(truncatingIfNeeded: fastHash) ^ seed }
+        private var fastHash: UInt64 { TextHash.mix(PathKey(name).fastHash ^ UInt64(mode.magnitude), PathKey(directory).fastHash) }
     }
 
     let options: CompilerOptions

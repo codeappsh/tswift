@@ -234,7 +234,7 @@ extension Checker {
             let containingElement = node.parent.parent  // Containing JSXElement
             var childrenPropName = getJsxElementChildrenPropertyName(getJsxNamespaceAt(node))
             if childrenPropName == SymbolName.missing {
-                childrenPropName = Text("children")
+                childrenPropName = SymbolName.children
             }
             let childrenNameType = getStringLiteralType(childrenPropName)
             let childrenTargetType = getIndexedAccessType(target, childrenNameType)
@@ -985,7 +985,7 @@ extension Checker {
     func getJsxElementChildrenPropertyName(_ jsxNamespace: Symbol) -> Text {
         if compilerOptions.jsx == .reactJSX || compilerOptions.jsx == .reactJSXDev {
             // In these JsxEmit modes the children property is fixed to 'children'
-            return Text("children")
+            return SymbolName.children
         }
         return getNameFromJsxElementAttributesContainer(JSXNames.elementChildrenAttribute, jsxNamespace)
     }

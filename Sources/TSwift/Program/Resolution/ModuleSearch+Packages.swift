@@ -81,7 +81,7 @@ extension ModuleSearch {
 
     private func identity(_ package: PackageInfo?, _ path: String) -> PackageID {
         guard let package, let name = package.name, let version = package.version else { return PackageID() }
-        let file = path.hasPrefix(package.directory + "/") ? String(path.dropFirst(package.directory.count + 1)) : ""
+        let file = path.hasPrefix(package.directory + "/") ? String(path.utf8.dropFirst(package.directory.utf8.count + 1))! : ""
         return PackageID(name: name, version: version, file: file, peers: package.peers { peers(of: package) })
     }
 

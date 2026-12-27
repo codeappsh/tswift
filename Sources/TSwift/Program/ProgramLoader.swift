@@ -20,12 +20,11 @@ struct ProgramLoader {
         let types = automaticTypes(resolver)
         roots += types.references
         diagnostics += types.diagnostics
-        job.add(roots)
+        job.add(&roots)
         WorkerThreads.run(threads) { _ in job.run() }
-        let packages = options.deduplicatePackages == .false ? [:] : packages(roots, job.files)
+        let packages = options.deduplicatePackages == .false ? [] : packages(roots, job.files)
         let (files, copies) = inOrder(roots, job.files, packages)
-        let problems = Set(files.flatMap { Array($0.modules.values) + Array($0.typeReferences.values) }.flatMap(\.problems))
-        diagnostics += problems.map { Diagnostic($0.message, TextRange(0, 0), $0.arguments) }
+        diagnostics += job.problems.map { Diagnostic($0.message, TextRange(0, 0), $0.arguments) }
         diagnostics += OptionChecker.check(options, files, directory: directory)
         return Program(options: options, files: files, copies: copies, diagnostics: diagnostics, resolver: resolver, memory: memory)
     }
@@ -69,12 +68,14 @@ struct ProgramLoader {
         return (references, diagnostics)
     }
 
-    /// The package that each entry file of one is from.
-    private func packages(_ roots: [ProgramFile.Reference], _ files: [String: ProgramFile]) -> [String: PackageID] {
-        var packages: [String: PackageID] = [:]
-        for reference in [roots, files.values.flatMap(\.references)].joined() where !reference.package.name.isEmpty {
-            packages[reference.path] = reference.package
+    /// The package that each entry file of one is from, by the numbers of the files.
+    private func packages(_ roots: [ProgramFile.Reference], _ files: [ProgramFile?]) -> [PackageID?] {
+        var packages = [PackageID?](repeating: nil, count: files.count)
+        func note(_ reference: ProgramFile.Reference) {
+            if packages[reference.number] == nil, !reference.package.name.isEmpty { packages[reference.number] = reference.package }
         }
+        roots.forEach(note)
+        for file in files { file?.references.forEach(note) }
         return packages
     }
 
@@ -82,19 +83,20 @@ struct ProgramLoader {
     ///
     /// When a package is installed several times in one version, the first one stands for all: `copies` tells which.
     private func inOrder(
-        _ roots: [ProgramFile.Reference], _ files: [String: ProgramFile], _ packages: [String: PackageID]
-    ) -> (files: [ProgramFile], copies: [String: ProgramFile]) {
-        var copies: [String: ProgramFile] = [:]
+        _ roots: [ProgramFile.Reference], _ files: [ProgramFile?], _ packages: [PackageID?]
+    ) -> (files: [ProgramFile], copies: PathMap<ProgramFile>) {
+        var copies: PathMap<ProgramFile> = [:]
         var entries: [PackageID: ProgramFile] = [:]
         var libraries: [(priority: Int, file: ProgramFile)] = []
         var others: [ProgramFile] = []
-        var seen: Set<String> = []
+        var isSeen = [Bool](repeating: false, count: files.count)
         func visit(_ reference: ProgramFile.Reference) {
-            guard seen.insert(reference.path).inserted else { return }
-            guard let file = files[reference.path] else { return }
-            if let package = packages[reference.path] {
+            if isSeen[reference.number] { return }
+            isSeen[reference.number] = true
+            guard let file = files[reference.number] else { return }
+            if !packages.isEmpty, let package = packages[reference.number] {
                 if let first = entries[package] {
-                    copies[reference.path] = first
+                    copies[reference.key] = first
                     return
                 }
                 entries[package] = file

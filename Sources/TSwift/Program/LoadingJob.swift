@@ -12,13 +12,16 @@ final class LoadingJob: @unchecked Sendable {
     private var mutex = pthread_mutex_t()
     private var changed = pthread_cond_t()
     // Guarded by the mutex.
-    private var known: Set<String> = []
+    /// The numbers of all files that were referred to so far.
+    private var numbers: PathMap<Int> = [:]
     private var unread: [ProgramFile.Reference] = []
     private var unparsed: [(reference: ProgramFile.Reference, text: SourceText)] = []
     private var readers = 0
     private var parsers = 0
     private var waiting = 0
-    private(set) var files: [String: ProgramFile] = [:]
+    /// By their numbers. Nothing for those that cannot be read.
+    private(set) var files: [ProgramFile?] = []
+    private(set) var problems: Set<ResolutionProblem> = []
 
     init(_ loader: ProgramLoader, _ resolver: ModuleResolver, _ memory: ProgramMemory) {
         self.loader = loader
@@ -52,10 +55,23 @@ final class LoadingJob: @unchecked Sendable {
         }
     }
 
-    func add(_ references: [ProgramFile.Reference]) {
+    /// Adds files to load, and gives every reference the number of its file.
+    func add(_ references: inout [ProgramFile.Reference]) {
         pthread_mutex_lock(&mutex)
-        for reference in references where known.insert(reference.path).inserted { unread.append(reference) }
+        number(&references)
         unlockAndWake()
+    }
+
+    private func number(_ references: inout [ProgramFile.Reference]) {
+        for index in references.indices {
+            let next = files.count
+            let number = numbers[references[index].key, default: next]
+            references[index].number = number
+            if number < next { continue }
+            numbers[references[index].key] = next
+            files.append(nil)
+            unread.append(references[index])
+        }
     }
 
     private func unlockAndWake() {
@@ -97,10 +113,12 @@ final class LoadingJob: @unchecked Sendable {
     }
 
     private func finish(_ reference: ProgramFile.Reference, _ file: ProgramFile) {
+        let found = [file.modules, file.typeReferences].joined().flatMap(\.value.problems)
         pthread_mutex_lock(&mutex)
-        files[reference.path] = file
+        files[reference.number] = file
+        problems.formUnion(found)
         parsers -= 1
-        for other in file.references where known.insert(other.path).inserted { unread.append(other) }
+        number(&file.references)
         unlockAndWake()
     }
 

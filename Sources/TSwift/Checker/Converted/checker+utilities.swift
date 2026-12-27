@@ -326,6 +326,10 @@ func compareTypes(_ t1: Type, _ t2: Type) -> Int {
     if t2.isNone {
         return 1
     }
+    // Plain texts are most of what is sorted, and have no names to compare first.
+    if t1.flags == .stringLiteral, t2.flags == .stringLiteral, t1.alias.isNone, t2.alias.isNone {
+        if case let c = t1.value.text.compare(t2.value.text), c != 0 { return c }
+    }
     // First sort in order of increasing type flags values.
     if case let c = getSortOrderFlags(t1) - getSortOrderFlags(t2), c != 0 {
         return c

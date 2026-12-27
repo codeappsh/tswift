@@ -34,3 +34,14 @@ extension HandleSet: Sequence where Element: SlotValue {
     }
     func makeIterator() -> Iterator { Iterator(entries: map.makeIterator()) }
 }
+
+extension HandleSet where Element == Text {
+    /// A set that all threads read and none may change.
+    static func shared(_ names: [String]) -> HandleSet {
+        CurrentArena.shared {
+            var set = HandleSet.make()
+            for name in names { set.insert(Text(name)) }
+            return set
+        }
+    }
+}

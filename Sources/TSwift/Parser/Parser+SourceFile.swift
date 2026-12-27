@@ -71,7 +71,8 @@ extension Parser {
             commonJS = commonJSModuleIndicator
         }
         let (nodes, texts) = (factory.arena.finish(), scanner.longText.finish())
-        scanner.cache.spare.pointee = (nodes.left, texts.left)
+        scanner.cache.spare.pointee.nodes = nodes.left
+        scanner.cache.spare.pointee.texts = texts.left
         let file = SourceFile(options: options, source: source, scriptKind: scriptKind, node: root, chunks: nodes.used + texts.used)
         file.externalModuleIndicator = moduleIndicator
         file.commonJSModuleIndicator = commonJS

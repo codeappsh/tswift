@@ -15,7 +15,7 @@ final class DiskFileSystem: FileSystem {
     private let caseSensitivity = Mutex<Bool?>(nil)
 
     private final class Shard: Sendable {
-        let folders = Mutex<[String: DiskFolder]>([:])
+        let folders = Mutex<PathMap<DiskFolder>>([:])
     }
 
     func fileExists(_ path: String) -> Bool {
@@ -45,8 +45,10 @@ final class DiskFileSystem: FileSystem {
 
     // MARK: Folders
 
+    private func shard(of path: String) -> Shard { shards[Int(PathKey(path).fastHash >> 40) % Self.shardCount] }
+
     private func folder(_ path: String) -> DiskFolder {
-        let shard = shards[Int(UInt(bitPattern: path.hashValue) % UInt(Self.shardCount))]
+        let shard = shard(of: path)
         if let known = shard.folders.withLock({ $0[path] }) { return known }
         // Two threads may list the same folder, which does no harm.
         let folder = isKnownToBeMissing(path) ? DiskFolder.missing : DiskFolder(path, isCaseSensitive: isCaseSensitive(path))
@@ -57,8 +59,7 @@ final class DiskFileSystem: FileSystem {
     /// Whether the folder above was listed already, and does not have it.
     private func isKnownToBeMissing(_ path: String) -> Bool {
         let (parent, name) = split(path)
-        let shard = shards[Int(UInt(bitPattern: parent.hashValue) % UInt(Self.shardCount))]
-        guard let folder = shard.folders.withLock({ $0[parent] }), let entry = folder.entry(name) else { return false }
+        guard let folder = shard(of: parent).folders.withLock({ $0[parent] }), let entry = folder.entry(name) else { return false }
         return entry.kind == .missing || entry.kind == .file
     }
 

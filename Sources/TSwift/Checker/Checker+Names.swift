@@ -94,3 +94,22 @@ extension Checker {
 extension NodeBuilderFlags {
     fileprivate init(_ flags: TypeFormatFlags) { self.init(raw: (flags & .nodeBuilderFlagsMask).raw) }
 }
+
+extension Checker {
+    /// Names that are often missing because of how a project is set up, which the error then explains.
+    nonisolated(unsafe) static let namesWithAdvice = HandleSet<Text>.shared([
+        "document", "console", "$", "beforeEach", "describe", "suite", "it", "test", "process", "require", "Buffer", "module",
+        "NodeJS", "Bun", "Map", "Set", "Promise", "Symbol", "WeakMap", "WeakSet", "Iterator", "AsyncIterator",
+        "SharedArrayBuffer", "Atomics", "AsyncIterable", "AsyncIterableIterator", "AsyncGenerator", "AsyncGeneratorFunction",
+        "BigInt", "Reflect", "BigInt64Array", "BigUint64Array", "await",
+    ])
+
+    /// The name under which a module declared as `declare module "name"` is found.
+    func quoted(_ name: Text) -> Text {
+        let known = quotedNames[name]
+        if !known.isEmpty { return known }
+        let quoted = Text("\"") + name + Text("\"")
+        quotedNames[name] = quoted
+        return quoted
+    }
+}

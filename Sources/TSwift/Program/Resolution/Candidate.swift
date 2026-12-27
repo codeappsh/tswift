@@ -16,7 +16,7 @@ extension ModuleSearch {
         /// For a name in an import. In Node, `.` and `..` always mean a folder.
         init(relative name: String, in directory: String) {
             self.init(name, in: directory)
-            let last = name.lastIndex { $0 == "/" || $0 == "\\" }.map { name[name.index(after: $0)...] } ?? name[...]
+            let last = name.utf8.lastIndex { $0 == UInt8(ascii: "/") || $0 == UInt8(ascii: "\\") }.map { name[name.utf8.index(after: $0)...] } ?? name[...]
             isDirectory = last.isEmpty || last == "." || last == ".." || path == "/"
         }
     }

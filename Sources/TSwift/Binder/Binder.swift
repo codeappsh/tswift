@@ -4,6 +4,8 @@ struct Binder: ~Copyable {
     let file: SourceFile
     let cache: TextCache
     var arena: Arena
+    /// Those of all files are kept together. Checkers have memory for every page with a symbol they looked at.
+    private var symbolArena: Arena
 
     // Asked for every node, so kept here instead of looked up in the file.
     let isJavaScript: Bool
@@ -67,6 +69,8 @@ struct Binder: ~Copyable {
         self.cache = cache
         arena = Arena(in: cache.spare.pointee.nodes)
         cache.spare.pointee.nodes = .none
+        symbolArena = Arena(in: cache.spare.pointee.symbols)
+        cache.spare.pointee.symbols = .none
         isJavaScript = file.node.isInJavaScriptFile
         isDeclarationFile = file.isDeclarationFile
         checksNames = file.diagnostics.isEmpty
@@ -83,16 +87,17 @@ struct Binder: ~Copyable {
     }
 
     private mutating func finish() {
-        let (used, left) = arena.finish()
-        cache.spare.pointee.nodes = left
-        file.finishBinding(chunks: used, symbolCount: symbolCount, diagnostics: diagnostics)
+        let (nodes, symbols) = (arena.finish(), symbolArena.finish())
+        cache.spare.pointee.nodes = nodes.left
+        cache.spare.pointee.symbols = symbols.left
+        file.finishBinding(chunks: nodes.used + symbols.used, symbolCount: symbolCount, diagnostics: diagnostics)
     }
 
     // MARK: Symbols and tables
 
     mutating func makeSymbol(_ flags: SymbolFlags, _ name: Text) -> Symbol {
         symbolCount &+= 1
-        return .make(flags, name, in: &arena)
+        return .make(flags, name, in: &symbolArena)
     }
 
     /// The tables are made on first use; most symbols never need them.

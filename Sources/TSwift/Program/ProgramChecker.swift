@@ -9,7 +9,7 @@ final class ProgramChecker: @unchecked Sendable {
     private let declarationErrors: DeclarationErrors
     private var mutex = pthread_mutex_t()
     private var allChecked = pthread_cond_t()
-    private var next = 0
+    private let shares: FileShares
     private var busyThreads: Int
     private var found: [[Diagnostic]]
     private var global: [[Diagnostic]]
@@ -19,6 +19,7 @@ final class ProgramChecker: @unchecked Sendable {
         self.program = program
         self.declarationErrors = declarationErrors
         busyThreads = threads
+        shares = FileShares(Self.filesToCheck(program), threads: threads)
         found = Array(repeating: [], count: program.files.count)
         global = Array(repeating: [], count: threads)
         aboutDeclarations = found
@@ -31,10 +32,21 @@ final class ProgramChecker: @unchecked Sendable {
         pthread_mutex_destroy(&mutex)
     }
 
+    /// Their numbers and lengths. Files that are not checked can still have declarations that are wrong.
+    private static func filesToCheck(_ program: Program) -> [(index: Int, size: Int)] {
+        let hasDeclarations = program.options.getEmitDeclarations()
+        return program.files.enumerated().compactMap { index, file in
+            let isSkipped = FileChecker.isSkipped(file, program.options)
+            if isSkipped, !hasDeclarations || file.source.isDeclarationFile { return nil }
+            return (index, isSkipped ? 0 : file.source.node.end)
+        }
+    }
+
     /// Everything that is wrong with a program, file by file, except for its syntax.
     static func check(
         _ program: Program, threads: Int = 1, declarationErrors: DeclarationErrors = .ifAllElseIsRight
     ) -> [Diagnostic] {
+        let threads = WorkerThreads.checkerCount(threads)
         let checker = ProgramChecker(program, threads: threads, declarationErrors)
         WorkerThreads.run(threads) { checker.run($0) }
         return Array(checker.global.joined()) + checker.found.joined() + checker.aboutDeclarations.joined()
@@ -43,7 +55,7 @@ final class ProgramChecker: @unchecked Sendable {
     private func run(_ thread: Int) {
         let checker = Checker(program)
         var checked: [Int] = []
-        while let index = takeFile() {
+        while let index = shares.next(for: thread) {
             let file = program.files[index]
             let diagnostics = checker.run { FileChecker(program: program, file: file, checker: checker).diagnostics }
             locked { found[index] = diagnostics }
@@ -80,13 +92,5 @@ final class ProgramChecker: @unchecked Sendable {
         pthread_mutex_lock(&mutex)
         defer { pthread_mutex_unlock(&mutex) }
         return body()
-    }
-
-    private func takeFile() -> Int? {
-        locked {
-            guard next < program.files.count else { return nil }
-            defer { next += 1 }
-            return next
-        }
     }
 }

@@ -14,5 +14,5 @@ enum NodeCoreModules {
         "node:quic", "node:sea", "node:sqlite", "node:test", "node:test/reporters",
     ]
 
-    static let all = Set(plain + plain.map { "node:" + $0 } + prefixed)
+    nonisolated(unsafe) static let all = HandleSet<Text>.shared(plain + plain.map { "node:" + $0 } + prefixed)
 }

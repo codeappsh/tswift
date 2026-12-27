@@ -585,7 +585,7 @@ extension Checker {
     }
 
     func hasCommonProperties(_ source: Type, _ target: Type, _ isComparingJsxAttributes: Bool) -> Bool {
-        for prop in getPropertiesOfType(source) {
+        for prop in getLayoutPropertiesOfType(source) {
             if isKnownProperty(target, prop.name, isComparingJsxAttributes) {
                 return true
             }
@@ -746,13 +746,14 @@ extension Checker {
 
     @discardableResult
     func getUnmatchedPropertiesWorker(_ source: Type, _ target: Type, _ requireOptionalProperties: Bool, _ matchDiscriminantProperties: Bool, _ propsOut: Out<Slice<Symbol>>!) -> Symbol {
+        var search = PropertySearch(source, self)
         for var targetProp in getLayoutPropertiesOfType(target) {
             // TODO: remove this when we support static private identifier fields and find other solutions to get privateNamesAndStaticFields test to pass
             if isStaticPrivateIdentifierProperty(targetProp) {
                 continue
             }
             if requireOptionalProperties || !targetProp.flags.has(.optional) && !targetProp.checkFlags.has(.partial) {
-                let sourceProp = getPropertyOfType(source, targetProp.name)
+                let sourceProp = search.property(targetProp.name)
                 if sourceProp.isNone || matchDiscriminantProperties {
                     targetProp = getPropertyOfType(target, targetProp.name)
                 }
@@ -2577,7 +2578,7 @@ extension Relater {
         // Before normalization: if `source` is type an object type, and `target` is primitive,
         // skip all the checks we don't need and just return `isSimpleTypeRelatedTo` result
         if originalSource.flags.has(.object) && originalTarget.flags.has(.primitive) {
-            if relation == c.comparableRelation && !originalTarget.flags.has(.never) && c.isSimpleTypeRelatedTo(originalTarget, originalSource, relation, nil) || c.isSimpleTypeRelatedTo(originalSource, originalTarget, relation, reportErrors ? reportError : nil) {
+            if relation == c.comparableRelation && !originalTarget.flags.has(.never) && c.isSimpleTypeRelatedTo(originalTarget, originalSource, relation, nil) || isSimplyRelated(originalSource, originalTarget, reportErrors) {
                 return .true
             }
             if reportErrors {
@@ -2635,7 +2636,7 @@ extension Relater {
                 }
             }
         }
-        if relation == c.comparableRelation && !target.flags.has(.never) && c.isSimpleTypeRelatedTo(target, source, relation, nil) || c.isSimpleTypeRelatedTo(source, target, relation, reportErrors ? reportError : nil) {
+        if relation == c.comparableRelation && !target.flags.has(.never) && c.isSimpleTypeRelatedTo(target, source, relation, nil) || isSimplyRelated(source, target, reportErrors) {
             return .true
         }
         if source.flags.has(.structuredOrInstantiable) || target.flags.has(.structuredOrInstantiable) {
@@ -2648,7 +2649,7 @@ extension Relater {
                     return .false
                 }
             }
-            let isPerformingCommonPropertyChecks = (relation != c.comparableRelation || isUnitType(source)) && !intersectionState.has(.target) && source.flags.has(.primitive | .object | .intersection) && source != c.globalObjectType && target.flags.has(.object | .intersection) && c.isWeakType(target) && (!c.getPropertiesOfType(source).isEmpty || c.typeHasCallOrConstructSignatures(source))
+            let isPerformingCommonPropertyChecks = (relation != c.comparableRelation || isUnitType(source)) && !intersectionState.has(.target) && source.flags.has(.primitive | .object | .intersection) && source != c.globalObjectType && target.flags.has(.object | .intersection) && c.isWeakType(target) && (c.getPropertyCountOfType(source) > 0 || c.typeHasCallOrConstructSignatures(source))
             let isComparingJsxAttributes = source.objectFlags.has(.jsxAttributes)
             if isPerformingCommonPropertyChecks && !c.hasCommonProperties(source, target, isComparingJsxAttributes) {
                 if reportErrors {
@@ -2679,6 +2680,14 @@ extension Relater {
             reportErrorResults(originalSource, originalTarget, source, target, headMessage)
         }
         return .false
+    }
+
+    /// Makes a closure for the errors only when they are wanted, which is rare.
+    @inline(__always)
+    private func isSimplyRelated(_ source: Type, _ target: Type, _ reportErrors: Bool) -> Bool {
+        reportErrors
+            ? c.isSimpleTypeRelatedTo(source, target, relation, reportError)
+            : c.isSimpleTypeRelatedTo(source, target, relation, nil)
     }
 
     func hasExcessProperties(_ source: Type, _ target: Type, _ reportErrors: Bool) -> Bool {
@@ -3073,25 +3082,24 @@ extension Relater {
     }
 
     func resetMaybeStack(_ maybeStart: Int, _ propagatingVarianceFlags: RelationComparisonResult, _ markAllAsSucceeded: Bool) {
-        var i = maybeStart
-        while i < maybeKeys.count {
+        // From the last to the first, as a map forgets what was added last more easily.
+        for i in (maybeStart..<maybeKeys.count).reversed() {
             maybeKeysSet.remove(maybeKeys[i])
             if markAllAsSucceeded {
                 relation.set(maybeKeys[i], .succeeded | propagatingVarianceFlags)
                 relationCount -= 1
             }
-            i += 1
         }
         maybeKeys.removeLast(maybeKeys.count - maybeStart)
     }
 
     func getErrorState() -> ErrorState {
-        return ErrorState(errorChain: errorChain, relatedInfo: relatedInfo)
+        return ErrorState(errorChain: errorChain, relatedInfoCount: relatedInfo.count)
     }
 
     func restoreErrorState(_ e: ErrorState) {
         errorChain = e.errorChain
-        relatedInfo = e.relatedInfo
+        if relatedInfo.count > e.relatedInfoCount { relatedInfo.removeLast(relatedInfo.count - e.relatedInfoCount) }
     }
 
     func structuredTypeRelatedTo(_ source: Type, _ target: Type, _ reportErrors: Bool, _ intersectionState: IntersectionState) -> Ternary {
@@ -3208,7 +3216,7 @@ extension Relater {
         var source = source
         var result = Ternary.false
         var varianceCheckFailed = false
-        var originalErrorChain: ErrorChain?
+        unowned(unsafe) var originalErrorChain: ErrorChain?
         let saveErrorState = getErrorState()
         if relation == c.identityRelation {
             // We've already checked that source.flags and target.flags are identical
@@ -4147,20 +4155,13 @@ extension Relater {
         }
         // We only call this for union target types when we're attempting to do excess property checking - in those cases, we want to get _all possible props_
         // from the target union, across all members
-        let properties = c.getPropertiesOfType(target)
         let numericNamesOnly = isTupleType(source) && isTupleType(target)
-        for targetProp in excludeProperties(properties, excludedProperties) {
+        c.forEachCommonProperty(source, target, without: excludedProperties) { sourceProp, targetProp in
             let name = targetProp.name
-            if !targetProp.flags.has(.prototype) && (!numericNamesOnly || isNumericName(name) || name == "length") && (!optionalsOnly || targetProp.flags.has(.optional)) {
-                let sourceProp = c.getPropertyOfType(source, name)
-                if sourceProp.exists && sourceProp != targetProp {
-                    let related = propertyRelatedTo(source, target, sourceProp, targetProp, c.getNonMissingTypeOfSymbol, reportErrors, intersectionState, relation == c.comparableRelation)
-                    if related == .false {
-                        return .false
-                    }
-                    result &= related
-                }
-            }
+            if targetProp.flags.has(.prototype) || numericNamesOnly && !isNumericName(name) && name != "length" { return true }
+            if optionalsOnly && !targetProp.flags.has(.optional) || sourceProp == targetProp { return true }
+            result &= propertyRelatedTo(source, target, sourceProp, targetProp, c.getNonMissingTypeOfSymbol, reportErrors, intersectionState, relation == c.comparableRelation)
+            return result != .false
         }
         return result
     }
@@ -4731,7 +4732,7 @@ extension Relater {
             if !arg.isEmpty {
                 message = .the_types_returned_by_0_are_incompatible_between_these_types
                 args[0] = .string(arg)
-                errorChain = errorChain.next.next
+                errorChain = errorChain!.next.next
             }
             // Transform a property incompatibility message for property 'x' followed by some elaboration message
             // followed by a property incompatibility message for property 'y' into a single property incompatibility
@@ -4739,9 +4740,9 @@ extension Relater {
             switch getChainMessage(1) {
             case .types_of_property_0_are_incompatible, .the_types_of_0_are_incompatible_between_these_types, .the_types_returned_by_0_are_incompatible_between_these_types:
                 let head = getPropertyNameArg(args[0])
-                let tail = getPropertyNameArg(errorChain.next.args[0])
+                let tail = getPropertyNameArg(errorChain!.next.args[0])
                 let arg = addToDottedName(head, tail)
-                errorChain = errorChain.next.next
+                errorChain = errorChain!.next.next
                 if message == .types_of_property_0_are_incompatible {
                     message = .the_types_of_0_are_incompatible_between_these_types
                 }
@@ -4751,7 +4752,9 @@ extension Relater {
                 break
             }
         }
-        errorChain = ErrorChain(next: errorChain, message: message, args: args)
+        let chain = ErrorChain(next: errorChain, message: message, args: args)
+        allErrorChains.append(chain)
+        errorChain = chain
     }
 
     func getChainMessage(_ index: Int) -> Message! {
@@ -4773,7 +4776,7 @@ extension Relater {
     // given arguments (where nil acts as a wildcard).
     func chainArgsMatch(_ args: [LiteralValue] = []) -> Bool {
         for (i, a) in args.enumerated() {
-            if a.exists && a != errorChain.args[i] {
+            if a.exists && a != errorChain!.args[i] {
                 return false
             }
         }

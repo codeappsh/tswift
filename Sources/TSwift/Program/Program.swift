@@ -11,13 +11,13 @@ final class Program: @unchecked Sendable {
     private let byNode: [SourceFileNode: ProgramFile]
     private let byName: [Text: SourceFileNode]
     /// The paths of files that others stand for.
-    private let copies: [String: ProgramFile]
+    private let copies: PathMap<ProgramFile>
     let resolver: ModuleResolver
     private let links = Mutex<LinkedFolders?>(nil)
     /// Holds the nodes that no file has, and the list of files.
     private let memory: ProgramMemory
 
-    init(options: CompilerOptions, files: [ProgramFile], copies: [String: ProgramFile], diagnostics: [Diagnostic],
+    init(options: CompilerOptions, files: [ProgramFile], copies: PathMap<ProgramFile>, diagnostics: [Diagnostic],
          resolver: ModuleResolver, memory: ProgramMemory) {
         self.options = options
         self.files = files
@@ -28,7 +28,7 @@ final class Program: @unchecked Sendable {
         let nodes = files.map { $0.source.node.asSourceFile }
         sourceFiles = memory.use { Slice(nodes) }
         byNode = Dictionary(uniqueKeysWithValues: zip(nodes, files))
-        let copiesByName = copies.map { (Text($0), $1.source.node.asSourceFile) }
+        let copiesByName = copies.map { (Text($0.path), $1.source.node.asSourceFile) }
         byName = Dictionary(nodes.map { ($0.fileName, $0) } + copiesByName, uniquingKeysWith: { first, _ in first })
     }
 
@@ -56,7 +56,7 @@ final class Program: @unchecked Sendable {
     var outputPaths: OutputPaths { OutputPaths(options, files, directory: resolver.directory) }
 
     /// Where else the package of a file is installed.
-    func copies(of path: String) -> [String] { copies.filter { $1.path == path }.map(\.key) }
+    func copies(of path: String) -> [String] { copies.filter { $1.path == path }.map(\.key.path) }
 
     // MARK: Module formats
 

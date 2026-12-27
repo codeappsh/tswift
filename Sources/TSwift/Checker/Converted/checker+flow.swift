@@ -752,7 +752,7 @@ extension Checker {
             return t
         }
         // Get the prototype property of the type identifier so we can find out its type.
-        let prototypeProperty = getPropertyOfType(identifierType, Text("prototype"))
+        let prototypeProperty = getPropertyOfType(identifierType, SymbolName.prototype)
         if prototypeProperty.isNone {
             return t
         }
@@ -941,7 +941,7 @@ extension Checker {
     }
 
     func getInstanceType(_ constructorType: Type) -> Type {
-        let prototypePropertyType = getTypeOfPropertyOfType(constructorType, Text("prototype"))
+        let prototypePropertyType = getTypeOfPropertyOfType(constructorType, SymbolName.prototype)
         if prototypePropertyType.exists && !isTypeAny(prototypePropertyType) {
             return prototypePropertyType
         }

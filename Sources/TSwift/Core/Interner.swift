@@ -102,17 +102,17 @@ struct TextCache {
     private static let size = 4096
     private let slots: UnsafeMutablePointer<UInt64>
     /// Where this thread's next file puts its nodes, and its long texts.
-    let spare: UnsafeMutablePointer<(nodes: Chunk, texts: Chunk)>
+    let spare: UnsafeMutablePointer<(nodes: Chunk, texts: Chunk, symbols: Chunk)>
 
     init() {
         slots = .allocate(capacity: Self.size)
         slots.initialize(repeating: 0, count: Self.size)
         spare = .allocate(capacity: 1)
-        spare.initialize(to: (.none, .none))
+        spare.initialize(to: (.none, .none, .none))
     }
 
     func deallocate() {
-        ChunkPool.shared.give([spare.pointee.nodes, spare.pointee.texts])
+        ChunkPool.shared.give([spare.pointee.nodes, spare.pointee.texts, spare.pointee.symbols])
         spare.deallocate()
         slots.deallocate()
     }

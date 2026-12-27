@@ -77,7 +77,7 @@ extension JSONValue {
 final class PackageInfoCache: Sendable {
     private let fileSystem: any FileSystem
     /// Folders without the file are remembered too.
-    private let entries = Mutex<[String: PackageInfo?]>([:])
+    private let entries = Mutex<PathMap<PackageInfo?>>([:])
 
     init(_ fileSystem: any FileSystem) { self.fileSystem = fileSystem }
 

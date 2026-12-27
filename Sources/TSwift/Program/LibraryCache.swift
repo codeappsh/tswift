@@ -2,7 +2,7 @@ import os
 
 /// Library files that several programs share. They do not depend on the options.
 final class LibraryCache: Sendable {
-    private let files = OSAllocatedUnfairLock<[String: SourceFile]>(initialState: [:])
+    private let files = OSAllocatedUnfairLock<PathMap<SourceFile>>(initialState: [:])
 
     subscript(_ path: String) -> SourceFile? { files.withLock { $0[path] } }
 

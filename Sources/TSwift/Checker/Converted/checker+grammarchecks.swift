@@ -676,6 +676,9 @@ extension Checker {
             }
         }
         let equalsGreaterThanToken = arrowFunc.equalsGreaterThanToken
+        if equalsGreaterThanToken.end - equalsGreaterThanToken.pos <= 3 && file.source.byte(equalsGreaterThanToken.pos) == 0x20 {
+            return false
+        }
         let arrowFullText = file.source.slice(equalsGreaterThanToken.pos, equalsGreaterThanToken.end)
         return arrowFullText.string.unicodeScalars.contains { Char(Int32($0.value)).isLineBreak } && grammarErrorOnNode(equalsGreaterThanToken, .line_terminator_not_permitted_before_arrow)
     }
@@ -1845,6 +1848,10 @@ extension Checker {
     }
 
     func checkGrammarNumericLiteral(_ node: NumericLiteral) {
+        // Anything this short is far below the limit.
+        if node.node.end - node.node.pos <= 15 {
+            return
+        }
         let nodeText = getTextOfNode(node.node)
         // Realism (size) checking
         // We should test against `getTextOfNode(node)` rather than `node.text`, because `node.text` for large numeric literals can contain "."

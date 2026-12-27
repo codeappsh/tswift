@@ -1803,11 +1803,11 @@ func isIterationStatement(_ node: Node, _ lookInLabeledStatements: Bool) -> Bool
 }
 
 func isImportDeferMetaProperty(_ node: Node) -> Bool {
-    return isImportMetaProperty(node, Text("defer"))
+    return isImportMetaProperty(node, SymbolName.defer)
 }
 
 func isImportSourceMetaProperty(_ node: Node) -> Bool {
-    return isImportMetaProperty(node, Text("source"))
+    return isImportMetaProperty(node, SymbolName.source)
 }
 
 // Finds the declaration that owns the JSDoc for a function-like node.

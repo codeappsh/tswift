@@ -1197,6 +1197,7 @@ extension Checker {
         canCollectSymbolAliasAccessibilityData = compilerOptions.verbatimModuleSyntax.isFalseOrUnknown
         arrayVariances = .of(.covariant)
         globals = SymbolTable.make()
+        quotedNames = Map<Text, Text>.make()
         stringLiteralTypes = Map<Text, Type>.make()
         numberLiteralTypes = Map<Double, Type>.make()
         bigintLiteralTypes = Map<BigIntText, Type>.make()
@@ -1222,7 +1223,7 @@ extension Checker {
         iterationTypesCache = Table<IterationTypesKey, IterationTypes>.make()
         undefinedSymbol = newSymbol(.property, Text("undefined"))
         argumentsSymbol = newSymbol(.property, Text("arguments"))
-        requireSymbol = newSymbol(.property, Text("require"))
+        requireSymbol = newSymbol(.property, SymbolName.require)
         unknownSymbol = newSymbol(.property, Text("unknown"))
         unresolvedSymbols = Map<Text, Symbol>.make()
         errorTypes = Map<TypeKey, Type>.make()
@@ -1345,12 +1346,12 @@ extension Checker {
         getGlobalESSymbolConstructorTypeSymbolOrNil = getGlobalTypeSymbolResolver(Text("SymbolConstructor"), false)
         getGlobalImportCallOptionsType = getGlobalTypeResolver(Text("ImportCallOptions"), 0, false)
         getGlobalImportCallOptionsTypeChecked = getGlobalTypeResolver(Text("ImportCallOptions"), 0, true)
-        getGlobalPromiseType = getGlobalTypeResolver(Text("Promise"), 1, false)
-        getGlobalPromiseTypeChecked = getGlobalTypeResolver(Text("Promise"), 1, true)
+        getGlobalPromiseType = getGlobalTypeResolver(SymbolName.promise, 1, false)
+        getGlobalPromiseTypeChecked = getGlobalTypeResolver(SymbolName.promise, 1, true)
         getGlobalPromiseLikeType = getGlobalTypeResolver(Text("PromiseLike"), 1, true)
         getGlobalAbstractModuleSourceType = getGlobalTypeResolver(Text("AbstractModuleSource"), 0, true)
-        getGlobalPromiseConstructorSymbol = getGlobalValueSymbolResolver(Text("Promise"), true)
-        getGlobalPromiseConstructorSymbolOrNil = getGlobalValueSymbolResolver(Text("Promise"), false)
+        getGlobalPromiseConstructorSymbol = getGlobalValueSymbolResolver(SymbolName.promise, true)
+        getGlobalPromiseConstructorSymbolOrNil = getGlobalValueSymbolResolver(SymbolName.promise, false)
         getGlobalOmitSymbol = getGlobalTypeAliasResolver(Text("Omit"), 2, true)
         getGlobalNoInferSymbolOrNil = getGlobalTypeAliasResolver(Text("NoInfer"), 1, false)
         getGlobalIteratorType = getGlobalTypeResolver(Text("Iterator"), 3, false)
@@ -1545,7 +1546,7 @@ extension Checker {
         valueSymbolLinks.get(globalThisSymbol).resolvedType = newObjectType(.anonymous, globalThisSymbol)
         // Initialize special types
         globalArrayType = getGlobalType(Text("Array"), 1, true)
-        globalObjectType = getGlobalType(Text("Object"), 0, true)
+        globalObjectType = getGlobalType(SymbolName.objectClass, 0, true)
         globalFunctionType = getGlobalType(Text("Function"), 0, true)
         globalCallableFunctionType = getGlobalStrictFunctionType(Text("CallableFunction"))
         globalNewableFunctionType = getGlobalStrictFunctionType(Text("NewableFunction"))
@@ -1766,6 +1767,10 @@ extension Checker {
         // The `const` in a `const` assertion (`x as const`) is a syntactic marker, not a real
         // type reference, and must never be resolved or reported as an unresolvable name.
         if isConstTypeReferenceName(errorLocation) {
+            return
+        }
+        // Nobody sees the errors of declaration files that are not checked, and a good one takes long to write.
+        if compilerOptions.skipLibCheck.isTrue && errorLocation.exists && errorLocation.sourceFile.file.isDeclarationFile {
             return
         }
         if errorLocation.exists && (errorLocation.parent.kind == .jsDocLink || checkAndReportErrorForMissingPrefix(errorLocation, name) || checkAndReportErrorForExtendingInterface(errorLocation) || checkAndReportErrorForUsingTypeAsNamespace(errorLocation, name, meaning) || checkAndReportErrorForExportingPrimitiveType(errorLocation, name) || checkAndReportErrorForUsingNamespaceAsTypeOrValue(errorLocation, name, meaning) || checkAndReportErrorForUsingTypeAsValue(errorLocation, name, meaning) || checkAndReportErrorForUsingValueAsType(errorLocation, name, meaning)) {
@@ -2627,7 +2632,7 @@ extension Checker {
                 if case let symbol = resolveJSDocMemberName(name.asQualifiedName.left), symbol.exists {
                     var t: Type = .none
                     if symbol.flags.has(.value) {
-                        let proto = getPropertyOfType(getTypeOfSymbol(symbol), Text("prototype"))
+                        let proto = getPropertyOfType(getTypeOfSymbol(symbol), SymbolName.prototype)
                         if proto.exists {
                             t = getTypeOfSymbol(proto)
                         }
@@ -6645,12 +6650,12 @@ extension Checker {
         let yieldIteratorResult = filterType(t, isYieldIteratorResult)
         var yieldType: Type = .none
         if yieldIteratorResult != neverType {
-            yieldType = getTypeOfPropertyOfType(yieldIteratorResult, Text("value"))
+            yieldType = getTypeOfPropertyOfType(yieldIteratorResult, SymbolName.value)
         }
         let returnIteratorResult = filterType(t, isReturnIteratorResult)
         var returnType: Type = .none
         if returnIteratorResult != neverType {
-            returnType = getTypeOfPropertyOfType(returnIteratorResult, Text("value"))
+            returnType = getTypeOfPropertyOfType(returnIteratorResult, SymbolName.value)
         }
         if yieldType.isNone && returnType.isNone {
             return IterationTypes()
@@ -6675,7 +6680,7 @@ extension Checker {
         // > [done] is the result status of an iterator `next` method call. If the end of the iterator was reached `done` is `true`.
         // > If the end was not reached `done` is `false` and a value is available.
         // > If a `done` property (either own or inherited) does not exist, it is consider to have the value `false`.
-        let doneType = getTypeOfPropertyOfType(t, Text("done")).or(falseType)
+        let doneType = getTypeOfPropertyOfType(t, SymbolName.done).or(falseType)
         return isTypeAssignableTo(kind == .yield ? falseType : trueType, doneType)
     }
 
@@ -10309,7 +10314,7 @@ extension Checker {
         if program.getEmitModuleFormatOfFile(node.sourceFile) >= .es2015 {
             return
         }
-        if name.isNone || !needCollisionCheckForIdentifier(node, name, Text("require")) && !needCollisionCheckForIdentifier(node, name, Text("exports")) {
+        if name.isNone || !needCollisionCheckForIdentifier(node, name, SymbolName.require) && !needCollisionCheckForIdentifier(node, name, SymbolName.exports) {
             return
         }
         // Uninstantiated modules shouldnt do this check
@@ -10325,7 +10330,7 @@ extension Checker {
     }
 
     func checkCollisionWithGlobalObjectInGeneratedCode(_ node: Node, _ name: Node) {
-        if name.isNone || node.isClassLike || !needCollisionCheckForIdentifier(node, name, Text("Object")) {
+        if name.isNone || node.isClassLike || !needCollisionCheckForIdentifier(node, name, SymbolName.objectClass) {
             return
         }
         // Uninstantiated modules shouldn't do this check
@@ -10400,7 +10405,7 @@ extension Checker {
     }
 
     func checkCollisionWithGlobalPromiseInGeneratedCode(_ node: Node, _ name: Node) {
-        if name.isNone || languageVersion >= .es2017 || !needCollisionCheckForIdentifier(node, name, Text("Promise")) {
+        if name.isNone || languageVersion >= .es2017 || !needCollisionCheckForIdentifier(node, name, SymbolName.promise) {
             return
         }
         // Uninstantiated modules shouldn't do this check
@@ -13611,7 +13616,7 @@ extension Checker {
             return false
         }
         let propertyDescriptorType = checkExpressionCached(node.arguments.nodes[2])
-        if case let valueType = getTypeOfPropertyOfType(propertyDescriptorType, Text("value")), valueType.exists {
+        if case let valueType = getTypeOfPropertyOfType(propertyDescriptorType, SymbolName.value), valueType.exists {
             if case let writableProp = getPropertyOfType(propertyDescriptorType, Text("writable")), writableProp.exists {
                 var writableType: Type = .none
                 if writableProp.valueDeclaration.exists && writableProp.valueDeclaration.kind == .propertyAssignment {
@@ -13686,7 +13691,12 @@ extension Checker {
     }
 
     func getCannotFindNameDiagnosticForName(_ node: Node) -> Message! {
-        switch node.text {
+        let name = node.text
+        if !Self.namesWithAdvice.contains(name) {
+            let isShorthand = node.parent.kind == .shorthandPropertyAssignment
+            return isShorthand ? .no_value_exists_in_scope_for_the_shorthand_property_0_Either_declare_one_or_provide_an_initializer : .cannot_find_name_0
+        }
+        switch name {
         case "document", "console":
             return .cannot_find_name_0_Do_you_need_to_change_your_target_library_Try_changing_the_lib_compiler_option_to_include_dom
         case "$":
@@ -14555,7 +14565,7 @@ extension Checker {
             }
             // It _might_ still be incorrect to assume there is no __esModule marker on the import at runtime, even if there is no `default` member
             // So we check a bit more,
-            if resolveExportByName(moduleSymbol, Text("__esModule"), .none, dontResolveAlias).exists {
+            if resolveExportByName(moduleSymbol, SymbolName.esModule, .none, dontResolveAlias).exists {
                 // If there is an `__esModule` specified in the declaration (meaning someone explicitly added it or wrote it in their code),
                 // it definitely is a module and does not have a synthetic default
                 return false
@@ -14570,7 +14580,7 @@ extension Checker {
             return hasExportAssignmentSymbol(moduleSymbol)
         }
         // JS files have a synthetic default if they do not contain ES2015+ module syntax (export = is not valid in js) _and_ do not have an __esModule marker
-        return (file.asSourceFile.externalModuleIndicator.isNone || file.asSourceFile.externalModuleIndicator == file) && resolveExportByName(moduleSymbol, Text("__esModule"), .none, dontResolveAlias).isNone
+        return (file.asSourceFile.externalModuleIndicator.isNone || file.asSourceFile.externalModuleIndicator == file) && resolveExportByName(moduleSymbol, SymbolName.esModule, .none, dontResolveAlias).isNone
     }
 
     func getEmitSyntaxForModuleSpecifierExpression(_ usage: Node) -> ModuleKind {
@@ -14805,7 +14815,7 @@ extension Checker {
 
     func getCannotResolveModuleNameErrorForSpecificModule(_ moduleName: Node) -> Message! {
         if moduleName.kind == .stringLiteral {
-            if NodeCoreModules.all.contains(moduleName.text.string) {
+            if NodeCoreModules.all.contains(moduleName.text) {
                 if compilerOptions.usesWildcardTypes() {
                     return .cannot_find_name_0_Do_you_need_to_install_type_definitions_for_node_Try_npm_i_save_dev_types_Slashnode
                 }
@@ -14908,7 +14918,7 @@ extension Checker {
         if isExternalModuleNameRelative(moduleName) {
             return .none
         }
-        let symbol = getSymbol(globals, Text("\"") + moduleName + Text("\""), .valueModule)
+        let symbol = getSymbol(globals, quoted(moduleName), .valueModule)
         // merged symbol is module declaration symbol combined with all augmentations
         if withAugmentations {
             return getMergedSymbol(symbol)
@@ -15597,6 +15607,7 @@ extension Checker {
      * Not passing `lookupTable` and `exportNode` disables this collection, and just extends the tables
      */
     func extendExportSymbols(_ target: SymbolTable, _ source: SymbolTable, _ lookupTable: Map<Text, ExportCollision>, _ exportNode: Node) {
+        let specifierText = lookupTable.exists && exportNode.exists ? getTextOfNode(exportNode.moduleSpecifier) : .none
         for (id, sourceSymbol) in source {
             if id == SymbolName.default {
                 continue
@@ -15605,7 +15616,7 @@ extension Checker {
             if targetSymbol.isNone {
                 target.set(id, sourceSymbol)
                 if lookupTable.exists && exportNode.exists {
-                    lookupTable[id] = ExportCollision.make(specifierText: getTextOfNode(exportNode.moduleSpecifier))
+                    lookupTable[id] = ExportCollision.make(specifierText: specifierText)
                 }
             } else if lookupTable.exists && exportNode.exists && resolveSymbol(targetSymbol) != resolveSymbol(sourceSymbol) {
                 let s = lookupTable[id]
@@ -17216,7 +17227,7 @@ extension Checker {
 
     func getTypeFromPropertyDescriptor(_ node: Node) -> Type {
         let objectLiteralType = checkExpressionCached(node)
-        if case let valueType = getTypeOfPropertyOfType(objectLiteralType, Text("value")), valueType.exists {
+        if case let valueType = getTypeOfPropertyOfType(objectLiteralType, SymbolName.value), valueType.exists {
             return valueType
         }
         if case let getFunc = getTypeOfPropertyOfType(objectLiteralType, Text("get")), getFunc.exists {
@@ -22594,11 +22605,11 @@ extension Checker {
     }
 
     func isTupleLikeType(_ t: Type) -> Bool {
-        if isTupleType(t) || getPropertyOfType(t, Text("0")).exists {
+        if isTupleType(t) || getPropertyOfType(t, SymbolName.zero).exists {
             return true
         }
         if isArrayLikeType(t) {
-            if case let lengthType = getTypeOfPropertyOfType(t, Text("length")), lengthType.exists {
+            if case let lengthType = getTypeOfPropertyOfType(t, SymbolName.length), lengthType.exists {
                 return everyType(lengthType, { t in t.flags.has(.numberLiteral) })
             }
         }
@@ -23825,7 +23836,7 @@ extension Checker {
             }
         }
         let fixedLength = members.count
-        let lengthSymbol = newSymbolEx(.property, Text("length"), readonly ? .readonly : .none)
+        let lengthSymbol = newSymbolEx(.property, SymbolName.length, readonly ? .readonly : .none)
         if combinedFlags.has(.variable) {
             valueSymbolLinks.get(lengthSymbol).resolvedType = numberType
         } else {
@@ -27470,7 +27481,7 @@ extension Checker {
         if allTypesAssignableToKind(getBaseConstraintOrType(t), .primitive | .never) {
             return .none
         }
-        let thenFunction = getTypeOfPropertyOfType(t, Text("then"))
+        let thenFunction = getTypeOfPropertyOfType(t, SymbolName.then)
         // TODO: GH#18217
         if isTypeAny(thenFunction) {
             return .none
@@ -28953,7 +28964,7 @@ extension Checker {
 
     func newClassFieldDecoratorInitializerMutatorType(_ thisType: Type, _ valueType: Type) -> Type {
         let thisParam = newParameter(Text("this"), thisType)
-        let valueParam = newParameter(Text("value"), valueType)
+        let valueParam = newParameter(SymbolName.value, valueType)
         return newFunctionType(.none, thisParam, .of(valueParam), valueType)
     }
 
@@ -28977,7 +28988,7 @@ extension Checker {
     }
 
     func newSetterFunctionType(_ t: Type) -> Type {
-        let valueParam = newParameter(Text("value"), t)
+        let valueParam = newParameter(SymbolName.value, t)
         return newFunctionType(.none, .none, .of(valueParam), voidType)
     }
 
@@ -29565,7 +29576,7 @@ extension Checker {
         // We do a quick check for a "bind" property before performing the more expensive subtype
         // check. This gives us a quicker out in the common case where an object type is not a function.
         let resolved = resolveStructuredTypeMembers(t)
-        return !resolved.signatures.isEmpty || member(Text("bind"), of: resolved).exists && isTypeSubtypeOf(t, globalFunctionType)
+        return !resolved.signatures.isEmpty || member(SymbolName.bind, of: resolved).exists && isTypeSubtypeOf(t, globalFunctionType)
     }
 
     func getTypeWithFacts(_ t: Type, _ include: TypeFacts) -> Type {
@@ -29871,7 +29882,7 @@ extension Checker {
             // primitive types cannot be considered "thenable" since they are not objects.
             return false
         }
-        let thenFunction = getTypeOfPropertyOfType(t, Text("then"))
+        let thenFunction = getTypeOfPropertyOfType(t, SymbolName.then)
         return thenFunction.exists && !getSignaturesOfType(getTypeWithFacts(thenFunction, .neUndefinedOrNull), .call).isEmpty
     }
 

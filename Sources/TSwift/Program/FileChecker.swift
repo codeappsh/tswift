@@ -8,7 +8,7 @@ struct FileChecker {
     private var options: CompilerOptions { program.options }
 
     var diagnostics: [Diagnostic] {
-        if isSkipped { return [] }
+        if Self.isSkipped(file, options) { return [] }
         var all = file.diagnostics + source.bindDiagnostics + checker.getDiagnostics(source.node.asSourceFile, checker.diagnostics)
         if isPlainJS {
             // The parser reports the other decorators that are in the wrong place.
@@ -26,7 +26,9 @@ struct FileChecker {
         source.scriptKind.isJavaScript && source.checkJSDirective == nil && options.checkJs == .unknown
     }
 
-    private var isSkipped: Bool {
+    /// Whether no errors of this file are wanted.
+    static func isSkipped(_ file: ProgramFile, _ options: CompilerOptions) -> Bool {
+        let source = file.source
         if options.noCheck.isTrue { return true }
         if options.skipLibCheck.isTrue, source.isDeclarationFile { return true }
         if options.skipDefaultLibCheck.isTrue, file.isLibrary { return true }

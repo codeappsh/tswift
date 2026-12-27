@@ -1,12 +1,14 @@
-/// Symbols by name, in the order they were added. A handle to `[count][capacity][entries][index]`.
+/// Symbols by name, in the order they were added. A handle to
+/// `[count][capacity][entries][index][filter][filter]`.
 ///
 /// Entries are pairs of name and symbol, and start right behind the header. Up to 16 are searched
 /// in order. Names are interned, so that is a scan over integers. Larger tables get a hash index.
+/// The filter has one of its 64 bits set for each name, which tells most names that are not in the table.
 struct SymbolTable: Hashable, Sendable, Sequence {
     var raw: UInt32
 
     static let none = SymbolTable(raw: 0)
-    private static let headerSlots = 4
+    private static let headerSlots = 6
     private static let firstCapacity = 4
     private static let scanLimit = 16
 
@@ -24,11 +26,31 @@ struct SymbolTable: Hashable, Sendable, Sequence {
         let handle = Heap.handle(address)
         UnsafeMutableRawPointer(bitPattern: address).unsafelyUnwrapped
             .storeBytes(of: SIMD4(0, UInt32(firstCapacity), handle &+ UInt32(headerSlots), 0), as: SIMD4<UInt32>.self)
+        Heap.store(handle, 4, 0)
+        Heap.store(handle, 5, 0)
         return SymbolTable(raw: handle)
     }
 
     @inline(__always) func name(at position: Int) -> Text { Text(raw: Heap.load(entries, position &* 2)) }
     @inline(__always) func symbol(at position: Int) -> Symbol { Symbol(raw: Heap.load(entries, position &* 2 &+ 1)) }
+
+    // MARK: Filter
+
+    @inline(__always)
+    var filter: UInt64 { UInt64(Heap.load(raw, 4)) | UInt64(Heap.load(raw, 5)) << 32 }
+
+    /// The one bit of a name in filters. Without it, the name is not in the table.
+    @inline(__always)
+    static func filterBit(_ name: Text) -> UInt64 { 1 &<< UInt64(truncatingIfNeeded: hash(name) &>> 19) }
+
+    @inline(__always)
+    private func addToFilter(_ name: Text) {
+        let bit = Self.filterBit(name)
+        Heap.store(raw, 4, Heap.load(raw, 4) | UInt32(truncatingIfNeeded: bit))
+        Heap.store(raw, 5, Heap.load(raw, 5) | UInt32(truncatingIfNeeded: bit &>> 32))
+    }
+
+    // MARK: Entries
 
     /// The symbol with this name, or none. Also works on a table that does not exist.
     subscript(_ name: Text) -> Symbol {
@@ -38,6 +60,7 @@ struct SymbolTable: Hashable, Sendable, Sequence {
 
     /// The position of a name, or -1.
     func position(of name: Text) -> Int {
+        if filter & Self.filterBit(name) == 0 { return -1 }
         let count = count
         if count > Self.scanLimit { return findInIndex(name) }
         let entries = entries
@@ -57,6 +80,7 @@ struct SymbolTable: Hashable, Sendable, Sequence {
         Heap.store(entries, count &* 2, name.raw)
         Heap.store(entries, count &* 2 &+ 1, symbol.raw)
         Heap.store(raw, 0, UInt32(truncatingIfNeeded: count &+ 1))
+        addToFilter(name)
         if index != 0 { insertInIndex(name, count) }
     }
 

@@ -39,6 +39,18 @@ enum SymbolName {
     /// The first parameter of a function, when it is a pattern and has no name of its own.
     @inline(__always) static var firstParameter: Text { name(25) }
 
+    // Properties and globals the checker asks for by name.
+    @inline(__always) static var bind: Text { name(26) }
+    @inline(__always) static var zero: Text { name(27) }
+    @inline(__always) static var length: Text { name(28) }
+    @inline(__always) static var objectClass: Text { name(29) }
+    @inline(__always) static var promise: Text { name(30) }
+    @inline(__always) static var then: Text { name(31) }
+    @inline(__always) static var value: Text { name(32) }
+    @inline(__always) static var done: Text { name(33) }
+    @inline(__always) static var children: Text { name(34) }
+    @inline(__always) static var esModule: Text { name(35) }
+
     /// The name of a member such as `[Symbol.iterator]`.
     static func wellKnownSymbol(_ name: Text) -> Text {
         var builder = TextBuilder()
@@ -50,7 +62,10 @@ enum SymbolName {
 
     /// These are also keywords.
     @inline(__always) static var `default`: Text { WellKnown.text(17) }
+    @inline(__always) static var `defer`: Text { WellKnown.text(18) }
     @inline(__always) static var module: Text { WellKnown.text(42) }
+    @inline(__always) static var require: Text { WellKnown.text(56) }
+    @inline(__always) static var source: Text { WellKnown.text(61) }
     @inline(__always) static var this: Text { WellKnown.text(67) }
 
     private static let internalNames: [StaticString] = [
@@ -59,6 +74,7 @@ enum SymbolName {
     ]
     private static let plainNames: [StaticString] = [
         "export=", "module.exports", "prototype", "exports", "eval", "arguments", "push", "unshift", "#constructor", "__0",
+        "bind", "0", "length", "Object", "Promise", "then", "value", "done", "children", "__esModule",
     ]
 
     static var all: [Text] { (0..<UInt32(internalNames.count + plainNames.count)).map(name) }
@@ -68,6 +84,7 @@ enum SymbolName {
         for (index, text) in internalNames.enumerated() { write(name(UInt32(index)), text, prefix: internalPrefix) }
         for (index, text) in plainNames.enumerated() { write(name(UInt32(internalNames.count + index)), text, prefix: nil) }
         assert(self.default == "default" && module == "module" && this == "this" && firstParameter == "__0")
+        assert(self.defer == "defer" && require == "require" && source == "source" && esModule == "__esModule")
     }
 
     private static func write(_ name: Text, _ text: StaticString, prefix: UInt8?) {

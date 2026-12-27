@@ -7,13 +7,21 @@ final class ProgramFile {
 
     /// Another file this one brings in.
     struct Reference {
-        let path: String
+        let key: PathKey
+        /// Which of the files of the program it is. Set when the loader gets to know of it.
+        var number = -1
         /// The name of the library file, if it is one.
         var library: String?
         /// Whether a package takes the place of the library file.
         var isReplaced = false
         /// The package that the file is the entry of, if it was found that way.
         var package = PackageID()
+
+        var path: String { key.path }
+
+        init(path: String, library: String? = nil, isReplaced: Bool = false, package: PackageID = PackageID()) {
+            (key, self.library, self.isReplaced, self.package) = (PathKey(path), library, isReplaced, package)
+        }
     }
 
     let source: SourceFile
@@ -43,8 +51,7 @@ final class ProgramFile {
 
 extension ProgramFile.ResolutionKey {
     static func == (a: Self, b: Self) -> Bool { a.name == b.name && a.mode.raw == b.mode.raw }
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(name)
-        hasher.combine(mode.raw)
-    }
+    func hash(into hasher: inout Hasher) { hasher.combine(fastHash) }
+    func _rawHashValue(seed: Int) -> Int { Int(truncatingIfNeeded: fastHash) ^ seed }
+    private var fastHash: UInt64 { TextHash.mix(UInt64(name.hash) << 8 ^ UInt64(mode.raw), 0xe703_7ed1_a0b4_28db) }
 }

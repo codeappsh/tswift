@@ -5,12 +5,23 @@ enum WorkerThreads {
     /// Deeply nested code needs a deep stack. Only the pages that are used take memory.
     private static let stackBytes = 256 << 20
 
-    static let coreCount: Int = {
-        var count: Int32 = 0
+    static let coreCount = max(1, number("hw.activecpu"))
+
+    /// How many checkers to use on `threads` threads. Each works out many of the same types again, so the last ones
+    /// take memory and hardly save time: use the fast cores and a third of the others.
+    static func checkerCount(_ threads: Int) -> Int {
+        let fast = number("hw.perflevel0.logicalcpu")
+        guard fast > 0, threads > fast else { return threads }
+        return fast + (threads - fast + 2) / 3
+    }
+
+    /// What the system says about the hardware, 0 if it does not know.
+    private static func number(_ name: String) -> Int {
+        var number: Int32 = 0
         var size = MemoryLayout<Int32>.size
-        sysctlbyname("hw.activecpu", &count, &size, nil, 0)
-        return max(1, Int(count))
-    }()
+        sysctlbyname(name, &number, &size, nil, 0)
+        return Int(number)
+    }
 
     private final class Job {
         let body: () -> Void

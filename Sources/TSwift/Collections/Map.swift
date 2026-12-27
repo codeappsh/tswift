@@ -48,6 +48,13 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
     func remove(_ key: Key) {
         let position = find(key.keyBits)
         if position < 0 { return }
+        // What was added last can go without a trace. Most of what is removed is, as with keys that work as a stack.
+        if position == used &- 1 {
+            if index != 0 { removeFromIndex(position) }
+            Heap.store(raw, 0, UInt32(truncatingIfNeeded: count &- 1))
+            Heap.store(raw, 1, UInt32(truncatingIfNeeded: position))
+            return
+        }
         Heap.store(entries, position &* 3 &+ 1, Self.removed)
         Heap.store(entries, position &* 3 &+ 2, 0)
         Heap.store(raw, 0, UInt32(truncatingIfNeeded: count &- 1))
