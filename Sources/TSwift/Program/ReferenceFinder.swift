@@ -44,7 +44,8 @@ struct ReferenceFinder {
         let resolved = resolver.resolveTypeReference(reference.fileName, from: path, mode: mode)
         file.typeReferences[ProgramFile.ResolutionKey(name: Text(reference.fileName), mode: mode)] = resolved
         if resolved.isResolved {
-            file.references.append(ProgramFile.Reference(path: resolved.fileName.string, package: resolved.package))
+            file.references.append(ProgramFile.Reference(
+                path: resolved.fileName.string, package: resolved.package, isExternal: resolved.isExternalLibrary))
         } else {
             report(.cannot_find_type_definition_file_for_0, reference.range, [reference.fileName])
         }
@@ -95,7 +96,8 @@ struct ReferenceFinder {
         guard module.isResolved, !isAugmentation, !options.noResolve.isTrue, isLoaded(module) else { return }
         // An import in a comment of a TypeScript file does not bring anything in.
         if !isUnwritten, !source.scriptKind.isJavaScript, specifier.flags.has(.jsDoc) { return }
-        file.references.append(ProgramFile.Reference(path: module.fileName.string, package: module.package))
+        file.references.append(ProgramFile.Reference(
+            path: module.fileName.string, package: module.package, isExternal: module.isExternalLibrary))
     }
 
     /// Whether the program is to have the file of a module, rather than an error about it.

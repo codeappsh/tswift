@@ -4,10 +4,11 @@ struct OptionChecker {
     let outputs: OutputPaths
     private(set) var diagnostics: [Diagnostic] = []
 
-    static func check(_ options: CompilerOptions, _ files: [ProgramFile], directory: String) -> [Diagnostic] {
+    static func check(_ options: CompilerOptions, _ files: [ProgramFile], roots: [String], directory: String) -> [Diagnostic] {
         var checker = OptionChecker(options: options, outputs: OutputPaths(options, files, directory: directory))
         checker.checkRemovedOptions()
         checker.checkEmitOptions()
+        checker.checkFileList(roots, directory: directory)
         checker.checkPaths()
         checker.checkOutputDirectories()
         checker.checkJSXOptions()
@@ -42,6 +43,18 @@ struct OptionChecker {
     mutating func add(_ diagnostic: Diagnostic) -> Diagnostic {
         diagnostics.append(diagnostic)
         return diagnostic
+    }
+
+    /// Reports a problem with a file where the program first refers to it.
+    mutating func report(_ message: Message, _ arguments: [String], about file: ProgramFile) {
+        let diagnostic = Diagnostic(message, TextRange(0, 0), arguments)
+        guard let importer = file.importer, let place = importer.place(of: file) else {
+            diagnostics.append(diagnostic)
+            return
+        }
+        diagnostic.range = place
+        diagnostic.file = importer.source.node.asSourceFile
+        importer.diagnostics.append(diagnostic)
     }
 
     /// Reports a problem between options, which the message names.

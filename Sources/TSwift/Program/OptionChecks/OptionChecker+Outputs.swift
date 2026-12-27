@@ -20,6 +20,16 @@ extension OptionChecker {
         }
     }
 
+    /// Other projects rely on a composite one to know all of its files.
+    mutating func checkFileList(_ roots: [String], directory: String) {
+        guard options.composite.isTrue else { return }
+        let listed = Set(roots.map { PathKey(Path.join(directory, $0)) })
+        for file in outputs.emittedFiles where !listed.contains(PathKey(file.path)) {
+            let message = Message.file_0_is_not_listed_within_the_file_list_of_project_1_Projects_must_list_all_files_or_use_an_include_pattern
+            report(message, [file.path, options.configFilePath.string], about: file)
+        }
+    }
+
     mutating func checkOutputDirectories() {
         let writesDeclarationsElsewhere = options.getEmitDeclarations() && !options.declarationDir.isEmpty
         let hasDirectory = [options.outDir, options.rootDir, options.sourceRoot, options.mapRoot].contains { !$0.isEmpty }
@@ -36,7 +46,7 @@ extension OptionChecker {
         for file in outputs.emittedFiles 
         where file.path != outputs.sourceDirectory && Path.relative(file.path, below: outputs.sourceDirectory) == nil {
             let message = Message.file_0_is_not_under_rootDir_1_rootDir_is_expected_to_contain_all_source_files
-            add(Diagnostic(message, TextRange(0, 0), [file.path, outputs.sourceDirectory]))
+            report(message, [file.path, outputs.sourceDirectory], about: file)
         }
     }
 

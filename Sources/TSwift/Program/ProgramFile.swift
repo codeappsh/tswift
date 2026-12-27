@@ -16,11 +16,15 @@ final class ProgramFile {
         var isReplaced = false
         /// The package that the file is the entry of, if it was found that way.
         var package = PackageID()
+        /// Whether it was found in the folder of a package, even if a link leads to somewhere else from there.
+        var isExternal = false
 
         var path: String { key.path }
 
-        init(path: String, library: String? = nil, isReplaced: Bool = false, package: PackageID = PackageID()) {
-            (key, self.library, self.isReplaced, self.package) = (PathKey(path), library, isReplaced, package)
+        init(path: String, library: String? = nil, isReplaced: Bool = false, package: PackageID = PackageID(),
+             isExternal: Bool = false) {
+            (key, self.library, self.isReplaced) = (PathKey(path), library, isReplaced)
+            (self.package, self.isExternal) = (package, isExternal)
         }
     }
 
@@ -35,6 +39,10 @@ final class ProgramFile {
     let saved: SavedFile?
     /// What it refers to that is not there.
     var diagnostics: [Diagnostic] = []
+    /// Whether the project only gets to the file through packages. Its code is then not the project's to compile.
+    var isFromPackage = true
+    /// The first file that refers to this one.
+    unowned var importer: ProgramFile?
     /// The import of the JSX runtime that a file has without writing it.
     var jsxRuntimeImport = Node.none
     /// The same for the functions that emitted code calls.

@@ -29,7 +29,7 @@ struct ProgramLoader {
         var order = FileOrder(files: job.files, saved: saved, mergesPackages: options.deduplicatePackages != .false)
         order.follow(roots)
         diagnostics += job.problems.map { Diagnostic($0.message, TextRange(0, 0), $0.arguments) }
-        diagnostics += OptionChecker.check(options, order.files, directory: directory)
+        diagnostics += OptionChecker.check(options, order.files, roots: paths, directory: directory)
         let program = Program(options: options, files: order.files, copies: order.copies, diagnostics: diagnostics,
                               resolver: resolver, memory: memory)
         if isForSaving { program.unusedFiles = order.unusedFiles }
@@ -67,7 +67,8 @@ struct ProgramLoader {
         for name in resolver.automaticTypeNames {
             let resolved = resolver.resolveTypeReference(name, from: "\(directory)/__inferred type names__.ts", mode: .none, isAutomatic: true)
             if resolved.isResolved {
-                references.append(ProgramFile.Reference(path: resolved.fileName.string, package: resolved.package))
+                references.append(ProgramFile.Reference(
+                    path: resolved.fileName.string, package: resolved.package, isExternal: resolved.isExternalLibrary))
             } else {
                 diagnostics.append(Diagnostic(.cannot_find_type_definition_file_for_0, TextRange(0, 0), [name]))
             }

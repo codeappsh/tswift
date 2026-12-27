@@ -46,3 +46,5 @@ for project in arguments.dropFirst() {
 let recorded = try FileManager.default.contentsOfDirectory(atPath: counts.path).map { counts.path + "/" + $0 }
 try recorded.forEach(markAsCompilerLevel)
 try run(["xcrun", "llvm-profdata", "merge", "-sparse"] + recorded + ["-o", "Profile/tswift.profdata"])
+// The package build does not know that the compiler reads this file, and would keep what it built before.
+try? FileManager.default.removeItem(at: package.appending(path: ".build/out/Intermediates.noindex/tswift.build/Release/TSwift-t.build"))

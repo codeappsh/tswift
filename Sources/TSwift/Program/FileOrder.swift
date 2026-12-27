@@ -44,10 +44,22 @@ struct FileOrder {
 
     mutating func follow(_ roots: [ProgramFile.Reference]) {
         if !packages.isEmpty { for root in roots { note(root.package, root.number) } }
-        for root in roots { visit(root.number, root.library) }
+        for root in roots { visit(root.number, root.library, from: nil) }
+        markOwnFiles(roots)
     }
 
-    private mutating func visit(_ number: Int, _ library: String?) {
+    /// Marks what the project gets to without going through a package.
+    private func markOwnFiles(_ roots: [ProgramFile.Reference]) {
+        var waiting = roots
+        while let reference = waiting.popLast() {
+            guard !reference.isExternal, let file = loaded[reference.number], file.isFromPackage else { continue }
+            file.isFromPackage = false
+            waiting += file.references
+        }
+    }
+
+    private mutating func visit(_ number: Int, _ library: String?, from importer: ProgramFile?) {
+        if let importer, let file = loaded[number], file.importer == nil { file.importer = importer }
         if isSeen[number] { return }
         isSeen[number] = true
         let savedFile = number < savedCount ? saved?.file(number) : nil
@@ -61,9 +73,9 @@ struct FileOrder {
         isUsed[number] = true
         if let package { entries[package] = file }
         if let savedFile {
-            for other in savedFile.references { visit(other, savedLibrary(other)) }
+            for other in savedFile.references { visit(other, savedLibrary(other), from: nil) }
         } else {
-            for reference in file.references { visit(reference.number, reference.library) }
+            for reference in file.references { visit(reference.number, reference.library, from: file) }
         }
         if let library { libraries.append((StandardLibrary.priority(of: library), file)) } else { others.append(file) }
     }
