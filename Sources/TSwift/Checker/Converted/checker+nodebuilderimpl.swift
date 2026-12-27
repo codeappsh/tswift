@@ -2591,19 +2591,20 @@ extension NodeBuilderImpl {
                 return e.deepClone(cachedResult.node)
             }
         }
-        if t.objectFlags.has(.reverseMapped) {
-            // Growing type arguments can prevent a reverse mapped type from repeating.
-            // Bound expansion by its mapped declaration as well as its type identity.
-            let origin = CompositeSymbolIdentity(node: t.mappedType.declaration)
-            let depth = ctx.symbolDepth[origin] ?? 0
-            if depth >= 100 {
+        // Growing type arguments can prevent a reverse mapped type from repeating.
+        // Bound expansion by its mapped declaration as well as its type identity.
+        let isReverseMapped = t.objectFlags.has(.reverseMapped)
+        let origin = isReverseMapped ? CompositeSymbolIdentity(node: t.mappedType.declaration) : nil
+        let originDepth = origin.flatMap { ctx.symbolDepth[$0] } ?? 0
+        if let origin {
+            if originDepth >= 100 {
                 ctx.truncating = true
                 return createElidedInformationPlaceholder()
             }
-            ctx.symbolDepth[origin] = depth + 1
-            defer {
-                ctx.symbolDepth[origin] = depth
-            }
+            ctx.symbolDepth[origin] = originDepth + 1
+        }
+        defer {
+            if let origin { ctx.symbolDepth[origin] = originDepth }
         }
         var depth: Int = 0
         if let id {
@@ -2660,11 +2661,10 @@ extension NodeBuilderImpl {
         }
         t = getNonDistributedTypeParameter(t)
         // Push type onto typeStack for expansion depth tracking
-        if ctx.maxExpansionDepth >= 0 {
-            ctx.typeStack.append(t)
-            defer {
-                ctx.typeStack = ctx.typeStack.prefix(ctx.typeStack.count - 1)
-            }
+        let isExpanding = ctx.maxExpansionDepth >= 0
+        if isExpanding { ctx.typeStack.append(t) }
+        defer {
+            if isExpanding { ctx.typeStack = ctx.typeStack.prefix(ctx.typeStack.count - 1) }
         }
         if !ctx.flags.has(.noTypeReduction) {
             t = ch.getReducedType(t)
@@ -2798,6 +2798,7 @@ extension NodeBuilderImpl {
             ctx.approximateLength += 4
             return f.makeThisTypeNode()
         }
+        var isInsideAlias = false
         if inTypeAlias.isEmpty && t.alias.exists && (ctx.flags.has(.useAliasDefinedOutsideCurrentScope) || ch.isTypeSymbolAccessible(t.alias.symbol, ctx.enclosingDeclaration)) {
             // If we should expand this type alias, skip the alias and fall through to expand the underlying type
             if !shouldExpandType(t, true) {
@@ -2813,9 +2814,10 @@ extension NodeBuilderImpl {
             }
             // Expanding: increment depth and process the underlying type
             ctx.depth += 1
-            defer {
-                ctx.depth -= 1
-            }
+            isInsideAlias = true
+        }
+        defer {
+            if isInsideAlias { ctx.depth -= 1 }
         }
         let objectFlags = t.objectFlags
         if objectFlags.has(.reference) {

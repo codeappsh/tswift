@@ -2092,6 +2092,8 @@ final class Checker {
     var serializationLevel: Int = 0
     /// Made when the first type has to be written.
     var nodeBuilder: NodeBuilder?
+    /// Files whose exported names are known to make visible what they refer to.
+    var filesWithMarkedAliases: Set<Node> = []
     var externalModuleContainers: ExternalModuleContainerIndex?
     var currentNode: Node = .none
     var varianceTypeParameter: Type = .none

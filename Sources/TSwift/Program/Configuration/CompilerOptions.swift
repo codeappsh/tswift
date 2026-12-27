@@ -36,6 +36,7 @@ final class CompilerOptions {
     var importHelpers: Tristate = .unknown
     var isolatedModules: Tristate = .unknown
     var isolatedDeclarations: Tristate = .unknown
+    var stripInternal: Tristate = .unknown
     var ignoreDeprecations: Text = .none
     var jsx: JsxEmit = .none
     var jsxFactory: Text = .none

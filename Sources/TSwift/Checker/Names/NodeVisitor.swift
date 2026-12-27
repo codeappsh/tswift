@@ -18,13 +18,30 @@ final class NodeVisitor {
         self.visit = visit
     }
 
-    func visitNode(_ node: Node) -> Node { node.isNone ? .none : visit(node) }
+    func visitNode(_ node: Node) -> Node {
+        if node.isNone { return .none }
+        let visited = visit(node)
+        guard visited.exists, visited.kind == .syntaxList else { return visited }
+        precondition(visited.asSyntaxList.children.count == 1, "Only a single node fits here")
+        return visited.asSyntaxList.children[0]
+    }
 
     func visitNodes(_ list: NodeList) -> NodeList {
         if list.isNone { return .none }
-        let visited = list.map(visit)
+        let visited = visitSlice(list.nodes)
         if visited.elementsEqual(list) { return list }
-        return context.factory.makeList(visited.filter(\.exists), pos: list.pos, end: list.end, flags: list.flags)
+        return context.factory.makeList(Array(visited), pos: list.pos, end: list.end, flags: list.flags)
+    }
+
+    /// Lists that nodes turned into become part of the result.
+    func visitSlice(_ nodes: Slice<Node>) -> Slice<Node> {
+        var result = Slice<Node>(capacity: nodes.count)
+        for node in nodes {
+            let visited = visit(node)
+            if visited.isNone { continue }
+            if visited.kind == .syntaxList { result.append(contentsOf: visited.asSyntaxList.children.nodes) } else { result.append(visited) }
+        }
+        return result
     }
 
     func visitModifiers(_ list: NodeList) -> NodeList { visitNodes(list) }

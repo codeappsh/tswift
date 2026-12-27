@@ -12,7 +12,7 @@ struct OutputPaths {
         self.files = files
         let fixedDirectory = options.rootDir.isEmpty ? options.configuration?.folder : options.rootDir.string
         sourceDirectory = fixedDirectory ?? ""
-        emittedFiles = files.filter { isEmitted($0, hasFixedDirectory: fixedDirectory != nil) }
+        emittedFiles = files.filter { $0.isJSON ? isMoved($0, hasFixedDirectory: fixedDirectory != nil) : Self.isEmitted($0, options) }
         if fixedDirectory == nil { sourceDirectory = Self.commonDirectory(of: emittedFiles) ?? directory }
     }
 
@@ -28,11 +28,16 @@ struct OutputPaths {
         return common.map { "/" + $0.joined(separator: "/") }
     }
 
-    private func isEmitted(_ file: ProgramFile, hasFixedDirectory: Bool) -> Bool {
+    /// Whether code comes from a file, and so whether it can have a declaration file.
+    static func isEmitted(_ file: ProgramFile, _ options: CompilerOptions) -> Bool {
         if file.source.node.asSourceFile.isDeclarationFile || file.isLibrary || Path.isInPackages(file.path) { return false }
         if options.noEmitForJsFiles.isTrue && file.source.node.isInJavaScriptFile { return false }
-        guard file.isJSON else { return true }
-        if options.outDir.isEmpty { return false }
+        return true
+    }
+
+    /// JSON files are only copied, when there is somewhere else to copy them to.
+    private func isMoved(_ file: ProgramFile, hasFixedDirectory: Bool) -> Bool {
+        if !Self.isEmitted(file, options) || options.outDir.isEmpty { return false }
         return !hasFixedDirectory || moved(file.path, to: options.outDir) != file.path
     }
 
@@ -86,7 +91,7 @@ struct OutputPaths {
 
 extension ProgramFile {
     var path: String { source.options.fileName }
-    fileprivate var isJSON: Bool { path.hasSuffix(".json") }
+    var isJSON: Bool { path.hasSuffix(".json") }
 }
 
 extension String {
