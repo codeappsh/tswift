@@ -192,6 +192,7 @@ extension Checker {
             if !file.isExternalModule {
                 continue
             }
+            file.file.bindIfNeeded(scanCache)
             let container = getSymbolOfDeclaration(file.node)
             index.moduleOrder[container] = index.moduleOrder.count
             for (name, exported) in getExportsOfSymbol(container) {
@@ -212,6 +213,7 @@ extension Checker {
             if !file.isExternalModule {
                 continue
             }
+            file.file.bindIfNeeded(scanCache)
             if case let container = getSymbolOfDeclaration(file.node), getAliasForSymbolInContainer(container, symbol).exists {
                 containers.append(container)
             }

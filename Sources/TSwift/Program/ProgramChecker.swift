@@ -54,6 +54,7 @@ final class ProgramChecker: @unchecked Sendable {
 
     private func run(_ thread: Int) {
         let checker = Checker(program)
+        checker.makesSuggestions = false
         var checked: [Int] = []
         while let index = shares.next(for: thread) {
             let file = program.files[index]

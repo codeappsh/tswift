@@ -3051,7 +3051,7 @@ extension Checker {
                 }
             }
             let symbol = getResolvedSymbolOrNil(node)
-            if symbol.exists {
+            if symbol.exists && makesSuggestions {
                 if symbol.declarationList.some({ d in isTypeDeclaration(d) && isDeprecatedDeclaration(d) }) {
                     addDeprecatedSuggestion(getDeprecatedSuggestionNode(node), symbol.declarationList, symbol.name)
                 }
@@ -8259,7 +8259,7 @@ extension Checker {
     }
 
     func checkDeprecatedSignature(_ sig: Signature, _ node: Node) {
-        if sig.flags.has(.isSignatureCandidateForOverloadFailure) {
+        if !makesSuggestions || sig.flags.has(.isSignatureCandidateForOverloadFailure) {
             return
         }
         if sig.declaration.exists && isDeprecatedDeclaration(sig.declaration) {
@@ -13132,6 +13132,7 @@ extension Checker {
     }
 
     func checkContextualDeprecations(_ node: Node) {
+        if !makesSuggestions { return }
         let contextualType = getApparentTypeOfContextualType(node, .none)
         for property in node.properties.nodes {
             if isCanceled() {
@@ -13785,6 +13786,7 @@ extension Checker {
     }
 
     func errorOrSuggestion(_ isError: Bool, _ location: Node, _ message: Message!, _ args: [LiteralValue] = []) {
+        if !isError && !makesSuggestions { return }
         addErrorOrSuggestion(isError, newDiagnosticForNode(location, message, args))
     }
 
@@ -13800,7 +13802,7 @@ extension Checker {
     func addErrorOrSuggestion(_ isError: Bool, _ diagnostic: Diagnostic!) {
         if isError {
             addDiagnostic(diagnostic)
-        } else {
+        } else if makesSuggestions {
             addSuggestionDiagnostic(diagnostic.asSuggestion())
         }
     }
@@ -13826,7 +13828,9 @@ extension Checker {
         return addSuggestionDiagnostic(diagnostic)
     }
 
+    /// Never if nobody wants to know, as it only matters for suggestions.
     func isDeprecatedSymbol(_ symbol: Symbol) -> Bool {
+        if !makesSuggestions { return false }
         let parentSymbol = getParentOfSymbol(symbol)
         if parentSymbol.exists && symbol.declarationList.count > 1 {
             if parentSymbol.flags.has(.interface) {
@@ -15680,7 +15684,7 @@ extension Checker {
             return symbol
         }
         let targetSymbol = resolveAlias(symbol)
-        if targetSymbol == unknownSymbol {
+        if targetSymbol == unknownSymbol || !makesSuggestions {
             return targetSymbol
         }
         while symbol.flags.has(.alias) {

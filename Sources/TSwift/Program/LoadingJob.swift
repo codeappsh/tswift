@@ -154,7 +154,7 @@ final class LoadingJob: @unchecked Sendable {
         let format = ModuleFormat(options: loader.options, fileName: Text(path), metaData: metaData)
         let options = ParseOptions(fileName: path, jsxMakesModule: format.jsxMakesModule, isAlwaysModule: format.isAlwaysModule)
         let file = SourceFile.parse(text, options: options, scriptKind: ParseOptions.scriptKind(of: path), cache: cache)
-        Binder.bind(file, cache: cache)
+        if loader.isForSaving || !file.canBeBoundLate { Binder.bind(file, cache: cache) }
         FileTable.add(file)
         return file
     }

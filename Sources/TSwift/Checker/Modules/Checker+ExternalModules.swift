@@ -32,6 +32,7 @@ extension Checker {
         if let problem { error(errorNode, problem, [.string(reference.name), .string(resolved.fileName)]) }
         if errorNode.exists { checkExtension(reference, resolved, target) }
 
+        target.file.bindIfNeeded(scanCache)
         if target.symbol.exists {
             if errorNode.exists {
                 if resolved.isExternalLibrary, !resolutionExtensionIsTSOrJson(resolved.fileExtension) {

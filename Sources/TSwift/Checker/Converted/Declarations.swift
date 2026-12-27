@@ -2172,6 +2172,8 @@ final class Checker {
     var propertiesTypes: Map<PropertiesTypesKey, Type> = .none
     var diagnostics: DiagnosticsCollection = DiagnosticsCollection()
     var suggestionDiagnostics: DiagnosticsCollection = DiagnosticsCollection()
+    /// Whether somebody will ask for hints such as `is deprecated`. Editors show them, the command line does not.
+    var makesSuggestions = true
     var layoutMembers: SymbolTable = .none
     var layoutBaseIndices: Slice<Int> = .none
     var freeTypeSets: TemporaryTypeSet!

@@ -4,7 +4,8 @@ import Darwin
 extension Checker {
     private static let key: pthread_key_t = {
         var key = pthread_key_t()
-        precondition(pthread_key_create(&key, nil) == 0, "TSwift could not reserve thread storage")
+        let status = pthread_key_create(&key, nil)
+        precondition(status == 0, "TSwift could not reserve thread storage")
         return key
     }()
 

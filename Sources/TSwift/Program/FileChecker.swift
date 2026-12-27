@@ -9,6 +9,7 @@ struct FileChecker {
 
     var diagnostics: [Diagnostic] {
         if Self.isSkipped(file, options) { return [] }
+        source.bindIfNeeded(checker.scanCache)
         var all = file.diagnostics + source.bindDiagnostics + checker.getDiagnostics(source.node.asSourceFile, checker.diagnostics)
         if isPlainJS {
             // The parser reports the other decorators that are in the wrong place.

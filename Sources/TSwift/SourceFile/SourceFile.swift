@@ -1,5 +1,6 @@
 import Darwin
 import os
+import Synchronization
 
 /// How to parse a file, beyond what its name says.
 struct ParseOptions: Sendable {
@@ -90,7 +91,9 @@ final class SourceFile: @unchecked Sendable {
     var identifierCount = 0
 
     // Set by the binder. The tree itself holds the symbols.
-    private(set) var isBound = false
+    private let boundState = Atomic(false)
+    private let bindingLock = OSAllocatedUnfairLock()
+    var isBound: Bool { boundState.load(ordering: .acquiring) }
     private(set) var symbolCount = 0
     private(set) var bindDiagnostics: [Diagnostic] = []
     var patternModules: [PatternModule] = []
@@ -131,7 +134,7 @@ final class SourceFile: @unchecked Sendable {
         nodeCount = saved.number(.nodeCount)
         identifierCount = saved.number(.identifierCount)
         symbolCount = saved.number(.symbolCount)
-        isBound = true
+        boundState.store(true, ordering: .releasing)
     }
 
     /// The text. That of a saved file is only read when it is needed, which is for errors.
@@ -161,7 +164,27 @@ final class SourceFile: @unchecked Sendable {
         self.symbolCount = symbolCount
         own(diagnostics)
         bindDiagnostics = diagnostics
-        isBound = true
+        boundState.store(true, ordering: .releasing)
+    }
+
+    /// Binds the file if that was put off. Several checkers may ask at once.
+    @inline(__always)
+    func bindIfNeeded(_ cache: TextCache) {
+        if !isBound { bindLate(cache) }
+    }
+
+    @inline(never)
+    private func bindLate(_ cache: TextCache) {
+        bindingLock.lock()
+        defer { bindingLock.unlock() }
+        if !isBound { Binder.bind(self, cache: cache) }
+    }
+
+    /// Whether nobody needs the symbols of this file before something is imported from it. That goes for the modules of
+    /// packages, unless they add to what is global or to other modules.
+    var canBeBoundLate: Bool {
+        isDeclarationFile && externalModuleIndicator.exists && moduleAugmentations.isEmpty && ambientModuleNames.isEmpty
+            && !statements.contains { $0.kind == .namespaceExportDeclaration }
     }
 
     /// Problems say where they are, but do not know in which file until they are given to it.
