@@ -1,5 +1,5 @@
 /// A set of bits with the operators the Go code uses, all inlined.
-protocol FlagSet: Hashable, Sendable {
+protocol FlagSet: Hashable, Sendable, SlotValue {
     associatedtype Raw: FixedWidthInteger & UnsignedInteger & Sendable
     var raw: Raw { get set }
     init(raw: Raw)

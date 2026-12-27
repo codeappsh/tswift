@@ -72,8 +72,8 @@ struct Type: Handle {
     }
 
     // MARK: Object types
-    @inline(__always) var instantiations: TypeCache {
-        get { TypeCache(slot: Heap.load(raw, 15)) }
+    @inline(__always) var instantiations: Map<TypeKey, Type> {
+        get { Map<TypeKey, Type>(slot: Heap.load(raw, 15)) }
         nonmutating set { Heap.store(raw, 15, newValue.slot) }
     }
 
@@ -87,90 +87,79 @@ struct Type: Handle {
         get { Slice<Type>(slot: Heap.load(raw, 17)) }
         nonmutating set { Heap.store(raw, 17, newValue.slot) }
     }
-    @inline(__always) var layout: MemberLayout {
-        get { MemberLayout(slot: Heap.load(raw, 18)) }
+    /// How to find the members when they are asked for.
+    @inline(__always) var lazy: LazyState {
+        get { LazyState(slot: Heap.load(raw, 18)) }
         nonmutating set { Heap.store(raw, 18, newValue.slot) }
-    }
-    @inline(__always) var layoutMapper: Mapper {
-        get { Mapper(slot: Heap.load(raw, 19)) }
-        nonmutating set { Heap.store(raw, 19, newValue.slot) }
-    }
-    @inline(__always) var layoutBaseTypes: Slice<Type> {
-        get { Slice<Type>(slot: Heap.load(raw, 20)) }
-        nonmutating set { Heap.store(raw, 20, newValue.slot) }
-    }
-    @inline(__always) var propertiesResolved: Bool {
-        get { Bool(slot: Heap.load(raw, 21)) }
-        nonmutating set { Heap.store(raw, 21, newValue.slot) }
     }
 
     // MARK: Classes, interfaces and tuples
     /// Outer ones, own ones, then `this`.
     @inline(__always) var allTypeParameters: Slice<Type> {
-        get { Slice<Type>(slot: Heap.load(raw, 22)) }
-        nonmutating set { Heap.store(raw, 22, newValue.slot) }
+        get { Slice<Type>(slot: Heap.load(raw, 19)) }
+        nonmutating set { Heap.store(raw, 19, newValue.slot) }
     }
     @inline(__always) var outerTypeParameterCount: Int {
-        get { Int(slot: Heap.load(raw, 23)) }
-        nonmutating set { Heap.store(raw, 23, newValue.slot) }
+        get { Int(slot: Heap.load(raw, 20)) }
+        nonmutating set { Heap.store(raw, 20, newValue.slot) }
     }
     @inline(__always) var thisType: Type {
+        get { Type(slot: Heap.load(raw, 21)) }
+        nonmutating set { Heap.store(raw, 21, newValue.slot) }
+    }
+    @inline(__always) var baseTypesResolved: Bool {
+        get { Bool(slot: Heap.load(raw, 22)) }
+        nonmutating set { Heap.store(raw, 22, newValue.slot) }
+    }
+    @inline(__always) var declaredMembersResolved: Bool {
+        get { Bool(slot: Heap.load(raw, 23)) }
+        nonmutating set { Heap.store(raw, 23, newValue.slot) }
+    }
+    @inline(__always) var baseConstructorType: Type {
         get { Type(slot: Heap.load(raw, 24)) }
         nonmutating set { Heap.store(raw, 24, newValue.slot) }
     }
-    @inline(__always) var baseTypesResolved: Bool {
-        get { Bool(slot: Heap.load(raw, 25)) }
+    @inline(__always) var baseTypes: Slice<Type> {
+        get { Slice<Type>(slot: Heap.load(raw, 25)) }
         nonmutating set { Heap.store(raw, 25, newValue.slot) }
     }
-    @inline(__always) var declaredMembersResolved: Bool {
-        get { Bool(slot: Heap.load(raw, 26)) }
+    @inline(__always) var declaredMembers: SymbolTable {
+        get { SymbolTable(slot: Heap.load(raw, 26)) }
         nonmutating set { Heap.store(raw, 26, newValue.slot) }
     }
-    @inline(__always) var baseConstructorType: Type {
-        get { Type(slot: Heap.load(raw, 27)) }
+    @inline(__always) var declaredCallSignatures: Slice<Signature> {
+        get { Slice<Signature>(slot: Heap.load(raw, 27)) }
         nonmutating set { Heap.store(raw, 27, newValue.slot) }
     }
-    @inline(__always) var baseTypes: Slice<Type> {
-        get { Slice<Type>(slot: Heap.load(raw, 28)) }
+    @inline(__always) var declaredConstructSignatures: Slice<Signature> {
+        get { Slice<Signature>(slot: Heap.load(raw, 28)) }
         nonmutating set { Heap.store(raw, 28, newValue.slot) }
     }
-    @inline(__always) var declaredMembers: SymbolTable {
-        get { SymbolTable(slot: Heap.load(raw, 29)) }
-        nonmutating set { Heap.store(raw, 29, newValue.slot) }
-    }
-    @inline(__always) var declaredCallSignatures: Slice<Signature> {
-        get { Slice<Signature>(slot: Heap.load(raw, 30)) }
-        nonmutating set { Heap.store(raw, 30, newValue.slot) }
-    }
-    @inline(__always) var declaredConstructSignatures: Slice<Signature> {
-        get { Slice<Signature>(slot: Heap.load(raw, 31)) }
-        nonmutating set { Heap.store(raw, 31, newValue.slot) }
-    }
     @inline(__always) var declaredIndexInfos: Slice<IndexInfo> {
-        get { Slice<IndexInfo>(slot: Heap.load(raw, 32)) }
-        nonmutating set { Heap.store(raw, 32, newValue.slot) }
+        get { Slice<IndexInfo>(slot: Heap.load(raw, 29)) }
+        nonmutating set { Heap.store(raw, 29, newValue.slot) }
     }
 
     // MARK: Tuples
     @inline(__always) var elementInfos: Slice<TupleElement> {
-        get { Slice<TupleElement>(slot: Heap.load(raw, 33)) }
-        nonmutating set { Heap.store(raw, 33, newValue.slot) }
+        get { Slice<TupleElement>(slot: Heap.load(raw, 30)) }
+        nonmutating set { Heap.store(raw, 30, newValue.slot) }
     }
     @inline(__always) var minLength: Int {
-        get { Int(slot: Heap.load(raw, 34)) }
-        nonmutating set { Heap.store(raw, 34, newValue.slot) }
+        get { Int(slot: Heap.load(raw, 31)) }
+        nonmutating set { Heap.store(raw, 31, newValue.slot) }
     }
     @inline(__always) var fixedLength: Int {
-        get { Int(slot: Heap.load(raw, 35)) }
-        nonmutating set { Heap.store(raw, 35, newValue.slot) }
+        get { Int(slot: Heap.load(raw, 32)) }
+        nonmutating set { Heap.store(raw, 32, newValue.slot) }
     }
     @inline(__always) var combinedFlags: ElementFlags {
-        get { ElementFlags(slot: Heap.load(raw, 36)) }
-        nonmutating set { Heap.store(raw, 36, newValue.slot) }
+        get { ElementFlags(slot: Heap.load(raw, 33)) }
+        nonmutating set { Heap.store(raw, 33, newValue.slot) }
     }
     @inline(__always) var isReadonlyTuple: Bool {
-        get { Bool(slot: Heap.load(raw, 37)) }
-        nonmutating set { Heap.store(raw, 37, newValue.slot) }
+        get { Bool(slot: Heap.load(raw, 34)) }
+        nonmutating set { Heap.store(raw, 34, newValue.slot) }
     }
 
     // MARK: Mapped types
@@ -271,8 +260,8 @@ struct Type: Handle {
         get { Text(slot: Heap.load(raw, 20)) }
         nonmutating set { Heap.store(raw, 20, newValue.slot) }
     }
-    @inline(__always) var constituentMap: TypeCache {
-        get { TypeCache(slot: Heap.load(raw, 21)) }
+    @inline(__always) var constituentMap: Map<Type, Type> {
+        get { Map<Type, Type>(slot: Heap.load(raw, 21)) }
         nonmutating set { Heap.store(raw, 21, newValue.slot) }
     }
 
@@ -401,7 +390,7 @@ struct Type: Handle {
         nonmutating set { Heap.store(raw, 10, newValue.slot) }
     }
 
-    static let slotCount = 38
+    static let slotCount = 35
 }
 
 struct Signature: Handle {
@@ -459,17 +448,31 @@ struct Signature: Handle {
         get { Type(slot: Heap.load(raw, 12)) }
         nonmutating set { Heap.store(raw, 12, newValue.slot) }
     }
-    /// The signatures of a union or intersection this one stands for.
-    @inline(__always) var composites: Slice<Signature> {
-        get { Slice<Signature>(slot: Heap.load(raw, 13)) }
+    @inline(__always) var composite: CompositeSignature {
+        get { CompositeSignature(slot: Heap.load(raw, 13)) }
         nonmutating set { Heap.store(raw, 13, newValue.slot) }
     }
-    @inline(__always) var isUnionComposite: Bool {
-        get { Bool(slot: Heap.load(raw, 14)) }
-        nonmutating set { Heap.store(raw, 14, newValue.slot) }
-    }
 
-    static let slotCount = 15
+    static let slotCount = 14
+
+    static func make(flags: SignatureFlags = .init(slot: 0), id: Int = .init(slot: 0), minArgumentCount: Int = .init(slot: 0), resolvedMinArgumentCount: Int = .init(slot: 0), declaration: Node = .init(slot: 0), parameters: Slice<Symbol> = .init(slot: 0), returnType: Type = .init(slot: 0), target: Signature = .init(slot: 0), mapper: Mapper = .init(slot: 0), typeParameters: Slice<Type> = .init(slot: 0), thisParameter: Symbol = .init(slot: 0), typePredicate: TypePredicate = .init(slot: 0), isolatedType: Type = .init(slot: 0), composite: CompositeSignature = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 14)
+        Heap.store(raw, 0, flags.slot)
+        Heap.store(raw, 1, id.slot)
+        Heap.store(raw, 2, minArgumentCount.slot)
+        Heap.store(raw, 3, resolvedMinArgumentCount.slot)
+        Heap.store(raw, 4, declaration.slot)
+        Heap.store(raw, 5, parameters.slot)
+        Heap.store(raw, 6, returnType.slot)
+        Heap.store(raw, 7, target.slot)
+        Heap.store(raw, 8, mapper.slot)
+        Heap.store(raw, 9, typeParameters.slot)
+        Heap.store(raw, 10, thisParameter.slot)
+        Heap.store(raw, 11, typePredicate.slot)
+        Heap.store(raw, 12, isolatedType.slot)
+        Heap.store(raw, 13, composite.slot)
+        return Self(raw: raw)
+    }
 }
 
 struct IndexInfo: Handle {
@@ -501,6 +504,17 @@ struct IndexInfo: Handle {
     }
 
     static let slotCount = 6
+
+    static func make(keyType: Type = .init(slot: 0), valueType: Type = .init(slot: 0), isReadonly: Bool = .init(slot: 0), declaration: Node = .init(slot: 0), indexSymbol: Symbol = .init(slot: 0), components: Slice<Node> = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 6)
+        Heap.store(raw, 0, keyType.slot)
+        Heap.store(raw, 1, valueType.slot)
+        Heap.store(raw, 2, isReadonly.slot)
+        Heap.store(raw, 3, declaration.slot)
+        Heap.store(raw, 4, indexSymbol.slot)
+        Heap.store(raw, 5, components.slot)
+        return Self(raw: raw)
+    }
 }
 
 struct TypePredicate: Handle {
@@ -524,6 +538,15 @@ struct TypePredicate: Handle {
     }
 
     static let slotCount = 4
+
+    static func make(kind: TypePredicateKind = .init(slot: 0), parameterIndex: Int = .init(slot: 0), parameterName: Text = .init(slot: 0), type: Type = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 4)
+        Heap.store(raw, 0, kind.slot)
+        Heap.store(raw, 1, parameterIndex.slot)
+        Heap.store(raw, 2, parameterName.slot)
+        Heap.store(raw, 3, type.slot)
+        return Self(raw: raw)
+    }
 }
 
 struct TypeAlias: Handle {
@@ -539,6 +562,13 @@ struct TypeAlias: Handle {
     }
 
     static let slotCount = 2
+
+    static func make(symbol: Symbol = .init(slot: 0), typeArguments: Slice<Type> = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 2)
+        Heap.store(raw, 0, symbol.slot)
+        Heap.store(raw, 1, typeArguments.slot)
+        return Self(raw: raw)
+    }
 }
 
 struct TupleElement: Handle {
@@ -554,6 +584,13 @@ struct TupleElement: Handle {
     }
 
     static let slotCount = 2
+
+    static func make(flags: ElementFlags = .init(slot: 0), labeledDeclaration: Node = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 2)
+        Heap.store(raw, 0, flags.slot)
+        Heap.store(raw, 1, labeledDeclaration.slot)
+        return Self(raw: raw)
+    }
 }
 
 struct ConditionalRoot: Handle {
@@ -583,8 +620,8 @@ struct ConditionalRoot: Handle {
         get { Slice<Type>(slot: Heap.load(raw, 5)) }
         nonmutating set { Heap.store(raw, 5, newValue.slot) }
     }
-    @inline(__always) var instantiations: TypeCache {
-        get { TypeCache(slot: Heap.load(raw, 6)) }
+    @inline(__always) var instantiations: Map<TypeKey, Type> {
+        get { Map<TypeKey, Type>(slot: Heap.load(raw, 6)) }
         nonmutating set { Heap.store(raw, 6, newValue.slot) }
     }
     @inline(__always) var alias: TypeAlias {
@@ -593,6 +630,19 @@ struct ConditionalRoot: Handle {
     }
 
     static let slotCount = 8
+
+    static func make(node: Node = .init(slot: 0), checkType: Type = .init(slot: 0), extendsType: Type = .init(slot: 0), isDistributive: Bool = .init(slot: 0), inferTypeParameters: Slice<Type> = .init(slot: 0), outerTypeParameters: Slice<Type> = .init(slot: 0), instantiations: Map<TypeKey, Type> = .init(slot: 0), alias: TypeAlias = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 8)
+        Heap.store(raw, 0, node.slot)
+        Heap.store(raw, 1, checkType.slot)
+        Heap.store(raw, 2, extendsType.slot)
+        Heap.store(raw, 3, isDistributive.slot)
+        Heap.store(raw, 4, inferTypeParameters.slot)
+        Heap.store(raw, 5, outerTypeParameters.slot)
+        Heap.store(raw, 6, instantiations.slot)
+        Heap.store(raw, 7, alias.slot)
+        return Self(raw: raw)
+    }
 }
 
 struct MemberLayout: Handle {
@@ -611,292 +661,75 @@ struct MemberLayout: Handle {
         get { Slice<Int>(slot: Heap.load(raw, 2)) }
         nonmutating set { Heap.store(raw, 2, newValue.slot) }
     }
-    @inline(__always) var properties: Slice<Symbol> {
+    @inline(__always) var layoutProperties: Slice<Symbol> {
         get { Slice<Symbol>(slot: Heap.load(raw, 3)) }
         nonmutating set { Heap.store(raw, 3, newValue.slot) }
     }
 
     static let slotCount = 4
+
+    static func make(id: Int = .init(slot: 0), members: SymbolTable = .init(slot: 0), baseIndices: Slice<Int> = .init(slot: 0), layoutProperties: Slice<Symbol> = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 4)
+        Heap.store(raw, 0, id.slot)
+        Heap.store(raw, 1, members.slot)
+        Heap.store(raw, 2, baseIndices.slot)
+        Heap.store(raw, 3, layoutProperties.slot)
+        return Self(raw: raw)
+    }
 }
 
-struct NodeResults {
-    let start: UInt
-    /// The type of an expression, type node or declaration.
-    @inline(__always) var type: Type {
-        get { Type(slot: Results.load(start, 0)) }
-        nonmutating set { Results.store(start, 0, newValue.slot) }
-    }
-    /// What a name refers to.
-    @inline(__always) var symbol: Symbol {
-        get { Symbol(slot: Results.load(start, 1)) }
-        nonmutating set { Results.store(start, 1, newValue.slot) }
-    }
-    @inline(__always) var flags: NodeCheckFlags {
-        get { NodeCheckFlags(slot: Results.load(start, 2)) }
-        nonmutating set { Results.store(start, 2, newValue.slot) }
-    }
-    @inline(__always) var signature: Signature {
-        get { Signature(slot: Results.load(start, 3)) }
-        nonmutating set { Results.store(start, 3, newValue.slot) }
-    }
-    @inline(__always) var more: NodeExtras {
-        get { NodeExtras(slot: Results.load(start, 4)) }
-        nonmutating set { Results.store(start, 4, newValue.slot) }
-    }
-
-    static let slotCount = 5
-}
-
-struct NodeExtras: Handle {
+struct LazyState: Handle {
     var raw: UInt32
     @inline(__always) init(raw: UInt32) { self.raw = raw }
-    /// The signature of a call that may assert something or never return.
-    @inline(__always) var effectsSignature: Signature {
-        get { Signature(slot: Heap.load(raw, 0)) }
+    @inline(__always) var layout: MemberLayout {
+        get { MemberLayout(slot: Heap.load(raw, 0)) }
         nonmutating set { Heap.store(raw, 0, newValue.slot) }
     }
-    @inline(__always) var decoratorSignature: Signature {
-        get { Signature(slot: Heap.load(raw, 1)) }
+    @inline(__always) var mapper: Mapper {
+        get { Mapper(slot: Heap.load(raw, 1)) }
         nonmutating set { Heap.store(raw, 1, newValue.slot) }
     }
-    @inline(__always) var outerTypeParameters: Slice<Type> {
+    @inline(__always) var baseTypes: Slice<Type> {
         get { Slice<Type>(slot: Heap.load(raw, 2)) }
         nonmutating set { Heap.store(raw, 2, newValue.slot) }
     }
-    @inline(__always) var hasOuterTypeParameters: Bool {
+    @inline(__always) var propertiesResolved: Bool {
         get { Bool(slot: Heap.load(raw, 3)) }
         nonmutating set { Heap.store(raw, 3, newValue.slot) }
     }
-    @inline(__always) var assertedType: Type {
-        get { Type(slot: Heap.load(raw, 4)) }
-        nonmutating set { Heap.store(raw, 4, newValue.slot) }
-    }
-    @inline(__always) var flowType: Type {
-        get { Type(slot: Heap.load(raw, 5)) }
-        nonmutating set { Heap.store(raw, 5, newValue.slot) }
-    }
-    @inline(__always) var contextFreeType: Type {
-        get { Type(slot: Heap.load(raw, 6)) }
-        nonmutating set { Heap.store(raw, 6, newValue.slot) }
-    }
-    @inline(__always) var computedName: Text {
-        get { Text(slot: Heap.load(raw, 7)) }
-        nonmutating set { Heap.store(raw, 7, newValue.slot) }
-    }
-    @inline(__always) var computedNameState: Int {
-        get { Int(slot: Heap.load(raw, 8)) }
-        nonmutating set { Heap.store(raw, 8, newValue.slot) }
-    }
-    @inline(__always) var scopeChange: Int {
-        get { Int(slot: Heap.load(raw, 9)) }
-        nonmutating set { Heap.store(raw, 9, newValue.slot) }
-    }
-    @inline(__always) var reportedInAmbientContext: Bool {
-        get { Bool(slot: Heap.load(raw, 10)) }
-        nonmutating set { Heap.store(raw, 10, newValue.slot) }
-    }
-    @inline(__always) var firstSpread: Int {
-        get { Int(slot: Heap.load(raw, 11)) }
-        nonmutating set { Heap.store(raw, 11, newValue.slot) }
-    }
-    @inline(__always) var lastSpread: Int {
-        get { Int(slot: Heap.load(raw, 12)) }
-        nonmutating set { Heap.store(raw, 12, newValue.slot) }
-    }
-    @inline(__always) var spreadsKnown: Bool {
-        get { Bool(slot: Heap.load(raw, 13)) }
-        nonmutating set { Heap.store(raw, 13, newValue.slot) }
-    }
-    @inline(__always) var exhaustiveState: Int {
-        get { Int(slot: Heap.load(raw, 14)) }
-        nonmutating set { Heap.store(raw, 14, newValue.slot) }
-    }
-    @inline(__always) var switchTypes: Slice<Type> {
-        get { Slice<Type>(slot: Heap.load(raw, 15)) }
-        nonmutating set { Heap.store(raw, 15, newValue.slot) }
-    }
-    @inline(__always) var switchTypesKnown: Bool {
-        get { Bool(slot: Heap.load(raw, 16)) }
-        nonmutating set { Heap.store(raw, 16, newValue.slot) }
-    }
 
-    static let slotCount = 17
+    static let slotCount = 4
+
+    static func make(layout: MemberLayout = .init(slot: 0), mapper: Mapper = .init(slot: 0), baseTypes: Slice<Type> = .init(slot: 0), propertiesResolved: Bool = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 4)
+        Heap.store(raw, 0, layout.slot)
+        Heap.store(raw, 1, mapper.slot)
+        Heap.store(raw, 2, baseTypes.slot)
+        Heap.store(raw, 3, propertiesResolved.slot)
+        return Self(raw: raw)
+    }
 }
 
-struct SymbolResults {
-    let start: UInt
-    /// The symbol that took this one in.
-    @inline(__always) var merged: Symbol {
-        get { Symbol(slot: Results.load(start, 0)) }
-        nonmutating set { Results.store(start, 0, newValue.slot) }
-    }
-    @inline(__always) var type: Type {
-        get { Type(slot: Results.load(start, 1)) }
-        nonmutating set { Results.store(start, 1, newValue.slot) }
-    }
-    /// What an instantiated symbol was made from.
-    @inline(__always) var target: Symbol {
-        get { Symbol(slot: Results.load(start, 2)) }
-        nonmutating set { Results.store(start, 2, newValue.slot) }
-    }
-    @inline(__always) var mapper: Mapper {
-        get { Mapper(slot: Results.load(start, 3)) }
-        nonmutating set { Results.store(start, 3, newValue.slot) }
-    }
-    @inline(__always) var writeType: Type {
-        get { Type(slot: Results.load(start, 4)) }
-        nonmutating set { Results.store(start, 4, newValue.slot) }
-    }
-    @inline(__always) var nameType: Type {
-        get { Type(slot: Results.load(start, 5)) }
-        nonmutating set { Results.store(start, 5, newValue.slot) }
-    }
-    @inline(__always) var containingType: Type {
-        get { Type(slot: Results.load(start, 6)) }
-        nonmutating set { Results.store(start, 6, newValue.slot) }
-    }
-    @inline(__always) var declaredType: Type {
-        get { Type(slot: Results.load(start, 7)) }
-        nonmutating set { Results.store(start, 7, newValue.slot) }
-    }
-    @inline(__always) var aliasTarget: Symbol {
-        get { Symbol(slot: Results.load(start, 8)) }
-        nonmutating set { Results.store(start, 8, newValue.slot) }
-    }
-    @inline(__always) var more: SymbolExtras {
-        get { SymbolExtras(slot: Results.load(start, 9)) }
-        nonmutating set { Results.store(start, 9, newValue.slot) }
-    }
-
-    static let slotCount = 10
-}
-
-struct SymbolExtras: Handle {
+struct CompositeSignature: Handle {
     var raw: UInt32
     @inline(__always) init(raw: UInt32) { self.raw = raw }
-    @inline(__always) var immediateTarget: Symbol {
-        get { Symbol(slot: Heap.load(raw, 0)) }
+    /// Whether it stands for the signatures of a union, rather than of an intersection.
+    @inline(__always) var isUnion: Bool {
+        get { Bool(slot: Heap.load(raw, 0)) }
         nonmutating set { Heap.store(raw, 0, newValue.slot) }
     }
-    @inline(__always) var typeOnlyDeclaration: Node {
-        get { Node(slot: Heap.load(raw, 1)) }
+    @inline(__always) var signatures: Slice<Signature> {
+        get { Slice<Signature>(slot: Heap.load(raw, 1)) }
         nonmutating set { Heap.store(raw, 1, newValue.slot) }
     }
-    @inline(__always) var isAliasReferenced: Bool {
-        get { Bool(slot: Heap.load(raw, 2)) }
-        nonmutating set { Heap.store(raw, 2, newValue.slot) }
-    }
-    @inline(__always) var resolvedExports: SymbolTable {
-        get { SymbolTable(slot: Heap.load(raw, 3)) }
-        nonmutating set { Heap.store(raw, 3, newValue.slot) }
-    }
-    @inline(__always) var resolvedMembers: SymbolTable {
-        get { SymbolTable(slot: Heap.load(raw, 4)) }
-        nonmutating set { Heap.store(raw, 4, newValue.slot) }
-    }
-    @inline(__always) var lateSymbol: Symbol {
-        get { Symbol(slot: Heap.load(raw, 5)) }
-        nonmutating set { Heap.store(raw, 5, newValue.slot) }
-    }
-    /// Of a type alias.
-    @inline(__always) var typeParameters: Slice<Type> {
-        get { Slice<Type>(slot: Heap.load(raw, 6)) }
-        nonmutating set { Heap.store(raw, 6, newValue.slot) }
-    }
-    @inline(__always) var instantiations: TypeCache {
-        get { TypeCache(slot: Heap.load(raw, 7)) }
-        nonmutating set { Heap.store(raw, 7, newValue.slot) }
-    }
-    @inline(__always) var variances: Slice<VarianceFlags> {
-        get { Slice<VarianceFlags>(slot: Heap.load(raw, 8)) }
-        nonmutating set { Heap.store(raw, 8, newValue.slot) }
-    }
-    @inline(__always) var variancesKnown: Bool {
-        get { Bool(slot: Heap.load(raw, 9)) }
-        nonmutating set { Heap.store(raw, 9, newValue.slot) }
-    }
-    @inline(__always) var referenceKinds: SymbolFlags {
-        get { SymbolFlags(slot: Heap.load(raw, 10)) }
-        nonmutating set { Heap.store(raw, 10, newValue.slot) }
-    }
-    @inline(__always) var keyType: Type {
-        get { Type(slot: Heap.load(raw, 11)) }
-        nonmutating set { Heap.store(raw, 11, newValue.slot) }
-    }
-    @inline(__always) var syntheticOrigin: Symbol {
-        get { Symbol(slot: Heap.load(raw, 12)) }
-        nonmutating set { Heap.store(raw, 12, newValue.slot) }
-    }
-    @inline(__always) var deferredParent: Type {
-        get { Type(slot: Heap.load(raw, 13)) }
-        nonmutating set { Heap.store(raw, 13, newValue.slot) }
-    }
-    @inline(__always) var constituents: Slice<Type> {
-        get { Slice<Type>(slot: Heap.load(raw, 14)) }
-        nonmutating set { Heap.store(raw, 14, newValue.slot) }
-    }
-    @inline(__always) var writeConstituents: Slice<Type> {
-        get { Slice<Type>(slot: Heap.load(raw, 15)) }
-        nonmutating set { Heap.store(raw, 15, newValue.slot) }
-    }
-    @inline(__always) var exportTarget: Symbol {
-        get { Symbol(slot: Heap.load(raw, 16)) }
-        nonmutating set { Heap.store(raw, 16, newValue.slot) }
-    }
-    @inline(__always) var originatingImport: Node {
-        get { Node(slot: Heap.load(raw, 17)) }
-        nonmutating set { Heap.store(raw, 17, newValue.slot) }
-    }
-    @inline(__always) var leftSpread: Symbol {
-        get { Symbol(slot: Heap.load(raw, 18)) }
-        nonmutating set { Heap.store(raw, 18, newValue.slot) }
-    }
-    @inline(__always) var rightSpread: Symbol {
-        get { Symbol(slot: Heap.load(raw, 19)) }
-        nonmutating set { Heap.store(raw, 19, newValue.slot) }
-    }
-    @inline(__always) var lastAssignment: Int {
-        get { Int(slot: Heap.load(raw, 20)) }
-        nonmutating set { Heap.store(raw, 20, newValue.slot) }
-    }
-    @inline(__always) var isDefinitelyAssigned: Bool {
-        get { Bool(slot: Heap.load(raw, 21)) }
-        nonmutating set { Heap.store(raw, 21, newValue.slot) }
-    }
-    /// Of a property of a reverse mapped type.
-    @inline(__always) var sourceType: Type {
-        get { Type(slot: Heap.load(raw, 22)) }
-        nonmutating set { Heap.store(raw, 22, newValue.slot) }
-    }
-    @inline(__always) var mappedType: Type {
-        get { Type(slot: Heap.load(raw, 23)) }
-        nonmutating set { Heap.store(raw, 23, newValue.slot) }
-    }
-    @inline(__always) var constraintType: Type {
-        get { Type(slot: Heap.load(raw, 24)) }
-        nonmutating set { Heap.store(raw, 24, newValue.slot) }
-    }
-    @inline(__always) var exportsChecked: Bool {
-        get { Bool(slot: Heap.load(raw, 25)) }
-        nonmutating set { Heap.store(raw, 25, newValue.slot) }
-    }
-    @inline(__always) var interfaceChecked: Bool {
-        get { Bool(slot: Heap.load(raw, 26)) }
-        nonmutating set { Heap.store(raw, 26, newValue.slot) }
-    }
-    @inline(__always) var indexSignaturesChecked: Bool {
-        get { Bool(slot: Heap.load(raw, 27)) }
-        nonmutating set { Heap.store(raw, 27, newValue.slot) }
-    }
-    @inline(__always) var typeParametersChecked: Bool {
-        get { Bool(slot: Heap.load(raw, 28)) }
-        nonmutating set { Heap.store(raw, 28, newValue.slot) }
-    }
-    @inline(__always) var enumChecked: Bool {
-        get { Bool(slot: Heap.load(raw, 29)) }
-        nonmutating set { Heap.store(raw, 29, newValue.slot) }
-    }
 
-    static let slotCount = 30
+    static let slotCount = 2
+
+    static func make(isUnion: Bool = .init(slot: 0), signatures: Slice<Signature> = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 2)
+        Heap.store(raw, 0, isUnion.slot)
+        Heap.store(raw, 1, signatures.slot)
+        return Self(raw: raw)
+    }
 }
 

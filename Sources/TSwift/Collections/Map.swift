@@ -1,6 +1,6 @@
 /// Something a map can be keyed by. Slots are told apart exactly. Keys made of several parts are told
 /// apart by a 64-bit hash, where Microsoft's checker trusts 128 bits.
-protocol MapKey {
+protocol MapKey: Sendable {
     var keyBits: UInt64 { get }
 }
 
@@ -138,6 +138,16 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
     }
 }
 
+extension Map {
+    var values: Slice<Value> {
+        var result = Slice<Value>(capacity: count)
+        for position in 0..<used where isLive(position) {
+            result.append(Value(slot: Heap.load(entries, position &* 3 &+ 2)))
+        }
+        return result
+    }
+}
+
 /// Only maps keyed by single slots can say what their keys are.
 extension Map: Sequence where Key: SlotValue {
     init(_ pairs: [(Key, Value)]) {
@@ -166,12 +176,6 @@ extension Map: Sequence where Key: SlotValue {
         for (key, _) in self { result.append(key) }
         return result
     }
-
-    var values: Slice<Value> {
-        var result = Slice<Value>(capacity: count)
-        for (_, value) in self { result.append(value) }
-        return result
-    }
 }
 
 extension Node: MapKey {}
@@ -190,3 +194,4 @@ extension Text: MapKey {
 extension TypeKey: MapKey {
     @inline(__always) var keyBits: UInt64 { value }
 }
+extension FlowNode: MapKey {}

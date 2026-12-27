@@ -46,3 +46,26 @@ private func editDistance(_ a: [Unicode.Scalar], _ b: [Unicode.Scalar], atMost l
     }
     return previous[b.count] > limit ? nil : previous[b.count]
 }
+
+/// The candidate whose name is closest to `wanted`, if one is close enough. `order` decides between equals.
+func spellingSuggestion<Candidate: Handle>(
+    for wanted: Text, among candidates: Slice<Candidate>, name: (Candidate) -> Text, order: (Candidate, Candidate) -> Int,
+    limit: Int = .max
+) -> Candidate {
+    if candidates.count > limit { return .none }
+    let letters = Array(wanted.string.unicodeScalars)
+    let largestDifference = max(2, Int(Double(letters.count) * 0.34))
+    var bestDistance = (Double(letters.count) * 0.4).rounded(.down) + 0.9
+    var best = Candidate.none
+    for candidate in candidates {
+        let text = name(candidate)
+        if text.isEmpty || abs(text.count - letters.count) > largestDifference || text == wanted { continue }
+        if text.count < 3, !text.equalsIgnoringCase(wanted) { continue }
+        guard let distance = editDistance(letters, Array(text.string.unicodeScalars), atMost: bestDistance) else { continue }
+        if distance < bestDistance || best.isNone || order(candidate, best) < 0 {
+            bestDistance = distance
+            best = candidate
+        }
+    }
+    return best
+}

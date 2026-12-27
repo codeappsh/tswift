@@ -20,3 +20,9 @@ struct Message: Sendable {
         self.reportsDeprecated = reportsDeprecated
     }
 }
+
+extension Message: Hashable {
+    /// Every message has a code of its own.
+    static func == (a: Message, b: Message) -> Bool { a.code == b.code }
+    func hash(into hasher: inout Hasher) { hasher.combine(code) }
+}

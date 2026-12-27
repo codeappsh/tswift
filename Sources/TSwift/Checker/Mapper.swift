@@ -23,7 +23,8 @@ struct Mapper: Handle {
     }
 
     enum Function: UInt32 {
-        case uniqueLiteral, reportUnreliable, reportUnmeasurable, restrictive, permissive
+        case getUniqueLiteralTypeForTypeParameter, reportUnreliableWorker, reportUnmeasurableWorker
+        case restrictiveMapperWorker, permissiveMapperWorker
     }
 
     @inline(__always) init(raw: UInt32) { self.raw = raw }
@@ -31,6 +32,14 @@ struct Mapper: Handle {
     @inline(__always) var first: UInt32 { Heap.load(raw, 1) }
     @inline(__always) var second: UInt32 { Heap.load(raw, 2) }
     @inline(__always) var sources: Slice<Type> { Slice(slot: first) }
+
+    // What the slots hold depends on the kind.
+    @inline(__always) var source: Type { Type(raw: first) }
+    @inline(__always) var target: Type { Type(raw: second) }
+    @inline(__always) var targets: Slice<Type> { Slice(slot: second) }
+    @inline(__always) var m1: Mapper { Mapper(raw: first) }
+    @inline(__always) var m2: Mapper { Mapper(raw: second) }
+    @inline(__always) func when(_ kind: Kind) -> Mapper { self.kind == kind ? self : .none }
 
     static func make(_ kind: Kind, _ first: UInt32, _ second: UInt32, in arena: inout Arena) -> Mapper {
         let handle = Heap.handle(arena.allocate(12))

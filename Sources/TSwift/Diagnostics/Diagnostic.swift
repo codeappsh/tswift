@@ -1,7 +1,11 @@
 /// One reported problem.
 final class Diagnostic: @unchecked Sendable {
     let message: Message
+    /// Nothing for a problem with the program as a whole.
+    var file = SourceFileNode.none
     var range: TextRange
+    var category: Message.Category
+    var isSkippedWithoutEmit = false
     var arguments: [String]
     var related: [Diagnostic] = []
     var chain: [Diagnostic] = []
@@ -9,6 +13,7 @@ final class Diagnostic: @unchecked Sendable {
     init(_ message: Message, _ range: TextRange, _ arguments: [String] = []) {
         self.message = message
         self.range = range
+        category = message.category
         self.arguments = arguments
     }
 

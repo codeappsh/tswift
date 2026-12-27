@@ -1,6 +1,6 @@
 /// A set in the heap that keeps the order things were added in. It is made when first added to.
-struct HandleSet<Element: MapKey & SlotValue>: SlotValue, Sequence, Sendable {
-    private var map: Map<Element, Bool>
+struct HandleSet<Element: MapKey & Sendable>: SlotValue, Sendable {
+    fileprivate var map: Map<Element, Bool>
 
     @inline(__always) init(slot: UInt32) { map = Map(slot: slot) }
     @inline(__always) var slot: UInt32 { map.slot }
@@ -20,6 +20,10 @@ struct HandleSet<Element: MapKey & SlotValue>: SlotValue, Sequence, Sendable {
         return map.count != before
     }
 
+    @inline(__always) func removeAll() { map.removeAll() }
+}
+
+extension HandleSet: Sequence where Element: SlotValue {
     struct Iterator: IteratorProtocol {
         fileprivate var entries: Map<Element, Bool>.Iterator
         mutating func next() -> Element? { entries.next()?.0 }

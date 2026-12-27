@@ -14,6 +14,7 @@ struct SymbolTable: Hashable, Sendable, Sequence {
     @inline(__always) var exists: Bool { raw != 0 }
     @inline(__always) var isNone: Bool { raw == 0 }
     @inline(__always) var count: Int { Int(Heap.load(raw, 0)) }
+    @inline(__always) var isEmpty: Bool { count == 0 }
     @inline(__always) private var capacity: Int { Int(Heap.load(raw, 1)) }
     @inline(__always) private var entries: UInt32 { Heap.load(raw, 2) }
     @inline(__always) private var index: UInt32 { Heap.load(raw, 3) }
@@ -31,11 +32,12 @@ struct SymbolTable: Hashable, Sendable, Sequence {
 
     /// The symbol with this name, or none. Also works on a table that does not exist.
     subscript(_ name: Text) -> Symbol {
-        let position = find(name)
+        let position = position(of: name)
         return position < 0 ? .none : symbol(at: position)
     }
 
-    private func find(_ name: Text) -> Int {
+    /// The position of a name, or -1.
+    func position(of name: Text) -> Int {
         let count = count
         if count > Self.scanLimit { return findInIndex(name) }
         let entries = entries
@@ -44,7 +46,7 @@ struct SymbolTable: Hashable, Sendable, Sequence {
     }
 
     func set(_ name: Text, _ symbol: Symbol, in arena: inout Arena) {
-        let position = find(name)
+        let position = position(of: name)
         if position >= 0 { Heap.store(entries, position * 2 + 1, symbol.raw) } else { add(name, symbol, in: &arena) }
     }
 

@@ -107,7 +107,7 @@ private func emitFieldLookup(_ layouts: [Layout], _ out: inout Output) {
     for name in fields.keys.sorted() {
         let (type, slots) = fields[name]!
         // The binder asks whether a kind has a field before setting it.
-        let access = binderType(name) == "UInt32" ? "private static" : "static"
+        let access = "static"
         out.line("\(access) func \(name)Slot(_ kind: Kind) -> Int {", indent: 1)
         out.line("switch kind {", indent: 2)
         for slot in slots.keys.sorted() { out.line("case \(caseList(slots[slot]!)): \(slot)", indent: 2) }
@@ -131,8 +131,8 @@ private func wrap(_ type: String, _ value: String) -> String {
 /// A typed view of one node type, with every field at a fixed offset.
 private func emitView(_ layout: Layout, _ out: inout Output) {
     let name = layout.swiftName
-    out.line("struct \(name) {")
-    out.line("let node: Node", indent: 1)
+    out.line("struct \(name): NodeView {")
+    out.line("var node: Node", indent: 1)
     out.line("@inline(__always) init(_ node: Node) { self.node = node }", indent: 1)
     for (index, field) in layout.slots.enumerated() {
         let type = swiftType(field)

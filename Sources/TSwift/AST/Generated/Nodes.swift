@@ -73,7 +73,7 @@ extension Kind {
 }
 
 extension Node {
-    private static func argumentSlot(_ kind: Kind) -> Int {
+    static func argumentSlot(_ kind: Kind) -> Int {
         switch kind {
         case .importType: 5
         default: 0
@@ -84,7 +84,7 @@ extension Node {
         nonmutating set { setField(Self.argumentSlot(kind), newValue.raw) }
     }
 
-    private static func argumentExpressionSlot(_ kind: Kind) -> Int {
+    static func argumentExpressionSlot(_ kind: Kind) -> Int {
         switch kind {
         case .elementAccessExpression: 7
         default: 0
@@ -95,7 +95,7 @@ extension Node {
         nonmutating set { setField(Self.argumentExpressionSlot(kind), newValue.raw) }
     }
 
-    private static func argumentsSlot(_ kind: Kind) -> Int {
+    static func argumentsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .newExpression: 7
         case .callExpression: 8
@@ -107,7 +107,7 @@ extension Node {
         nonmutating set { setField(Self.argumentsSlot(kind), newValue.raw) }
     }
 
-    private static func assertsModifierSlot(_ kind: Kind) -> Int {
+    static func assertsModifierSlot(_ kind: Kind) -> Int {
         switch kind {
         case .typePredicate: 5
         default: 0
@@ -118,7 +118,7 @@ extension Node {
         nonmutating set { setField(Self.assertsModifierSlot(kind), newValue.raw) }
     }
 
-    private static func asteriskTokenSlot(_ kind: Kind) -> Int {
+    static func asteriskTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .yieldExpression: 5
         case .functionDeclaration, .functionExpression, .methodDeclaration: 6
@@ -130,7 +130,7 @@ extension Node {
         nonmutating set { setField(Self.asteriskTokenSlot(kind), newValue.raw) }
     }
 
-    private static func attributesSlot(_ kind: Kind) -> Int {
+    static func attributesSlot(_ kind: Kind) -> Int {
         switch kind {
         case .importAttributes: 5
         case .importType: 6
@@ -144,7 +144,7 @@ extension Node {
         nonmutating set { setField(Self.attributesSlot(kind), newValue.raw) }
     }
 
-    private static func awaitModifierSlot(_ kind: Kind) -> Int {
+    static func awaitModifierSlot(_ kind: Kind) -> Int {
         switch kind {
         case .forInStatement, .forOfStatement: 5
         default: 0
@@ -155,7 +155,7 @@ extension Node {
         nonmutating set { setField(Self.awaitModifierSlot(kind), newValue.raw) }
     }
 
-    private static func blockSlot(_ kind: Kind) -> Int {
+    static func blockSlot(_ kind: Kind) -> Int {
         switch kind {
         case .catchClause: 6
         default: 0
@@ -166,7 +166,7 @@ extension Node {
         nonmutating set { setField(Self.blockSlot(kind), newValue.raw) }
     }
 
-    private static func bodySlot(_ kind: Kind) -> Int {
+    static func bodySlot(_ kind: Kind) -> Int {
         switch kind {
         case .classStaticBlockDeclaration: 6
         case .moduleDeclaration: 8
@@ -182,7 +182,7 @@ extension Node {
         nonmutating set { setField(Self.bodySlot(kind), newValue.raw) }
     }
 
-    private static func caseBlockSlot(_ kind: Kind) -> Int {
+    static func caseBlockSlot(_ kind: Kind) -> Int {
         switch kind {
         case .switchStatement: 6
         default: 0
@@ -193,7 +193,7 @@ extension Node {
         nonmutating set { setField(Self.caseBlockSlot(kind), newValue.raw) }
     }
 
-    private static func catchClauseSlot(_ kind: Kind) -> Int {
+    static func catchClauseSlot(_ kind: Kind) -> Int {
         switch kind {
         case .tryStatement: 6
         default: 0
@@ -204,7 +204,7 @@ extension Node {
         nonmutating set { setField(Self.catchClauseSlot(kind), newValue.raw) }
     }
 
-    private static func checkTypeSlot(_ kind: Kind) -> Int {
+    static func checkTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalType: 5
         default: 0
@@ -215,7 +215,7 @@ extension Node {
         nonmutating set { setField(Self.checkTypeSlot(kind), newValue.raw) }
     }
 
-    private static func childrenSlot(_ kind: Kind) -> Int {
+    static func childrenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .syntaxList: 5
         case .jsxElement, .jsxFragment: 6
@@ -227,7 +227,7 @@ extension Node {
         nonmutating set { setField(Self.childrenSlot(kind), newValue.raw) }
     }
 
-    private static func classNameSlot(_ kind: Kind) -> Int {
+    static func classNameSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocAugmentsTag, .jsDocImplementsTag: 6
         default: 0
@@ -238,7 +238,7 @@ extension Node {
         nonmutating set { setField(Self.classNameSlot(kind), newValue.raw) }
     }
 
-    private static func clausesSlot(_ kind: Kind) -> Int {
+    static func clausesSlot(_ kind: Kind) -> Int {
         switch kind {
         case .caseBlock: 5
         default: 0
@@ -249,7 +249,7 @@ extension Node {
         nonmutating set { setField(Self.clausesSlot(kind), newValue.raw) }
     }
 
-    private static func closingElementSlot(_ kind: Kind) -> Int {
+    static func closingElementSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsxElement: 7
         default: 0
@@ -260,7 +260,7 @@ extension Node {
         nonmutating set { setField(Self.closingElementSlot(kind), newValue.raw) }
     }
 
-    private static func closingFragmentSlot(_ kind: Kind) -> Int {
+    static func closingFragmentSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsxFragment: 7
         default: 0
@@ -271,7 +271,7 @@ extension Node {
         nonmutating set { setField(Self.closingFragmentSlot(kind), newValue.raw) }
     }
 
-    private static func colonTokenSlot(_ kind: Kind) -> Int {
+    static func colonTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalExpression: 8
         default: 0
@@ -282,7 +282,7 @@ extension Node {
         nonmutating set { setField(Self.colonTokenSlot(kind), newValue.raw) }
     }
 
-    private static func commentSlot(_ kind: Kind) -> Int {
+    static func commentSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDoc: 5
         case .jsDocDeprecatedTag, .jsDocOverrideTag, .jsDocPrivateTag, .jsDocProtectedTag, .jsDocPublicTag, .jsDocReadonlyTag, .jsDocUnknownTag: 6
@@ -297,7 +297,7 @@ extension Node {
         nonmutating set { setField(Self.commentSlot(kind), newValue.raw) }
     }
 
-    private static func conditionSlot(_ kind: Kind) -> Int {
+    static func conditionSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalExpression: 5
         case .forStatement: 6
@@ -309,7 +309,7 @@ extension Node {
         nonmutating set { setField(Self.conditionSlot(kind), newValue.raw) }
     }
 
-    private static func constraintSlot(_ kind: Kind) -> Int {
+    static func constraintSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocTemplateTag: 6
         case .typeParameter: 7
@@ -321,7 +321,7 @@ extension Node {
         nonmutating set { setField(Self.constraintSlot(kind), newValue.raw) }
     }
 
-    private static func declarationListSlot(_ kind: Kind) -> Int {
+    static func declarationListSlot(_ kind: Kind) -> Int {
         switch kind {
         case .variableStatement: 6
         default: 0
@@ -332,7 +332,7 @@ extension Node {
         nonmutating set { setField(Self.declarationListSlot(kind), newValue.raw) }
     }
 
-    private static func declarationsSlot(_ kind: Kind) -> Int {
+    static func declarationsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .variableDeclarationList: 5
         default: 0
@@ -343,7 +343,7 @@ extension Node {
         nonmutating set { setField(Self.declarationsSlot(kind), newValue.raw) }
     }
 
-    private static func defaultTypeSlot(_ kind: Kind) -> Int {
+    static func defaultTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .typeParameter: 9
         default: 0
@@ -354,7 +354,7 @@ extension Node {
         nonmutating set { setField(Self.defaultTypeSlot(kind), newValue.raw) }
     }
 
-    private static func dotDotDotTokenSlot(_ kind: Kind) -> Int {
+    static func dotDotDotTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .bindingElement, .jsxExpression, .namedTupleMember: 5
         case .parameter: 6
@@ -366,7 +366,7 @@ extension Node {
         nonmutating set { setField(Self.dotDotDotTokenSlot(kind), newValue.raw) }
     }
 
-    private static func elementTypeSlot(_ kind: Kind) -> Int {
+    static func elementTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .arrayType: 5
         default: 0
@@ -377,7 +377,7 @@ extension Node {
         nonmutating set { setField(Self.elementTypeSlot(kind), newValue.raw) }
     }
 
-    private static func elementsSlot(_ kind: Kind) -> Int {
+    static func elementsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .arrayLiteralExpression, .objectBindingPattern, .arrayBindingPattern, .namedExports, .namedImports, .tupleType: 5
         default: 0
@@ -388,7 +388,7 @@ extension Node {
         nonmutating set { setField(Self.elementsSlot(kind), newValue.raw) }
     }
 
-    private static func elseStatementSlot(_ kind: Kind) -> Int {
+    static func elseStatementSlot(_ kind: Kind) -> Int {
         switch kind {
         case .ifStatement: 7
         default: 0
@@ -412,7 +412,7 @@ extension Node {
         nonmutating set { setField(Self.endFlowNodeSlot(kind), newValue.raw) }
     }
 
-    private static func endOfFileTokenSlot(_ kind: Kind) -> Int {
+    static func endOfFileTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .sourceFile: 6
         default: 0
@@ -423,7 +423,7 @@ extension Node {
         nonmutating set { setField(Self.endOfFileTokenSlot(kind), newValue.raw) }
     }
 
-    private static func equalsGreaterThanTokenSlot(_ kind: Kind) -> Int {
+    static func equalsGreaterThanTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .arrowFunction: 10
         default: 0
@@ -434,7 +434,7 @@ extension Node {
         nonmutating set { setField(Self.equalsGreaterThanTokenSlot(kind), newValue.raw) }
     }
 
-    private static func equalsTokenSlot(_ kind: Kind) -> Int {
+    static func equalsTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .shorthandPropertyAssignment: 9
         default: 0
@@ -445,7 +445,7 @@ extension Node {
         nonmutating set { setField(Self.equalsTokenSlot(kind), newValue.raw) }
     }
 
-    private static func exclamationTokenSlot(_ kind: Kind) -> Int {
+    static func exclamationTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .variableDeclaration: 6
         default: 0
@@ -456,7 +456,7 @@ extension Node {
         nonmutating set { setField(Self.exclamationTokenSlot(kind), newValue.raw) }
     }
 
-    private static func exportClauseSlot(_ kind: Kind) -> Int {
+    static func exportClauseSlot(_ kind: Kind) -> Int {
         switch kind {
         case .exportDeclaration: 6
         default: 0
@@ -467,7 +467,7 @@ extension Node {
         nonmutating set { setField(Self.exportClauseSlot(kind), newValue.raw) }
     }
 
-    private static func exprNameSlot(_ kind: Kind) -> Int {
+    static func exprNameSlot(_ kind: Kind) -> Int {
         switch kind {
         case .typeQuery: 5
         default: 0
@@ -478,7 +478,7 @@ extension Node {
         nonmutating set { setField(Self.exprNameSlot(kind), newValue.raw) }
     }
 
-    private static func expressionSlot(_ kind: Kind) -> Int {
+    static func expressionSlot(_ kind: Kind) -> Int {
         switch kind {
         case .asExpression, .awaitExpression, .callExpression, .caseClause, .computedPropertyName, .decorator, .deleteExpression, .elementAccessExpression, .expressionStatement, .expressionWithTypeArguments, .externalModuleReference, .ifStatement, .jsxSpreadAttribute, .newExpression, .nonNullExpression, .parenthesizedExpression, .partiallyEmittedExpression, .propertyAccessExpression, .returnStatement, .satisfiesExpression, .spreadAssignment, .spreadElement, .switchStatement, .syntheticReferenceExpression, .templateSpan, .throwStatement, .typeOfExpression, .voidExpression, .whileStatement, .withStatement: 5
         case .doStatement, .jsxExpression, .typeAssertionExpression, .yieldExpression: 6
@@ -492,7 +492,7 @@ extension Node {
         nonmutating set { setField(Self.expressionSlot(kind), newValue.raw) }
     }
 
-    private static func extendsTypeSlot(_ kind: Kind) -> Int {
+    static func extendsTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalType: 6
         default: 0
@@ -503,7 +503,7 @@ extension Node {
         nonmutating set { setField(Self.extendsTypeSlot(kind), newValue.raw) }
     }
 
-    private static func factsSlot(_ kind: Kind) -> Int {
+    static func factsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .arrayLiteralExpression, .objectBindingPattern, .arrayBindingPattern, .computedPropertyName, .decorator, .heritageClause, .importAttributes, .namedExports, .namedImports, .variableDeclarationList: 6
         case .defaultClause, .expressionWithTypeArguments, .importAttribute, .jsxAttributes, .jsxNamespacedName, .metaProperty, .moduleBlock, .objectLiteralExpression, .returnStatement, .templateExpression, .throwStatement: 7
@@ -538,7 +538,7 @@ extension Node {
         nonmutating set { setField(Self.fallthroughFlowNodeSlot(kind), newValue.raw) }
     }
 
-    private static func falseTypeSlot(_ kind: Kind) -> Int {
+    static func falseTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalType: 8
         default: 0
@@ -549,7 +549,7 @@ extension Node {
         nonmutating set { setField(Self.falseTypeSlot(kind), newValue.raw) }
     }
 
-    private static func fileIDSlot(_ kind: Kind) -> Int {
+    static func fileIDSlot(_ kind: Kind) -> Int {
         switch kind {
         case .sourceFile: 11
         default: 0
@@ -560,7 +560,7 @@ extension Node {
         nonmutating set { setField(Self.fileIDSlot(kind), newValue) }
     }
 
-    private static func finallyBlockSlot(_ kind: Kind) -> Int {
+    static func finallyBlockSlot(_ kind: Kind) -> Int {
         switch kind {
         case .tryStatement: 7
         default: 0
@@ -589,7 +589,7 @@ extension Node {
         nonmutating set { setField(Self.flowNodeSlot(kind), newValue.raw) }
     }
 
-    private static func fullSignatureSlot(_ kind: Kind) -> Int {
+    static func fullSignatureSlot(_ kind: Kind) -> Int {
         switch kind {
         case .arrowFunction, .constructor: 9
         case .getAccessor, .setAccessor: 10
@@ -603,7 +603,7 @@ extension Node {
         nonmutating set { setField(Self.fullSignatureSlot(kind), newValue.raw) }
     }
 
-    private static func headSlot(_ kind: Kind) -> Int {
+    static func headSlot(_ kind: Kind) -> Int {
         switch kind {
         case .templateExpression, .templateLiteralType: 5
         default: 0
@@ -614,7 +614,7 @@ extension Node {
         nonmutating set { setField(Self.headSlot(kind), newValue.raw) }
     }
 
-    private static func heritageClausesSlot(_ kind: Kind) -> Int {
+    static func heritageClausesSlot(_ kind: Kind) -> Int {
         switch kind {
         case .classDeclaration, .classExpression, .interfaceDeclaration: 8
         default: 0
@@ -625,7 +625,7 @@ extension Node {
         nonmutating set { setField(Self.heritageClausesSlot(kind), newValue.raw) }
     }
 
-    private static func importClauseSlot(_ kind: Kind) -> Int {
+    static func importClauseSlot(_ kind: Kind) -> Int {
         switch kind {
         case .importDeclaration, .jsImportDeclaration, .jsDocImportTag: 6
         default: 0
@@ -636,7 +636,7 @@ extension Node {
         nonmutating set { setField(Self.importClauseSlot(kind), newValue.raw) }
     }
 
-    private static func incrementorSlot(_ kind: Kind) -> Int {
+    static func incrementorSlot(_ kind: Kind) -> Int {
         switch kind {
         case .forStatement: 7
         default: 0
@@ -647,7 +647,7 @@ extension Node {
         nonmutating set { setField(Self.incrementorSlot(kind), newValue.raw) }
     }
 
-    private static func indexTypeSlot(_ kind: Kind) -> Int {
+    static func indexTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .indexedAccessType: 6
         default: 0
@@ -658,7 +658,7 @@ extension Node {
         nonmutating set { setField(Self.indexTypeSlot(kind), newValue.raw) }
     }
 
-    private static func initializerSlot(_ kind: Kind) -> Int {
+    static func initializerSlot(_ kind: Kind) -> Int {
         switch kind {
         case .forStatement: 5
         case .enumMember, .forInStatement, .forOfStatement, .jsxAttribute: 6
@@ -673,7 +673,7 @@ extension Node {
         nonmutating set { setField(Self.initializerSlot(kind), newValue.raw) }
     }
 
-    private static func jsDocPropertyTagsSlot(_ kind: Kind) -> Int {
+    static func jsDocPropertyTagsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocTypeLiteral: 5
         default: 0
@@ -684,7 +684,7 @@ extension Node {
         nonmutating set { setField(Self.jsDocPropertyTagsSlot(kind), newValue.raw) }
     }
 
-    private static func labelSlot(_ kind: Kind) -> Int {
+    static func labelSlot(_ kind: Kind) -> Int {
         switch kind {
         case .breakStatement, .continueStatement, .labeledStatement: 5
         default: 0
@@ -695,7 +695,7 @@ extension Node {
         nonmutating set { setField(Self.labelSlot(kind), newValue.raw) }
     }
 
-    private static func leftSlot(_ kind: Kind) -> Int {
+    static func leftSlot(_ kind: Kind) -> Int {
         switch kind {
         case .qualifiedName: 5
         case .binaryExpression: 6
@@ -707,7 +707,7 @@ extension Node {
         nonmutating set { setField(Self.leftSlot(kind), newValue.raw) }
     }
 
-    private static func literalSlot(_ kind: Kind) -> Int {
+    static func literalSlot(_ kind: Kind) -> Int {
         switch kind {
         case .literalType: 5
         case .templateLiteralTypeSpan, .templateSpan: 6
@@ -756,7 +756,7 @@ extension Node {
         nonmutating set { setField(Self.localsSlot(kind), newValue.raw) }
     }
 
-    private static func membersSlot(_ kind: Kind) -> Int {
+    static func membersSlot(_ kind: Kind) -> Int {
         switch kind {
         case .typeLiteral: 5
         case .enumDeclaration: 7
@@ -770,7 +770,7 @@ extension Node {
         nonmutating set { setField(Self.membersSlot(kind), newValue.raw) }
     }
 
-    private static func modifiersSlot(_ kind: Kind) -> Int {
+    static func modifiersSlot(_ kind: Kind) -> Int {
         switch kind {
         case .arrowFunction, .binaryExpression, .classDeclaration, .classExpression, .classStaticBlockDeclaration, .constructor, .constructorType, .enumDeclaration, .exportAssignment, .exportDeclaration, .functionDeclaration, .functionExpression, .getAccessor, .importDeclaration, .jsImportDeclaration, .importEqualsDeclaration, .indexSignature, .interfaceDeclaration, .methodDeclaration, .methodSignature, .missingDeclaration, .moduleDeclaration, .namespaceExportDeclaration, .parameter, .propertyAssignment, .propertyDeclaration, .propertySignature, .setAccessor, .shorthandPropertyAssignment, .typeAliasDeclaration, .jsTypeAliasDeclaration, .typeParameter, .variableStatement: 5
         default: 0
@@ -781,7 +781,7 @@ extension Node {
         nonmutating set { setField(Self.modifiersSlot(kind), newValue.raw) }
     }
 
-    private static func moduleReferenceSlot(_ kind: Kind) -> Int {
+    static func moduleReferenceSlot(_ kind: Kind) -> Int {
         switch kind {
         case .importEqualsDeclaration: 7
         default: 0
@@ -792,7 +792,7 @@ extension Node {
         nonmutating set { setField(Self.moduleReferenceSlot(kind), newValue.raw) }
     }
 
-    private static func moduleSpecifierSlot(_ kind: Kind) -> Int {
+    static func moduleSpecifierSlot(_ kind: Kind) -> Int {
         switch kind {
         case .exportDeclaration, .importDeclaration, .jsImportDeclaration, .jsDocImportTag: 7
         default: 0
@@ -803,7 +803,7 @@ extension Node {
         nonmutating set { setField(Self.moduleSpecifierSlot(kind), newValue.raw) }
     }
 
-    private static func nameSlot(_ kind: Kind) -> Int {
+    static func nameSlot(_ kind: Kind) -> Int {
         switch kind {
         case .enumMember, .importAttribute, .importClause, .jsDocLink, .jsDocLinkCode, .jsDocLinkPlain, .jsDocNameReference, .jsxAttribute, .metaProperty, .namespaceExport, .namespaceImport, .variableDeclaration: 5
         case .classDeclaration, .classExpression, .enumDeclaration, .exportSpecifier, .getAccessor, .importEqualsDeclaration, .importSpecifier, .interfaceDeclaration, .jsDocParameterTag, .jsDocPropertyTag, .jsxNamespacedName, .methodSignature, .moduleDeclaration, .namedTupleMember, .namespaceExportDeclaration, .propertyAssignment, .propertyDeclaration, .propertySignature, .setAccessor, .shorthandPropertyAssignment, .typeAliasDeclaration, .jsTypeAliasDeclaration, .typeParameter: 6
@@ -816,7 +816,7 @@ extension Node {
         nonmutating set { setField(Self.nameSlot(kind), newValue.raw) }
     }
 
-    private static func nameExpressionSlot(_ kind: Kind) -> Int {
+    static func nameExpressionSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocSeeTag: 6
         default: 0
@@ -827,7 +827,7 @@ extension Node {
         nonmutating set { setField(Self.nameExpressionSlot(kind), newValue.raw) }
     }
 
-    private static func nameTypeSlot(_ kind: Kind) -> Int {
+    static func nameTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .mappedType: 7
         default: 0
@@ -838,7 +838,7 @@ extension Node {
         nonmutating set { setField(Self.nameTypeSlot(kind), newValue.raw) }
     }
 
-    private static func namedBindingsSlot(_ kind: Kind) -> Int {
+    static func namedBindingsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .importClause: 6
         default: 0
@@ -849,7 +849,7 @@ extension Node {
         nonmutating set { setField(Self.namedBindingsSlot(kind), newValue.raw) }
     }
 
-    private static func namespaceSlot(_ kind: Kind) -> Int {
+    static func namespaceSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsxNamespacedName: 5
         default: 0
@@ -881,7 +881,7 @@ extension Node {
         nonmutating set { setField(Self.nextContainerSlot(kind), newValue.raw) }
     }
 
-    private static func objectAssignmentInitializerSlot(_ kind: Kind) -> Int {
+    static func objectAssignmentInitializerSlot(_ kind: Kind) -> Int {
         switch kind {
         case .shorthandPropertyAssignment: 10
         default: 0
@@ -892,7 +892,7 @@ extension Node {
         nonmutating set { setField(Self.objectAssignmentInitializerSlot(kind), newValue.raw) }
     }
 
-    private static func objectTypeSlot(_ kind: Kind) -> Int {
+    static func objectTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .indexedAccessType: 5
         default: 0
@@ -903,7 +903,7 @@ extension Node {
         nonmutating set { setField(Self.objectTypeSlot(kind), newValue.raw) }
     }
 
-    private static func openingElementSlot(_ kind: Kind) -> Int {
+    static func openingElementSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsxElement: 5
         default: 0
@@ -914,7 +914,7 @@ extension Node {
         nonmutating set { setField(Self.openingElementSlot(kind), newValue.raw) }
     }
 
-    private static func openingFragmentSlot(_ kind: Kind) -> Int {
+    static func openingFragmentSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsxFragment: 5
         default: 0
@@ -925,7 +925,7 @@ extension Node {
         nonmutating set { setField(Self.openingFragmentSlot(kind), newValue.raw) }
     }
 
-    private static func operandSlot(_ kind: Kind) -> Int {
+    static func operandSlot(_ kind: Kind) -> Int {
         switch kind {
         case .postfixUnaryExpression, .prefixUnaryExpression: 5
         default: 0
@@ -936,7 +936,7 @@ extension Node {
         nonmutating set { setField(Self.operandSlot(kind), newValue.raw) }
     }
 
-    private static func operatorTokenSlot(_ kind: Kind) -> Int {
+    static func operatorTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .binaryExpression: 8
         default: 0
@@ -947,7 +947,7 @@ extension Node {
         nonmutating set { setField(Self.operatorTokenSlot(kind), newValue.raw) }
     }
 
-    private static func parameterNameSlot(_ kind: Kind) -> Int {
+    static func parameterNameSlot(_ kind: Kind) -> Int {
         switch kind {
         case .typePredicate: 6
         default: 0
@@ -958,7 +958,7 @@ extension Node {
         nonmutating set { setField(Self.parameterNameSlot(kind), newValue.raw) }
     }
 
-    private static func parametersSlot(_ kind: Kind) -> Int {
+    static func parametersSlot(_ kind: Kind) -> Int {
         switch kind {
         case .callSignature, .constructSignature, .functionType, .indexSignature, .jsDocSignature: 6
         case .arrowFunction, .constructor, .constructorType: 7
@@ -973,7 +973,7 @@ extension Node {
         nonmutating set { setField(Self.parametersSlot(kind), newValue.raw) }
     }
 
-    private static func postfixTokenSlot(_ kind: Kind) -> Int {
+    static func postfixTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .methodSignature, .propertyAssignment, .propertyDeclaration, .propertySignature, .shorthandPropertyAssignment: 7
         case .methodDeclaration: 8
@@ -985,7 +985,7 @@ extension Node {
         nonmutating set { setField(Self.postfixTokenSlot(kind), newValue.raw) }
     }
 
-    private static func propertiesSlot(_ kind: Kind) -> Int {
+    static func propertiesSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsxAttributes, .objectLiteralExpression: 5
         default: 0
@@ -996,7 +996,7 @@ extension Node {
         nonmutating set { setField(Self.propertiesSlot(kind), newValue.raw) }
     }
 
-    private static func propertyNameSlot(_ kind: Kind) -> Int {
+    static func propertyNameSlot(_ kind: Kind) -> Int {
         switch kind {
         case .exportSpecifier, .importSpecifier: 5
         case .bindingElement: 6
@@ -1008,7 +1008,7 @@ extension Node {
         nonmutating set { setField(Self.propertyNameSlot(kind), newValue.raw) }
     }
 
-    private static func qualifierSlot(_ kind: Kind) -> Int {
+    static func qualifierSlot(_ kind: Kind) -> Int {
         switch kind {
         case .importType: 7
         default: 0
@@ -1019,7 +1019,7 @@ extension Node {
         nonmutating set { setField(Self.qualifierSlot(kind), newValue.raw) }
     }
 
-    private static func questionDotTokenSlot(_ kind: Kind) -> Int {
+    static func questionDotTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .callExpression, .elementAccessExpression, .propertyAccessExpression, .taggedTemplateExpression: 6
         default: 0
@@ -1030,7 +1030,7 @@ extension Node {
         nonmutating set { setField(Self.questionDotTokenSlot(kind), newValue.raw) }
     }
 
-    private static func questionTokenSlot(_ kind: Kind) -> Int {
+    static func questionTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalExpression: 6
         case .namedTupleMember: 7
@@ -1043,7 +1043,7 @@ extension Node {
         nonmutating set { setField(Self.questionTokenSlot(kind), newValue.raw) }
     }
 
-    private static func rawTextSlot(_ kind: Kind) -> Int {
+    static func rawTextSlot(_ kind: Kind) -> Int {
         switch kind {
         case .templateHead, .templateMiddle, .templateTail: 6
         default: 0
@@ -1054,7 +1054,7 @@ extension Node {
         nonmutating set { setField(Self.rawTextSlot(kind), newValue.raw) }
     }
 
-    private static func readonlyTokenSlot(_ kind: Kind) -> Int {
+    static func readonlyTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .mappedType: 5
         default: 0
@@ -1078,7 +1078,7 @@ extension Node {
         nonmutating set { setField(Self.returnFlowNodeSlot(kind), newValue.raw) }
     }
 
-    private static func rightSlot(_ kind: Kind) -> Int {
+    static func rightSlot(_ kind: Kind) -> Int {
         switch kind {
         case .qualifiedName: 6
         case .binaryExpression: 9
@@ -1090,7 +1090,7 @@ extension Node {
         nonmutating set { setField(Self.rightSlot(kind), newValue.raw) }
     }
 
-    private static func statementSlot(_ kind: Kind) -> Int {
+    static func statementSlot(_ kind: Kind) -> Int {
         switch kind {
         case .doStatement: 5
         case .labeledStatement, .whileStatement, .withStatement: 6
@@ -1103,7 +1103,7 @@ extension Node {
         nonmutating set { setField(Self.statementSlot(kind), newValue.raw) }
     }
 
-    private static func statementsSlot(_ kind: Kind) -> Int {
+    static func statementsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .block, .defaultClause, .moduleBlock, .sourceFile: 5
         case .caseClause: 6
@@ -1139,7 +1139,7 @@ extension Node {
         nonmutating set { setField(Self.symbolSlot(kind), newValue.raw) }
     }
 
-    private static func tagSlot(_ kind: Kind) -> Int {
+    static func tagSlot(_ kind: Kind) -> Int {
         switch kind {
         case .taggedTemplateExpression: 5
         default: 0
@@ -1150,7 +1150,7 @@ extension Node {
         nonmutating set { setField(Self.tagSlot(kind), newValue.raw) }
     }
 
-    private static func tagNameSlot(_ kind: Kind) -> Int {
+    static func tagNameSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocAugmentsTag, .jsDocCallbackTag, .jsDocDeprecatedTag, .jsDocImplementsTag, .jsDocImportTag, .jsDocOverloadTag, .jsDocOverrideTag, .jsDocParameterTag, .jsDocPropertyTag, .jsDocPrivateTag, .jsDocProtectedTag, .jsDocPublicTag, .jsDocReadonlyTag, .jsDocReturnTag, .jsDocSatisfiesTag, .jsDocSeeTag, .jsDocTemplateTag, .jsDocThisTag, .jsDocThrowsTag, .jsDocTypeTag, .jsDocTypedefTag, .jsDocUnknownTag, .jsxClosingElement, .jsxOpeningElement, .jsxSelfClosingElement: 5
         default: 0
@@ -1161,7 +1161,7 @@ extension Node {
         nonmutating set { setField(Self.tagNameSlot(kind), newValue.raw) }
     }
 
-    private static func tagsSlot(_ kind: Kind) -> Int {
+    static func tagsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDoc: 6
         default: 0
@@ -1172,7 +1172,7 @@ extension Node {
         nonmutating set { setField(Self.tagsSlot(kind), newValue.raw) }
     }
 
-    private static func templateSlot(_ kind: Kind) -> Int {
+    static func templateSlot(_ kind: Kind) -> Int {
         switch kind {
         case .taggedTemplateExpression: 8
         default: 0
@@ -1183,7 +1183,7 @@ extension Node {
         nonmutating set { setField(Self.templateSlot(kind), newValue.raw) }
     }
 
-    private static func templateFlagsSlot(_ kind: Kind) -> Int {
+    static func templateFlagsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .noSubstitutionTemplateLiteral: 6
         case .templateHead, .templateMiddle, .templateTail: 7
@@ -1195,7 +1195,7 @@ extension Node {
         nonmutating set { setField(Self.templateFlagsSlot(kind), newValue.raw) }
     }
 
-    private static func templateSpansSlot(_ kind: Kind) -> Int {
+    static func templateSpansSlot(_ kind: Kind) -> Int {
         switch kind {
         case .templateExpression, .templateLiteralType: 6
         default: 0
@@ -1206,7 +1206,7 @@ extension Node {
         nonmutating set { setField(Self.templateSpansSlot(kind), newValue.raw) }
     }
 
-    private static func textSlot(_ kind: Kind) -> Int {
+    static func textSlot(_ kind: Kind) -> Int {
         switch kind {
         case .bigIntLiteral, .identifier, .jsDocText, .jsxText, .noSubstitutionTemplateLiteral, .numericLiteral, .privateIdentifier, .regularExpressionLiteral, .stringLiteral, .templateHead, .templateMiddle, .templateTail: 5
         case .jsDocLink, .jsDocLinkCode, .jsDocLinkPlain: 6
@@ -1218,7 +1218,7 @@ extension Node {
         nonmutating set { setField(Self.textSlot(kind), newValue.raw) }
     }
 
-    private static func thenStatementSlot(_ kind: Kind) -> Int {
+    static func thenStatementSlot(_ kind: Kind) -> Int {
         switch kind {
         case .ifStatement: 6
         default: 0
@@ -1229,7 +1229,7 @@ extension Node {
         nonmutating set { setField(Self.thenStatementSlot(kind), newValue.raw) }
     }
 
-    private static func thisArgSlot(_ kind: Kind) -> Int {
+    static func thisArgSlot(_ kind: Kind) -> Int {
         switch kind {
         case .syntheticReferenceExpression: 6
         default: 0
@@ -1240,7 +1240,7 @@ extension Node {
         nonmutating set { setField(Self.thisArgSlot(kind), newValue.raw) }
     }
 
-    private static func tokenFlagsSlot(_ kind: Kind) -> Int {
+    static func tokenFlagsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .bigIntLiteral, .numericLiteral, .regularExpressionLiteral, .stringLiteral: 6
         default: 0
@@ -1251,7 +1251,7 @@ extension Node {
         nonmutating set { setField(Self.tokenFlagsSlot(kind), newValue.raw) }
     }
 
-    private static func trueTypeSlot(_ kind: Kind) -> Int {
+    static func trueTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalType: 7
         default: 0
@@ -1262,7 +1262,7 @@ extension Node {
         nonmutating set { setField(Self.trueTypeSlot(kind), newValue.raw) }
     }
 
-    private static func tryBlockSlot(_ kind: Kind) -> Int {
+    static func tryBlockSlot(_ kind: Kind) -> Int {
         switch kind {
         case .tryStatement: 5
         default: 0
@@ -1273,7 +1273,7 @@ extension Node {
         nonmutating set { setField(Self.tryBlockSlot(kind), newValue.raw) }
     }
 
-    private static func tupleNameSourceSlot(_ kind: Kind) -> Int {
+    static func tupleNameSourceSlot(_ kind: Kind) -> Int {
         switch kind {
         case .syntheticExpression: 5
         default: 0
@@ -1284,7 +1284,7 @@ extension Node {
         nonmutating set { setField(Self.tupleNameSourceSlot(kind), newValue.raw) }
     }
 
-    private static func typeSlot(_ kind: Kind) -> Int {
+    static func typeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocNonNullableType, .jsDocNullableType, .jsDocOptionalType, .jsDocTypeExpression, .jsDocVariadicType, .optionalType, .parenthesizedType, .restType, .templateLiteralTypeSpan, .typeAssertionExpression, .typeOperator: 5
         case .asExpression, .exportAssignment, .satisfiesExpression, .syntheticExpression: 6
@@ -1301,7 +1301,7 @@ extension Node {
         nonmutating set { setField(Self.typeSlot(kind), newValue.raw) }
     }
 
-    private static func typeArgumentsSlot(_ kind: Kind) -> Int {
+    static func typeArgumentsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .expressionWithTypeArguments, .jsxOpeningElement, .jsxSelfClosingElement, .newExpression, .typeQuery, .typeReference: 6
         case .callExpression, .taggedTemplateExpression: 7
@@ -1314,7 +1314,7 @@ extension Node {
         nonmutating set { setField(Self.typeArgumentsSlot(kind), newValue.raw) }
     }
 
-    private static func typeExpressionSlot(_ kind: Kind) -> Int {
+    static func typeExpressionSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocCallbackTag, .jsDocOverloadTag, .jsDocReturnTag, .jsDocSatisfiesTag, .jsDocThisTag, .jsDocThrowsTag, .jsDocTypeTag, .jsDocTypedefTag: 6
         case .jsDocParameterTag, .jsDocPropertyTag: 7
@@ -1326,7 +1326,7 @@ extension Node {
         nonmutating set { setField(Self.typeExpressionSlot(kind), newValue.raw) }
     }
 
-    private static func typeNameSlot(_ kind: Kind) -> Int {
+    static func typeNameSlot(_ kind: Kind) -> Int {
         switch kind {
         case .typeReference: 5
         default: 0
@@ -1337,7 +1337,7 @@ extension Node {
         nonmutating set { setField(Self.typeNameSlot(kind), newValue.raw) }
     }
 
-    private static func typeParameterSlot(_ kind: Kind) -> Int {
+    static func typeParameterSlot(_ kind: Kind) -> Int {
         switch kind {
         case .inferType: 5
         case .mappedType: 6
@@ -1349,7 +1349,7 @@ extension Node {
         nonmutating set { setField(Self.typeParameterSlot(kind), newValue.raw) }
     }
 
-    private static func typeParametersSlot(_ kind: Kind) -> Int {
+    static func typeParametersSlot(_ kind: Kind) -> Int {
         switch kind {
         case .callSignature, .constructSignature, .functionType, .jsDocSignature: 5
         case .arrowFunction, .constructor, .constructorType: 6
@@ -1364,7 +1364,7 @@ extension Node {
         nonmutating set { setField(Self.typeParametersSlot(kind), newValue.raw) }
     }
 
-    private static func typesSlot(_ kind: Kind) -> Int {
+    static func typesSlot(_ kind: Kind) -> Int {
         switch kind {
         case .heritageClause, .intersectionType, .unionType: 5
         default: 0
@@ -1375,7 +1375,7 @@ extension Node {
         nonmutating set { setField(Self.typesSlot(kind), newValue.raw) }
     }
 
-    private static func valueSlot(_ kind: Kind) -> Int {
+    static func valueSlot(_ kind: Kind) -> Int {
         switch kind {
         case .importAttribute: 6
         default: 0
@@ -1386,7 +1386,7 @@ extension Node {
         nonmutating set { setField(Self.valueSlot(kind), newValue.raw) }
     }
 
-    private static func variableDeclarationSlot(_ kind: Kind) -> Int {
+    static func variableDeclarationSlot(_ kind: Kind) -> Int {
         switch kind {
         case .catchClause: 5
         default: 0
@@ -1397,7 +1397,7 @@ extension Node {
         nonmutating set { setField(Self.variableDeclarationSlot(kind), newValue.raw) }
     }
 
-    private static func whenFalseSlot(_ kind: Kind) -> Int {
+    static func whenFalseSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalExpression: 9
         default: 0
@@ -1408,7 +1408,7 @@ extension Node {
         nonmutating set { setField(Self.whenFalseSlot(kind), newValue.raw) }
     }
 
-    private static func whenTrueSlot(_ kind: Kind) -> Int {
+    static func whenTrueSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalExpression: 7
         default: 0
@@ -1421,8 +1421,8 @@ extension Node {
 
 }
 
-struct ArrayLiteralExpression {
-    let node: Node
+struct ArrayLiteralExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var elements: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1439,8 +1439,8 @@ struct ArrayLiteralExpression {
 }
 extension Node { @inline(__always) var asArrayLiteralExpression: ArrayLiteralExpression { ArrayLiteralExpression(self) } }
 
-struct ArrayTypeNode {
-    let node: Node
+struct ArrayTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var elementType: Node {
         get { Node(raw: node.slot(5)) }
@@ -1449,8 +1449,8 @@ struct ArrayTypeNode {
 }
 extension Node { @inline(__always) var asArrayTypeNode: ArrayTypeNode { ArrayTypeNode(self) } }
 
-struct ArrowFunction {
-    let node: Node
+struct ArrowFunction: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1507,8 +1507,8 @@ struct ArrowFunction {
 }
 extension Node { @inline(__always) var asArrowFunction: ArrowFunction { ArrowFunction(self) } }
 
-struct AsExpression {
-    let node: Node
+struct AsExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -1521,8 +1521,8 @@ struct AsExpression {
 }
 extension Node { @inline(__always) var asAsExpression: AsExpression { AsExpression(self) } }
 
-struct AwaitExpression {
-    let node: Node
+struct AwaitExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -1531,8 +1531,8 @@ struct AwaitExpression {
 }
 extension Node { @inline(__always) var asAwaitExpression: AwaitExpression { AwaitExpression(self) } }
 
-struct BigIntLiteral {
-    let node: Node
+struct BigIntLiteral: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -1545,8 +1545,8 @@ struct BigIntLiteral {
 }
 extension Node { @inline(__always) var asBigIntLiteral: BigIntLiteral { BigIntLiteral(self) } }
 
-struct BinaryExpression {
-    let node: Node
+struct BinaryExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1579,8 +1579,8 @@ struct BinaryExpression {
 }
 extension Node { @inline(__always) var asBinaryExpression: BinaryExpression { BinaryExpression(self) } }
 
-struct BindingElement {
-    let node: Node
+struct BindingElement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var dotDotDotToken: Node {
         get { Node(raw: node.slot(5)) }
@@ -1617,8 +1617,8 @@ struct BindingElement {
 }
 extension Node { @inline(__always) var asBindingElement: BindingElement { BindingElement(self) } }
 
-struct BindingPattern {
-    let node: Node
+struct BindingPattern: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var elements: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1631,8 +1631,8 @@ struct BindingPattern {
 }
 extension Node { @inline(__always) var asBindingPattern: BindingPattern { BindingPattern(self) } }
 
-struct Block {
-    let node: Node
+struct Block: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var statements: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1661,8 +1661,8 @@ struct Block {
 }
 extension Node { @inline(__always) var asBlock: Block { Block(self) } }
 
-struct BreakStatement {
-    let node: Node
+struct BreakStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var label: Node {
         get { Node(raw: node.slot(5)) }
@@ -1675,8 +1675,8 @@ struct BreakStatement {
 }
 extension Node { @inline(__always) var asBreakStatement: BreakStatement { BreakStatement(self) } }
 
-struct CallExpression {
-    let node: Node
+struct CallExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -1705,8 +1705,8 @@ struct CallExpression {
 }
 extension Node { @inline(__always) var asCallExpression: CallExpression { CallExpression(self) } }
 
-struct CallSignatureDeclaration {
-    let node: Node
+struct CallSignatureDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var typeParameters: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1735,8 +1735,8 @@ struct CallSignatureDeclaration {
 }
 extension Node { @inline(__always) var asCallSignatureDeclaration: CallSignatureDeclaration { CallSignatureDeclaration(self) } }
 
-struct CaseBlock {
-    let node: Node
+struct CaseBlock: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var clauses: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1757,8 +1757,8 @@ struct CaseBlock {
 }
 extension Node { @inline(__always) var asCaseBlock: CaseBlock { CaseBlock(self) } }
 
-struct CaseClause {
-    let node: Node
+struct CaseClause: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -1779,8 +1779,8 @@ struct CaseClause {
 }
 extension Node { @inline(__always) var asCaseClause: CaseClause { CaseClause(self) } }
 
-struct CatchClause {
-    let node: Node
+struct CatchClause: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var variableDeclaration: Node {
         get { Node(raw: node.slot(5)) }
@@ -1805,8 +1805,8 @@ struct CatchClause {
 }
 extension Node { @inline(__always) var asCatchClause: CatchClause { CatchClause(self) } }
 
-struct ClassDeclaration {
-    let node: Node
+struct ClassDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1855,8 +1855,8 @@ struct ClassDeclaration {
 }
 extension Node { @inline(__always) var asClassDeclaration: ClassDeclaration { ClassDeclaration(self) } }
 
-struct ClassExpression {
-    let node: Node
+struct ClassExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1901,8 +1901,8 @@ struct ClassExpression {
 }
 extension Node { @inline(__always) var asClassExpression: ClassExpression { ClassExpression(self) } }
 
-struct ClassStaticBlockDeclaration {
-    let node: Node
+struct ClassStaticBlockDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -1935,8 +1935,8 @@ struct ClassStaticBlockDeclaration {
 }
 extension Node { @inline(__always) var asClassStaticBlockDeclaration: ClassStaticBlockDeclaration { ClassStaticBlockDeclaration(self) } }
 
-struct ComputedPropertyName {
-    let node: Node
+struct ComputedPropertyName: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -1949,8 +1949,8 @@ struct ComputedPropertyName {
 }
 extension Node { @inline(__always) var asComputedPropertyName: ComputedPropertyName { ComputedPropertyName(self) } }
 
-struct ConditionalExpression {
-    let node: Node
+struct ConditionalExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var condition: Node {
         get { Node(raw: node.slot(5)) }
@@ -1979,8 +1979,8 @@ struct ConditionalExpression {
 }
 extension Node { @inline(__always) var asConditionalExpression: ConditionalExpression { ConditionalExpression(self) } }
 
-struct ConditionalTypeNode {
-    let node: Node
+struct ConditionalTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var checkType: Node {
         get { Node(raw: node.slot(5)) }
@@ -2009,8 +2009,8 @@ struct ConditionalTypeNode {
 }
 extension Node { @inline(__always) var asConditionalTypeNode: ConditionalTypeNode { ConditionalTypeNode(self) } }
 
-struct ConstructSignatureDeclaration {
-    let node: Node
+struct ConstructSignatureDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var typeParameters: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2039,8 +2039,8 @@ struct ConstructSignatureDeclaration {
 }
 extension Node { @inline(__always) var asConstructSignatureDeclaration: ConstructSignatureDeclaration { ConstructSignatureDeclaration(self) } }
 
-struct ConstructorDeclaration {
-    let node: Node
+struct ConstructorDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2093,8 +2093,8 @@ struct ConstructorDeclaration {
 }
 extension Node { @inline(__always) var asConstructorDeclaration: ConstructorDeclaration { ConstructorDeclaration(self) } }
 
-struct ConstructorTypeNode {
-    let node: Node
+struct ConstructorTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2127,8 +2127,8 @@ struct ConstructorTypeNode {
 }
 extension Node { @inline(__always) var asConstructorTypeNode: ConstructorTypeNode { ConstructorTypeNode(self) } }
 
-struct ContinueStatement {
-    let node: Node
+struct ContinueStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var label: Node {
         get { Node(raw: node.slot(5)) }
@@ -2141,8 +2141,8 @@ struct ContinueStatement {
 }
 extension Node { @inline(__always) var asContinueStatement: ContinueStatement { ContinueStatement(self) } }
 
-struct DebuggerStatement {
-    let node: Node
+struct DebuggerStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var flowNode: FlowNode {
         get { FlowNode(raw: node.slot(5)) }
@@ -2151,8 +2151,8 @@ struct DebuggerStatement {
 }
 extension Node { @inline(__always) var asDebuggerStatement: DebuggerStatement { DebuggerStatement(self) } }
 
-struct Decorator {
-    let node: Node
+struct Decorator: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -2165,8 +2165,8 @@ struct Decorator {
 }
 extension Node { @inline(__always) var asDecorator: Decorator { Decorator(self) } }
 
-struct DefaultClause {
-    let node: Node
+struct DefaultClause: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var statements: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2183,8 +2183,8 @@ struct DefaultClause {
 }
 extension Node { @inline(__always) var asDefaultClause: DefaultClause { DefaultClause(self) } }
 
-struct DeleteExpression {
-    let node: Node
+struct DeleteExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -2193,8 +2193,8 @@ struct DeleteExpression {
 }
 extension Node { @inline(__always) var asDeleteExpression: DeleteExpression { DeleteExpression(self) } }
 
-struct DoStatement {
-    let node: Node
+struct DoStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var statement: Node {
         get { Node(raw: node.slot(5)) }
@@ -2215,8 +2215,8 @@ struct DoStatement {
 }
 extension Node { @inline(__always) var asDoStatement: DoStatement { DoStatement(self) } }
 
-struct ElementAccessExpression {
-    let node: Node
+struct ElementAccessExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -2241,8 +2241,8 @@ struct ElementAccessExpression {
 }
 extension Node { @inline(__always) var asElementAccessExpression: ElementAccessExpression { ElementAccessExpression(self) } }
 
-struct EmptyStatement {
-    let node: Node
+struct EmptyStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var flowNode: FlowNode {
         get { FlowNode(raw: node.slot(5)) }
@@ -2251,8 +2251,8 @@ struct EmptyStatement {
 }
 extension Node { @inline(__always) var asEmptyStatement: EmptyStatement { EmptyStatement(self) } }
 
-struct EnumDeclaration {
-    let node: Node
+struct EnumDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2285,8 +2285,8 @@ struct EnumDeclaration {
 }
 extension Node { @inline(__always) var asEnumDeclaration: EnumDeclaration { EnumDeclaration(self) } }
 
-struct EnumMember {
-    let node: Node
+struct EnumMember: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -2307,8 +2307,8 @@ struct EnumMember {
 }
 extension Node { @inline(__always) var asEnumMember: EnumMember { EnumMember(self) } }
 
-struct ExportAssignment {
-    let node: Node
+struct ExportAssignment: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2341,8 +2341,8 @@ struct ExportAssignment {
 }
 extension Node { @inline(__always) var asExportAssignment: ExportAssignment { ExportAssignment(self) } }
 
-struct ExportDeclaration {
-    let node: Node
+struct ExportDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2379,8 +2379,8 @@ struct ExportDeclaration {
 }
 extension Node { @inline(__always) var asExportDeclaration: ExportDeclaration { ExportDeclaration(self) } }
 
-struct ExportSpecifier {
-    let node: Node
+struct ExportSpecifier: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var propertyName: Node {
         get { Node(raw: node.slot(5)) }
@@ -2409,8 +2409,8 @@ struct ExportSpecifier {
 }
 extension Node { @inline(__always) var asExportSpecifier: ExportSpecifier { ExportSpecifier(self) } }
 
-struct ExpressionStatement {
-    let node: Node
+struct ExpressionStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -2423,8 +2423,8 @@ struct ExpressionStatement {
 }
 extension Node { @inline(__always) var asExpressionStatement: ExpressionStatement { ExpressionStatement(self) } }
 
-struct ExpressionWithTypeArguments {
-    let node: Node
+struct ExpressionWithTypeArguments: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -2441,8 +2441,8 @@ struct ExpressionWithTypeArguments {
 }
 extension Node { @inline(__always) var asExpressionWithTypeArguments: ExpressionWithTypeArguments { ExpressionWithTypeArguments(self) } }
 
-struct ExternalModuleReference {
-    let node: Node
+struct ExternalModuleReference: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -2451,8 +2451,8 @@ struct ExternalModuleReference {
 }
 extension Node { @inline(__always) var asExternalModuleReference: ExternalModuleReference { ExternalModuleReference(self) } }
 
-struct ForInOrOfStatement {
-    let node: Node
+struct ForInOrOfStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var awaitModifier: Node {
         get { Node(raw: node.slot(5)) }
@@ -2489,8 +2489,8 @@ struct ForInOrOfStatement {
 }
 extension Node { @inline(__always) var asForInOrOfStatement: ForInOrOfStatement { ForInOrOfStatement(self) } }
 
-struct ForStatement {
-    let node: Node
+struct ForStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var initializer: Node {
         get { Node(raw: node.slot(5)) }
@@ -2527,8 +2527,8 @@ struct ForStatement {
 }
 extension Node { @inline(__always) var asForStatement: ForStatement { ForStatement(self) } }
 
-struct FunctionDeclaration {
-    let node: Node
+struct FunctionDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2597,8 +2597,8 @@ struct FunctionDeclaration {
 }
 extension Node { @inline(__always) var asFunctionDeclaration: FunctionDeclaration { FunctionDeclaration(self) } }
 
-struct FunctionExpression {
-    let node: Node
+struct FunctionExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2663,8 +2663,8 @@ struct FunctionExpression {
 }
 extension Node { @inline(__always) var asFunctionExpression: FunctionExpression { FunctionExpression(self) } }
 
-struct FunctionTypeNode {
-    let node: Node
+struct FunctionTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var typeParameters: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2693,8 +2693,8 @@ struct FunctionTypeNode {
 }
 extension Node { @inline(__always) var asFunctionTypeNode: FunctionTypeNode { FunctionTypeNode(self) } }
 
-struct GetAccessorDeclaration {
-    let node: Node
+struct GetAccessorDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2751,8 +2751,8 @@ struct GetAccessorDeclaration {
 }
 extension Node { @inline(__always) var asGetAccessorDeclaration: GetAccessorDeclaration { GetAccessorDeclaration(self) } }
 
-struct HeritageClause {
-    let node: Node
+struct HeritageClause: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var types: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2769,8 +2769,8 @@ struct HeritageClause {
 }
 extension Node { @inline(__always) var asHeritageClause: HeritageClause { HeritageClause(self) } }
 
-struct Identifier {
-    let node: Node
+struct Identifier: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -2783,8 +2783,8 @@ struct Identifier {
 }
 extension Node { @inline(__always) var asIdentifier: Identifier { Identifier(self) } }
 
-struct IfStatement {
-    let node: Node
+struct IfStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -2809,8 +2809,8 @@ struct IfStatement {
 }
 extension Node { @inline(__always) var asIfStatement: IfStatement { IfStatement(self) } }
 
-struct ImportAttribute {
-    let node: Node
+struct ImportAttribute: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -2827,8 +2827,8 @@ struct ImportAttribute {
 }
 extension Node { @inline(__always) var asImportAttribute: ImportAttribute { ImportAttribute(self) } }
 
-struct ImportAttributes {
-    let node: Node
+struct ImportAttributes: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var attributes: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2849,8 +2849,8 @@ struct ImportAttributes {
 }
 extension Node { @inline(__always) var asImportAttributes: ImportAttributes { ImportAttributes(self) } }
 
-struct ImportClause {
-    let node: Node
+struct ImportClause: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -2879,8 +2879,8 @@ struct ImportClause {
 }
 extension Node { @inline(__always) var asImportClause: ImportClause { ImportClause(self) } }
 
-struct ImportDeclaration {
-    let node: Node
+struct ImportDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2913,8 +2913,8 @@ struct ImportDeclaration {
 }
 extension Node { @inline(__always) var asImportDeclaration: ImportDeclaration { ImportDeclaration(self) } }
 
-struct ImportEqualsDeclaration {
-    let node: Node
+struct ImportEqualsDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -2951,8 +2951,8 @@ struct ImportEqualsDeclaration {
 }
 extension Node { @inline(__always) var asImportEqualsDeclaration: ImportEqualsDeclaration { ImportEqualsDeclaration(self) } }
 
-struct ImportSpecifier {
-    let node: Node
+struct ImportSpecifier: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var propertyName: Node {
         get { Node(raw: node.slot(5)) }
@@ -2981,8 +2981,8 @@ struct ImportSpecifier {
 }
 extension Node { @inline(__always) var asImportSpecifier: ImportSpecifier { ImportSpecifier(self) } }
 
-struct ImportTypeNode {
-    let node: Node
+struct ImportTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var argument: Node {
         get { Node(raw: node.slot(5)) }
@@ -3007,8 +3007,8 @@ struct ImportTypeNode {
 }
 extension Node { @inline(__always) var asImportTypeNode: ImportTypeNode { ImportTypeNode(self) } }
 
-struct IndexSignatureDeclaration {
-    let node: Node
+struct IndexSignatureDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -3037,8 +3037,8 @@ struct IndexSignatureDeclaration {
 }
 extension Node { @inline(__always) var asIndexSignatureDeclaration: IndexSignatureDeclaration { IndexSignatureDeclaration(self) } }
 
-struct IndexedAccessTypeNode {
-    let node: Node
+struct IndexedAccessTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var objectType: Node {
         get { Node(raw: node.slot(5)) }
@@ -3051,8 +3051,8 @@ struct IndexedAccessTypeNode {
 }
 extension Node { @inline(__always) var asIndexedAccessTypeNode: IndexedAccessTypeNode { IndexedAccessTypeNode(self) } }
 
-struct InferTypeNode {
-    let node: Node
+struct InferTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var typeParameter: Node {
         get { Node(raw: node.slot(5)) }
@@ -3061,8 +3061,8 @@ struct InferTypeNode {
 }
 extension Node { @inline(__always) var asInferTypeNode: InferTypeNode { InferTypeNode(self) } }
 
-struct InterfaceDeclaration {
-    let node: Node
+struct InterfaceDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -3099,8 +3099,8 @@ struct InterfaceDeclaration {
 }
 extension Node { @inline(__always) var asInterfaceDeclaration: InterfaceDeclaration { InterfaceDeclaration(self) } }
 
-struct IntersectionTypeNode {
-    let node: Node
+struct IntersectionTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var types: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -3109,8 +3109,8 @@ struct IntersectionTypeNode {
 }
 extension Node { @inline(__always) var asIntersectionTypeNode: IntersectionTypeNode { IntersectionTypeNode(self) } }
 
-struct JSDoc {
-    let node: Node
+struct JSDoc: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var comment: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -3123,14 +3123,14 @@ struct JSDoc {
 }
 extension Node { @inline(__always) var asJSDoc: JSDoc { JSDoc(self) } }
 
-struct JSDocAllType {
-    let node: Node
+struct JSDocAllType: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
 }
 extension Node { @inline(__always) var asJSDocAllType: JSDocAllType { JSDocAllType(self) } }
 
-struct JSDocAugmentsTag {
-    let node: Node
+struct JSDocAugmentsTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3147,8 +3147,8 @@ struct JSDocAugmentsTag {
 }
 extension Node { @inline(__always) var asJSDocAugmentsTag: JSDocAugmentsTag { JSDocAugmentsTag(self) } }
 
-struct JSDocCallbackTag {
-    let node: Node
+struct JSDocCallbackTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3169,8 +3169,8 @@ struct JSDocCallbackTag {
 }
 extension Node { @inline(__always) var asJSDocCallbackTag: JSDocCallbackTag { JSDocCallbackTag(self) } }
 
-struct JSDocDeprecatedTag {
-    let node: Node
+struct JSDocDeprecatedTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3183,8 +3183,8 @@ struct JSDocDeprecatedTag {
 }
 extension Node { @inline(__always) var asJSDocDeprecatedTag: JSDocDeprecatedTag { JSDocDeprecatedTag(self) } }
 
-struct JSDocImplementsTag {
-    let node: Node
+struct JSDocImplementsTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3201,8 +3201,8 @@ struct JSDocImplementsTag {
 }
 extension Node { @inline(__always) var asJSDocImplementsTag: JSDocImplementsTag { JSDocImplementsTag(self) } }
 
-struct JSDocImportTag {
-    let node: Node
+struct JSDocImportTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3227,8 +3227,8 @@ struct JSDocImportTag {
 }
 extension Node { @inline(__always) var asJSDocImportTag: JSDocImportTag { JSDocImportTag(self) } }
 
-struct JSDocLink {
-    let node: Node
+struct JSDocLink: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -3241,8 +3241,8 @@ struct JSDocLink {
 }
 extension Node { @inline(__always) var asJSDocLink: JSDocLink { JSDocLink(self) } }
 
-struct JSDocLinkCode {
-    let node: Node
+struct JSDocLinkCode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -3255,8 +3255,8 @@ struct JSDocLinkCode {
 }
 extension Node { @inline(__always) var asJSDocLinkCode: JSDocLinkCode { JSDocLinkCode(self) } }
 
-struct JSDocLinkPlain {
-    let node: Node
+struct JSDocLinkPlain: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -3269,8 +3269,8 @@ struct JSDocLinkPlain {
 }
 extension Node { @inline(__always) var asJSDocLinkPlain: JSDocLinkPlain { JSDocLinkPlain(self) } }
 
-struct JSDocNameReference {
-    let node: Node
+struct JSDocNameReference: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -3279,8 +3279,8 @@ struct JSDocNameReference {
 }
 extension Node { @inline(__always) var asJSDocNameReference: JSDocNameReference { JSDocNameReference(self) } }
 
-struct JSDocNonNullableType {
-    let node: Node
+struct JSDocNonNullableType: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -3289,8 +3289,8 @@ struct JSDocNonNullableType {
 }
 extension Node { @inline(__always) var asJSDocNonNullableType: JSDocNonNullableType { JSDocNonNullableType(self) } }
 
-struct JSDocNullableType {
-    let node: Node
+struct JSDocNullableType: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -3299,8 +3299,8 @@ struct JSDocNullableType {
 }
 extension Node { @inline(__always) var asJSDocNullableType: JSDocNullableType { JSDocNullableType(self) } }
 
-struct JSDocOptionalType {
-    let node: Node
+struct JSDocOptionalType: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -3309,8 +3309,8 @@ struct JSDocOptionalType {
 }
 extension Node { @inline(__always) var asJSDocOptionalType: JSDocOptionalType { JSDocOptionalType(self) } }
 
-struct JSDocOverloadTag {
-    let node: Node
+struct JSDocOverloadTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3327,8 +3327,8 @@ struct JSDocOverloadTag {
 }
 extension Node { @inline(__always) var asJSDocOverloadTag: JSDocOverloadTag { JSDocOverloadTag(self) } }
 
-struct JSDocOverrideTag {
-    let node: Node
+struct JSDocOverrideTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3341,8 +3341,8 @@ struct JSDocOverrideTag {
 }
 extension Node { @inline(__always) var asJSDocOverrideTag: JSDocOverrideTag { JSDocOverrideTag(self) } }
 
-struct JSDocParameterOrPropertyTag {
-    let node: Node
+struct JSDocParameterOrPropertyTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3371,8 +3371,8 @@ struct JSDocParameterOrPropertyTag {
 }
 extension Node { @inline(__always) var asJSDocParameterOrPropertyTag: JSDocParameterOrPropertyTag { JSDocParameterOrPropertyTag(self) } }
 
-struct JSDocPrivateTag {
-    let node: Node
+struct JSDocPrivateTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3385,8 +3385,8 @@ struct JSDocPrivateTag {
 }
 extension Node { @inline(__always) var asJSDocPrivateTag: JSDocPrivateTag { JSDocPrivateTag(self) } }
 
-struct JSDocProtectedTag {
-    let node: Node
+struct JSDocProtectedTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3399,8 +3399,8 @@ struct JSDocProtectedTag {
 }
 extension Node { @inline(__always) var asJSDocProtectedTag: JSDocProtectedTag { JSDocProtectedTag(self) } }
 
-struct JSDocPublicTag {
-    let node: Node
+struct JSDocPublicTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3413,8 +3413,8 @@ struct JSDocPublicTag {
 }
 extension Node { @inline(__always) var asJSDocPublicTag: JSDocPublicTag { JSDocPublicTag(self) } }
 
-struct JSDocReadonlyTag {
-    let node: Node
+struct JSDocReadonlyTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3427,8 +3427,8 @@ struct JSDocReadonlyTag {
 }
 extension Node { @inline(__always) var asJSDocReadonlyTag: JSDocReadonlyTag { JSDocReadonlyTag(self) } }
 
-struct JSDocReturnTag {
-    let node: Node
+struct JSDocReturnTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3445,8 +3445,8 @@ struct JSDocReturnTag {
 }
 extension Node { @inline(__always) var asJSDocReturnTag: JSDocReturnTag { JSDocReturnTag(self) } }
 
-struct JSDocSatisfiesTag {
-    let node: Node
+struct JSDocSatisfiesTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3463,8 +3463,8 @@ struct JSDocSatisfiesTag {
 }
 extension Node { @inline(__always) var asJSDocSatisfiesTag: JSDocSatisfiesTag { JSDocSatisfiesTag(self) } }
 
-struct JSDocSeeTag {
-    let node: Node
+struct JSDocSeeTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3481,8 +3481,8 @@ struct JSDocSeeTag {
 }
 extension Node { @inline(__always) var asJSDocSeeTag: JSDocSeeTag { JSDocSeeTag(self) } }
 
-struct JSDocSignature {
-    let node: Node
+struct JSDocSignature: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var typeParameters: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -3503,8 +3503,8 @@ struct JSDocSignature {
 }
 extension Node { @inline(__always) var asJSDocSignature: JSDocSignature { JSDocSignature(self) } }
 
-struct JSDocTemplateTag {
-    let node: Node
+struct JSDocTemplateTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3525,8 +3525,8 @@ struct JSDocTemplateTag {
 }
 extension Node { @inline(__always) var asJSDocTemplateTag: JSDocTemplateTag { JSDocTemplateTag(self) } }
 
-struct JSDocText {
-    let node: Node
+struct JSDocText: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -3535,8 +3535,8 @@ struct JSDocText {
 }
 extension Node { @inline(__always) var asJSDocText: JSDocText { JSDocText(self) } }
 
-struct JSDocThisTag {
-    let node: Node
+struct JSDocThisTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3553,8 +3553,8 @@ struct JSDocThisTag {
 }
 extension Node { @inline(__always) var asJSDocThisTag: JSDocThisTag { JSDocThisTag(self) } }
 
-struct JSDocThrowsTag {
-    let node: Node
+struct JSDocThrowsTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3571,8 +3571,8 @@ struct JSDocThrowsTag {
 }
 extension Node { @inline(__always) var asJSDocThrowsTag: JSDocThrowsTag { JSDocThrowsTag(self) } }
 
-struct JSDocTypeExpression {
-    let node: Node
+struct JSDocTypeExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -3581,8 +3581,8 @@ struct JSDocTypeExpression {
 }
 extension Node { @inline(__always) var asJSDocTypeExpression: JSDocTypeExpression { JSDocTypeExpression(self) } }
 
-struct JSDocTypeLiteral {
-    let node: Node
+struct JSDocTypeLiteral: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var jsDocPropertyTags: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -3599,8 +3599,8 @@ struct JSDocTypeLiteral {
 }
 extension Node { @inline(__always) var asJSDocTypeLiteral: JSDocTypeLiteral { JSDocTypeLiteral(self) } }
 
-struct JSDocTypeTag {
-    let node: Node
+struct JSDocTypeTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3617,8 +3617,8 @@ struct JSDocTypeTag {
 }
 extension Node { @inline(__always) var asJSDocTypeTag: JSDocTypeTag { JSDocTypeTag(self) } }
 
-struct JSDocTypedefTag {
-    let node: Node
+struct JSDocTypedefTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3639,8 +3639,8 @@ struct JSDocTypedefTag {
 }
 extension Node { @inline(__always) var asJSDocTypedefTag: JSDocTypedefTag { JSDocTypedefTag(self) } }
 
-struct JSDocUnknownTag {
-    let node: Node
+struct JSDocUnknownTag: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3653,8 +3653,8 @@ struct JSDocUnknownTag {
 }
 extension Node { @inline(__always) var asJSDocUnknownTag: JSDocUnknownTag { JSDocUnknownTag(self) } }
 
-struct JSDocVariadicType {
-    let node: Node
+struct JSDocVariadicType: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -3663,8 +3663,8 @@ struct JSDocVariadicType {
 }
 extension Node { @inline(__always) var asJSDocVariadicType: JSDocVariadicType { JSDocVariadicType(self) } }
 
-struct JsxAttribute {
-    let node: Node
+struct JsxAttribute: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -3685,8 +3685,8 @@ struct JsxAttribute {
 }
 extension Node { @inline(__always) var asJsxAttribute: JsxAttribute { JsxAttribute(self) } }
 
-struct JsxAttributes {
-    let node: Node
+struct JsxAttributes: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var properties: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -3703,8 +3703,8 @@ struct JsxAttributes {
 }
 extension Node { @inline(__always) var asJsxAttributes: JsxAttributes { JsxAttributes(self) } }
 
-struct JsxClosingElement {
-    let node: Node
+struct JsxClosingElement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3713,14 +3713,14 @@ struct JsxClosingElement {
 }
 extension Node { @inline(__always) var asJsxClosingElement: JsxClosingElement { JsxClosingElement(self) } }
 
-struct JsxClosingFragment {
-    let node: Node
+struct JsxClosingFragment: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
 }
 extension Node { @inline(__always) var asJsxClosingFragment: JsxClosingFragment { JsxClosingFragment(self) } }
 
-struct JsxElement {
-    let node: Node
+struct JsxElement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var openingElement: Node {
         get { Node(raw: node.slot(5)) }
@@ -3741,8 +3741,8 @@ struct JsxElement {
 }
 extension Node { @inline(__always) var asJsxElement: JsxElement { JsxElement(self) } }
 
-struct JsxExpression {
-    let node: Node
+struct JsxExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var dotDotDotToken: Node {
         get { Node(raw: node.slot(5)) }
@@ -3755,8 +3755,8 @@ struct JsxExpression {
 }
 extension Node { @inline(__always) var asJsxExpression: JsxExpression { JsxExpression(self) } }
 
-struct JsxFragment {
-    let node: Node
+struct JsxFragment: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var openingFragment: Node {
         get { Node(raw: node.slot(5)) }
@@ -3777,8 +3777,8 @@ struct JsxFragment {
 }
 extension Node { @inline(__always) var asJsxFragment: JsxFragment { JsxFragment(self) } }
 
-struct JsxNamespacedName {
-    let node: Node
+struct JsxNamespacedName: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var namespace: Node {
         get { Node(raw: node.slot(5)) }
@@ -3795,8 +3795,8 @@ struct JsxNamespacedName {
 }
 extension Node { @inline(__always) var asJsxNamespacedName: JsxNamespacedName { JsxNamespacedName(self) } }
 
-struct JsxOpeningElement {
-    let node: Node
+struct JsxOpeningElement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3817,14 +3817,14 @@ struct JsxOpeningElement {
 }
 extension Node { @inline(__always) var asJsxOpeningElement: JsxOpeningElement { JsxOpeningElement(self) } }
 
-struct JsxOpeningFragment {
-    let node: Node
+struct JsxOpeningFragment: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
 }
 extension Node { @inline(__always) var asJsxOpeningFragment: JsxOpeningFragment { JsxOpeningFragment(self) } }
 
-struct JsxSelfClosingElement {
-    let node: Node
+struct JsxSelfClosingElement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tagName: Node {
         get { Node(raw: node.slot(5)) }
@@ -3845,8 +3845,8 @@ struct JsxSelfClosingElement {
 }
 extension Node { @inline(__always) var asJsxSelfClosingElement: JsxSelfClosingElement { JsxSelfClosingElement(self) } }
 
-struct JsxSpreadAttribute {
-    let node: Node
+struct JsxSpreadAttribute: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -3859,8 +3859,8 @@ struct JsxSpreadAttribute {
 }
 extension Node { @inline(__always) var asJsxSpreadAttribute: JsxSpreadAttribute { JsxSpreadAttribute(self) } }
 
-struct JsxText {
-    let node: Node
+struct JsxText: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -3873,8 +3873,8 @@ struct JsxText {
 }
 extension Node { @inline(__always) var asJsxText: JsxText { JsxText(self) } }
 
-struct KeywordExpression {
-    let node: Node
+struct KeywordExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var flowNode: FlowNode {
         get { FlowNode(raw: node.slot(5)) }
@@ -3883,14 +3883,14 @@ struct KeywordExpression {
 }
 extension Node { @inline(__always) var asKeywordExpression: KeywordExpression { KeywordExpression(self) } }
 
-struct KeywordTypeNode {
-    let node: Node
+struct KeywordTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
 }
 extension Node { @inline(__always) var asKeywordTypeNode: KeywordTypeNode { KeywordTypeNode(self) } }
 
-struct LabeledStatement {
-    let node: Node
+struct LabeledStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var label: Node {
         get { Node(raw: node.slot(5)) }
@@ -3907,8 +3907,8 @@ struct LabeledStatement {
 }
 extension Node { @inline(__always) var asLabeledStatement: LabeledStatement { LabeledStatement(self) } }
 
-struct LiteralTypeNode {
-    let node: Node
+struct LiteralTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var literal: Node {
         get { Node(raw: node.slot(5)) }
@@ -3917,8 +3917,8 @@ struct LiteralTypeNode {
 }
 extension Node { @inline(__always) var asLiteralTypeNode: LiteralTypeNode { LiteralTypeNode(self) } }
 
-struct MappedTypeNode {
-    let node: Node
+struct MappedTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var readonlyToken: Node {
         get { Node(raw: node.slot(5)) }
@@ -3959,8 +3959,8 @@ struct MappedTypeNode {
 }
 extension Node { @inline(__always) var asMappedTypeNode: MappedTypeNode { MappedTypeNode(self) } }
 
-struct MetaProperty {
-    let node: Node
+struct MetaProperty: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -3981,8 +3981,8 @@ struct MetaProperty {
 }
 extension Node { @inline(__always) var asMetaProperty: MetaProperty { MetaProperty(self) } }
 
-struct MethodDeclaration {
-    let node: Node
+struct MethodDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4047,8 +4047,8 @@ struct MethodDeclaration {
 }
 extension Node { @inline(__always) var asMethodDeclaration: MethodDeclaration { MethodDeclaration(self) } }
 
-struct MethodSignatureDeclaration {
-    let node: Node
+struct MethodSignatureDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4089,8 +4089,8 @@ struct MethodSignatureDeclaration {
 }
 extension Node { @inline(__always) var asMethodSignatureDeclaration: MethodSignatureDeclaration { MethodSignatureDeclaration(self) } }
 
-struct MissingDeclaration {
-    let node: Node
+struct MissingDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4107,8 +4107,8 @@ struct MissingDeclaration {
 }
 extension Node { @inline(__always) var asMissingDeclaration: MissingDeclaration { MissingDeclaration(self) } }
 
-struct ModuleBlock {
-    let node: Node
+struct ModuleBlock: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var statements: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4125,8 +4125,8 @@ struct ModuleBlock {
 }
 extension Node { @inline(__always) var asModuleBlock: ModuleBlock { ModuleBlock(self) } }
 
-struct ModuleDeclaration {
-    let node: Node
+struct ModuleDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4179,8 +4179,8 @@ struct ModuleDeclaration {
 }
 extension Node { @inline(__always) var asModuleDeclaration: ModuleDeclaration { ModuleDeclaration(self) } }
 
-struct NamedExports {
-    let node: Node
+struct NamedExports: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var elements: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4193,8 +4193,8 @@ struct NamedExports {
 }
 extension Node { @inline(__always) var asNamedExports: NamedExports { NamedExports(self) } }
 
-struct NamedImports {
-    let node: Node
+struct NamedImports: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var elements: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4207,8 +4207,8 @@ struct NamedImports {
 }
 extension Node { @inline(__always) var asNamedImports: NamedImports { NamedImports(self) } }
 
-struct NamedTupleMember {
-    let node: Node
+struct NamedTupleMember: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var dotDotDotToken: Node {
         get { Node(raw: node.slot(5)) }
@@ -4233,8 +4233,8 @@ struct NamedTupleMember {
 }
 extension Node { @inline(__always) var asNamedTupleMember: NamedTupleMember { NamedTupleMember(self) } }
 
-struct NamespaceExport {
-    let node: Node
+struct NamespaceExport: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -4247,8 +4247,8 @@ struct NamespaceExport {
 }
 extension Node { @inline(__always) var asNamespaceExport: NamespaceExport { NamespaceExport(self) } }
 
-struct NamespaceExportDeclaration {
-    let node: Node
+struct NamespaceExportDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4269,8 +4269,8 @@ struct NamespaceExportDeclaration {
 }
 extension Node { @inline(__always) var asNamespaceExportDeclaration: NamespaceExportDeclaration { NamespaceExportDeclaration(self) } }
 
-struct NamespaceImport {
-    let node: Node
+struct NamespaceImport: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -4287,8 +4287,8 @@ struct NamespaceImport {
 }
 extension Node { @inline(__always) var asNamespaceImport: NamespaceImport { NamespaceImport(self) } }
 
-struct NewExpression {
-    let node: Node
+struct NewExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4309,8 +4309,8 @@ struct NewExpression {
 }
 extension Node { @inline(__always) var asNewExpression: NewExpression { NewExpression(self) } }
 
-struct NoSubstitutionTemplateLiteral {
-    let node: Node
+struct NoSubstitutionTemplateLiteral: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -4327,8 +4327,8 @@ struct NoSubstitutionTemplateLiteral {
 }
 extension Node { @inline(__always) var asNoSubstitutionTemplateLiteral: NoSubstitutionTemplateLiteral { NoSubstitutionTemplateLiteral(self) } }
 
-struct NonNullExpression {
-    let node: Node
+struct NonNullExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4337,8 +4337,8 @@ struct NonNullExpression {
 }
 extension Node { @inline(__always) var asNonNullExpression: NonNullExpression { NonNullExpression(self) } }
 
-struct NotEmittedStatement {
-    let node: Node
+struct NotEmittedStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var flowNode: FlowNode {
         get { FlowNode(raw: node.slot(5)) }
@@ -4347,8 +4347,8 @@ struct NotEmittedStatement {
 }
 extension Node { @inline(__always) var asNotEmittedStatement: NotEmittedStatement { NotEmittedStatement(self) } }
 
-struct NotEmittedTypeElement {
-    let node: Node
+struct NotEmittedTypeElement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var symbol: Symbol {
         get { Symbol(raw: node.slot(5)) }
@@ -4357,8 +4357,8 @@ struct NotEmittedTypeElement {
 }
 extension Node { @inline(__always) var asNotEmittedTypeElement: NotEmittedTypeElement { NotEmittedTypeElement(self) } }
 
-struct NumericLiteral {
-    let node: Node
+struct NumericLiteral: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -4371,8 +4371,8 @@ struct NumericLiteral {
 }
 extension Node { @inline(__always) var asNumericLiteral: NumericLiteral { NumericLiteral(self) } }
 
-struct ObjectLiteralExpression {
-    let node: Node
+struct ObjectLiteralExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var properties: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4393,14 +4393,14 @@ struct ObjectLiteralExpression {
 }
 extension Node { @inline(__always) var asObjectLiteralExpression: ObjectLiteralExpression { ObjectLiteralExpression(self) } }
 
-struct OmittedExpression {
-    let node: Node
+struct OmittedExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
 }
 extension Node { @inline(__always) var asOmittedExpression: OmittedExpression { OmittedExpression(self) } }
 
-struct OptionalTypeNode {
-    let node: Node
+struct OptionalTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -4409,8 +4409,8 @@ struct OptionalTypeNode {
 }
 extension Node { @inline(__always) var asOptionalTypeNode: OptionalTypeNode { OptionalTypeNode(self) } }
 
-struct ParameterDeclaration {
-    let node: Node
+struct ParameterDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4447,8 +4447,8 @@ struct ParameterDeclaration {
 }
 extension Node { @inline(__always) var asParameterDeclaration: ParameterDeclaration { ParameterDeclaration(self) } }
 
-struct ParenthesizedExpression {
-    let node: Node
+struct ParenthesizedExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4457,8 +4457,8 @@ struct ParenthesizedExpression {
 }
 extension Node { @inline(__always) var asParenthesizedExpression: ParenthesizedExpression { ParenthesizedExpression(self) } }
 
-struct ParenthesizedTypeNode {
-    let node: Node
+struct ParenthesizedTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -4467,8 +4467,8 @@ struct ParenthesizedTypeNode {
 }
 extension Node { @inline(__always) var asParenthesizedTypeNode: ParenthesizedTypeNode { ParenthesizedTypeNode(self) } }
 
-struct PartiallyEmittedExpression {
-    let node: Node
+struct PartiallyEmittedExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4477,8 +4477,8 @@ struct PartiallyEmittedExpression {
 }
 extension Node { @inline(__always) var asPartiallyEmittedExpression: PartiallyEmittedExpression { PartiallyEmittedExpression(self) } }
 
-struct PostfixUnaryExpression {
-    let node: Node
+struct PostfixUnaryExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var operand: Node {
         get { Node(raw: node.slot(5)) }
@@ -4491,8 +4491,8 @@ struct PostfixUnaryExpression {
 }
 extension Node { @inline(__always) var asPostfixUnaryExpression: PostfixUnaryExpression { PostfixUnaryExpression(self) } }
 
-struct PrefixUnaryExpression {
-    let node: Node
+struct PrefixUnaryExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var operand: Node {
         get { Node(raw: node.slot(5)) }
@@ -4505,8 +4505,8 @@ struct PrefixUnaryExpression {
 }
 extension Node { @inline(__always) var asPrefixUnaryExpression: PrefixUnaryExpression { PrefixUnaryExpression(self) } }
 
-struct PrivateIdentifier {
-    let node: Node
+struct PrivateIdentifier: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -4515,8 +4515,8 @@ struct PrivateIdentifier {
 }
 extension Node { @inline(__always) var asPrivateIdentifier: PrivateIdentifier { PrivateIdentifier(self) } }
 
-struct PropertyAccessExpression {
-    let node: Node
+struct PropertyAccessExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4541,8 +4541,8 @@ struct PropertyAccessExpression {
 }
 extension Node { @inline(__always) var asPropertyAccessExpression: PropertyAccessExpression { PropertyAccessExpression(self) } }
 
-struct PropertyAssignment {
-    let node: Node
+struct PropertyAssignment: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4575,8 +4575,8 @@ struct PropertyAssignment {
 }
 extension Node { @inline(__always) var asPropertyAssignment: PropertyAssignment { PropertyAssignment(self) } }
 
-struct PropertyDeclaration {
-    let node: Node
+struct PropertyDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4609,8 +4609,8 @@ struct PropertyDeclaration {
 }
 extension Node { @inline(__always) var asPropertyDeclaration: PropertyDeclaration { PropertyDeclaration(self) } }
 
-struct PropertySignatureDeclaration {
-    let node: Node
+struct PropertySignatureDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4639,8 +4639,8 @@ struct PropertySignatureDeclaration {
 }
 extension Node { @inline(__always) var asPropertySignatureDeclaration: PropertySignatureDeclaration { PropertySignatureDeclaration(self) } }
 
-struct QualifiedName {
-    let node: Node
+struct QualifiedName: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var left: Node {
         get { Node(raw: node.slot(5)) }
@@ -4661,8 +4661,8 @@ struct QualifiedName {
 }
 extension Node { @inline(__always) var asQualifiedName: QualifiedName { QualifiedName(self) } }
 
-struct RegularExpressionLiteral {
-    let node: Node
+struct RegularExpressionLiteral: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -4675,8 +4675,8 @@ struct RegularExpressionLiteral {
 }
 extension Node { @inline(__always) var asRegularExpressionLiteral: RegularExpressionLiteral { RegularExpressionLiteral(self) } }
 
-struct RestTypeNode {
-    let node: Node
+struct RestTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -4685,8 +4685,8 @@ struct RestTypeNode {
 }
 extension Node { @inline(__always) var asRestTypeNode: RestTypeNode { RestTypeNode(self) } }
 
-struct ReturnStatement {
-    let node: Node
+struct ReturnStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4703,8 +4703,8 @@ struct ReturnStatement {
 }
 extension Node { @inline(__always) var asReturnStatement: ReturnStatement { ReturnStatement(self) } }
 
-struct SatisfiesExpression {
-    let node: Node
+struct SatisfiesExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4717,8 +4717,8 @@ struct SatisfiesExpression {
 }
 extension Node { @inline(__always) var asSatisfiesExpression: SatisfiesExpression { SatisfiesExpression(self) } }
 
-struct SemicolonClassElement {
-    let node: Node
+struct SemicolonClassElement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var symbol: Symbol {
         get { Symbol(raw: node.slot(5)) }
@@ -4727,8 +4727,8 @@ struct SemicolonClassElement {
 }
 extension Node { @inline(__always) var asSemicolonClassElement: SemicolonClassElement { SemicolonClassElement(self) } }
 
-struct SetAccessorDeclaration {
-    let node: Node
+struct SetAccessorDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4785,8 +4785,8 @@ struct SetAccessorDeclaration {
 }
 extension Node { @inline(__always) var asSetAccessorDeclaration: SetAccessorDeclaration { SetAccessorDeclaration(self) } }
 
-struct ShorthandPropertyAssignment {
-    let node: Node
+struct ShorthandPropertyAssignment: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4823,8 +4823,8 @@ struct ShorthandPropertyAssignment {
 }
 extension Node { @inline(__always) var asShorthandPropertyAssignment: ShorthandPropertyAssignment { ShorthandPropertyAssignment(self) } }
 
-struct SourceFileNode {
-    let node: Node
+struct SourceFileNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var statements: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4857,8 +4857,8 @@ struct SourceFileNode {
 }
 extension Node { @inline(__always) var asSourceFile: SourceFileNode { SourceFileNode(self) } }
 
-struct SpreadAssignment {
-    let node: Node
+struct SpreadAssignment: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4871,8 +4871,8 @@ struct SpreadAssignment {
 }
 extension Node { @inline(__always) var asSpreadAssignment: SpreadAssignment { SpreadAssignment(self) } }
 
-struct SpreadElement {
-    let node: Node
+struct SpreadElement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4881,8 +4881,8 @@ struct SpreadElement {
 }
 extension Node { @inline(__always) var asSpreadElement: SpreadElement { SpreadElement(self) } }
 
-struct StringLiteral {
-    let node: Node
+struct StringLiteral: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -4895,8 +4895,8 @@ struct StringLiteral {
 }
 extension Node { @inline(__always) var asStringLiteral: StringLiteral { StringLiteral(self) } }
 
-struct SwitchStatement {
-    let node: Node
+struct SwitchStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4917,8 +4917,8 @@ struct SwitchStatement {
 }
 extension Node { @inline(__always) var asSwitchStatement: SwitchStatement { SwitchStatement(self) } }
 
-struct SyntaxList {
-    let node: Node
+struct SyntaxList: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var children: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -4927,8 +4927,8 @@ struct SyntaxList {
 }
 extension Node { @inline(__always) var asSyntaxList: SyntaxList { SyntaxList(self) } }
 
-struct SyntheticExpression {
-    let node: Node
+struct SyntheticExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tupleNameSource: Node {
         get { Node(raw: node.slot(5)) }
@@ -4945,8 +4945,8 @@ struct SyntheticExpression {
 }
 extension Node { @inline(__always) var asSyntheticExpression: SyntheticExpression { SyntheticExpression(self) } }
 
-struct SyntheticReferenceExpression {
-    let node: Node
+struct SyntheticReferenceExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -4959,8 +4959,8 @@ struct SyntheticReferenceExpression {
 }
 extension Node { @inline(__always) var asSyntheticReferenceExpression: SyntheticReferenceExpression { SyntheticReferenceExpression(self) } }
 
-struct TaggedTemplateExpression {
-    let node: Node
+struct TaggedTemplateExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tag: Node {
         get { Node(raw: node.slot(5)) }
@@ -4985,8 +4985,8 @@ struct TaggedTemplateExpression {
 }
 extension Node { @inline(__always) var asTaggedTemplateExpression: TaggedTemplateExpression { TaggedTemplateExpression(self) } }
 
-struct TemplateExpression {
-    let node: Node
+struct TemplateExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var head: Node {
         get { Node(raw: node.slot(5)) }
@@ -5003,8 +5003,8 @@ struct TemplateExpression {
 }
 extension Node { @inline(__always) var asTemplateExpression: TemplateExpression { TemplateExpression(self) } }
 
-struct TemplateHead {
-    let node: Node
+struct TemplateHead: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -5021,8 +5021,8 @@ struct TemplateHead {
 }
 extension Node { @inline(__always) var asTemplateHead: TemplateHead { TemplateHead(self) } }
 
-struct TemplateLiteralTypeNode {
-    let node: Node
+struct TemplateLiteralTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var head: Node {
         get { Node(raw: node.slot(5)) }
@@ -5035,8 +5035,8 @@ struct TemplateLiteralTypeNode {
 }
 extension Node { @inline(__always) var asTemplateLiteralTypeNode: TemplateLiteralTypeNode { TemplateLiteralTypeNode(self) } }
 
-struct TemplateLiteralTypeSpan {
-    let node: Node
+struct TemplateLiteralTypeSpan: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -5049,8 +5049,8 @@ struct TemplateLiteralTypeSpan {
 }
 extension Node { @inline(__always) var asTemplateLiteralTypeSpan: TemplateLiteralTypeSpan { TemplateLiteralTypeSpan(self) } }
 
-struct TemplateMiddle {
-    let node: Node
+struct TemplateMiddle: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -5067,8 +5067,8 @@ struct TemplateMiddle {
 }
 extension Node { @inline(__always) var asTemplateMiddle: TemplateMiddle { TemplateMiddle(self) } }
 
-struct TemplateSpan {
-    let node: Node
+struct TemplateSpan: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -5081,8 +5081,8 @@ struct TemplateSpan {
 }
 extension Node { @inline(__always) var asTemplateSpan: TemplateSpan { TemplateSpan(self) } }
 
-struct TemplateTail {
-    let node: Node
+struct TemplateTail: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var text: Text {
         get { Text(raw: node.slot(5)) }
@@ -5099,14 +5099,14 @@ struct TemplateTail {
 }
 extension Node { @inline(__always) var asTemplateTail: TemplateTail { TemplateTail(self) } }
 
-struct ThisTypeNode {
-    let node: Node
+struct ThisTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
 }
 extension Node { @inline(__always) var asThisTypeNode: ThisTypeNode { ThisTypeNode(self) } }
 
-struct ThrowStatement {
-    let node: Node
+struct ThrowStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -5123,14 +5123,14 @@ struct ThrowStatement {
 }
 extension Node { @inline(__always) var asThrowStatement: ThrowStatement { ThrowStatement(self) } }
 
-struct Token {
-    let node: Node
+struct Token: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
 }
 extension Node { @inline(__always) var asToken: Token { Token(self) } }
 
-struct TryStatement {
-    let node: Node
+struct TryStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var tryBlock: Node {
         get { Node(raw: node.slot(5)) }
@@ -5155,8 +5155,8 @@ struct TryStatement {
 }
 extension Node { @inline(__always) var asTryStatement: TryStatement { TryStatement(self) } }
 
-struct TupleTypeNode {
-    let node: Node
+struct TupleTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var elements: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -5165,8 +5165,8 @@ struct TupleTypeNode {
 }
 extension Node { @inline(__always) var asTupleTypeNode: TupleTypeNode { TupleTypeNode(self) } }
 
-struct TypeAliasDeclaration {
-    let node: Node
+struct TypeAliasDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -5207,8 +5207,8 @@ struct TypeAliasDeclaration {
 }
 extension Node { @inline(__always) var asTypeAliasDeclaration: TypeAliasDeclaration { TypeAliasDeclaration(self) } }
 
-struct TypeAssertion {
-    let node: Node
+struct TypeAssertion: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -5221,8 +5221,8 @@ struct TypeAssertion {
 }
 extension Node { @inline(__always) var asTypeAssertion: TypeAssertion { TypeAssertion(self) } }
 
-struct TypeLiteralNode {
-    let node: Node
+struct TypeLiteralNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var members: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -5235,8 +5235,8 @@ struct TypeLiteralNode {
 }
 extension Node { @inline(__always) var asTypeLiteralNode: TypeLiteralNode { TypeLiteralNode(self) } }
 
-struct TypeOfExpression {
-    let node: Node
+struct TypeOfExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -5245,8 +5245,8 @@ struct TypeOfExpression {
 }
 extension Node { @inline(__always) var asTypeOfExpression: TypeOfExpression { TypeOfExpression(self) } }
 
-struct TypeOperatorNode {
-    let node: Node
+struct TypeOperatorNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var type: Node {
         get { Node(raw: node.slot(5)) }
@@ -5259,8 +5259,8 @@ struct TypeOperatorNode {
 }
 extension Node { @inline(__always) var asTypeOperatorNode: TypeOperatorNode { TypeOperatorNode(self) } }
 
-struct TypeParameterDeclaration {
-    let node: Node
+struct TypeParameterDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -5289,8 +5289,8 @@ struct TypeParameterDeclaration {
 }
 extension Node { @inline(__always) var asTypeParameterDeclaration: TypeParameterDeclaration { TypeParameterDeclaration(self) } }
 
-struct TypePredicateNode {
-    let node: Node
+struct TypePredicateNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var assertsModifier: Node {
         get { Node(raw: node.slot(5)) }
@@ -5307,8 +5307,8 @@ struct TypePredicateNode {
 }
 extension Node { @inline(__always) var asTypePredicateNode: TypePredicateNode { TypePredicateNode(self) } }
 
-struct TypeQueryNode {
-    let node: Node
+struct TypeQueryNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var exprName: Node {
         get { Node(raw: node.slot(5)) }
@@ -5321,8 +5321,8 @@ struct TypeQueryNode {
 }
 extension Node { @inline(__always) var asTypeQueryNode: TypeQueryNode { TypeQueryNode(self) } }
 
-struct TypeReferenceNode {
-    let node: Node
+struct TypeReferenceNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var typeName: Node {
         get { Node(raw: node.slot(5)) }
@@ -5335,8 +5335,8 @@ struct TypeReferenceNode {
 }
 extension Node { @inline(__always) var asTypeReferenceNode: TypeReferenceNode { TypeReferenceNode(self) } }
 
-struct UnionTypeNode {
-    let node: Node
+struct UnionTypeNode: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var types: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -5345,8 +5345,8 @@ struct UnionTypeNode {
 }
 extension Node { @inline(__always) var asUnionTypeNode: UnionTypeNode { UnionTypeNode(self) } }
 
-struct VariableDeclaration {
-    let node: Node
+struct VariableDeclaration: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var name: Node {
         get { Node(raw: node.slot(5)) }
@@ -5379,8 +5379,8 @@ struct VariableDeclaration {
 }
 extension Node { @inline(__always) var asVariableDeclaration: VariableDeclaration { VariableDeclaration(self) } }
 
-struct VariableDeclarationList {
-    let node: Node
+struct VariableDeclarationList: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var declarations: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -5393,8 +5393,8 @@ struct VariableDeclarationList {
 }
 extension Node { @inline(__always) var asVariableDeclarationList: VariableDeclarationList { VariableDeclarationList(self) } }
 
-struct VariableStatement {
-    let node: Node
+struct VariableStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var modifiers: NodeList {
         get { NodeList(raw: node.slot(5)) }
@@ -5415,8 +5415,8 @@ struct VariableStatement {
 }
 extension Node { @inline(__always) var asVariableStatement: VariableStatement { VariableStatement(self) } }
 
-struct VoidExpression {
-    let node: Node
+struct VoidExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -5425,8 +5425,8 @@ struct VoidExpression {
 }
 extension Node { @inline(__always) var asVoidExpression: VoidExpression { VoidExpression(self) } }
 
-struct WhileStatement {
-    let node: Node
+struct WhileStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -5447,8 +5447,8 @@ struct WhileStatement {
 }
 extension Node { @inline(__always) var asWhileStatement: WhileStatement { WhileStatement(self) } }
 
-struct WithStatement {
-    let node: Node
+struct WithStatement: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var expression: Node {
         get { Node(raw: node.slot(5)) }
@@ -5469,8 +5469,8 @@ struct WithStatement {
 }
 extension Node { @inline(__always) var asWithStatement: WithStatement { WithStatement(self) } }
 
-struct YieldExpression {
-    let node: Node
+struct YieldExpression: NodeView {
+    var node: Node
     @inline(__always) init(_ node: Node) { self.node = node }
     @inline(__always) var asteriskToken: Node {
         get { Node(raw: node.slot(5)) }

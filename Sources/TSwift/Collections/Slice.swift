@@ -19,6 +19,10 @@ struct Slice<Element: SlotValue>: SlotValue, Sendable {
         self.room = room
     }
 
+    /// A window on elements that belong to something else. Adding to it copies them.
+    @inline(__always)
+    init(sharing start: UInt32, count: Int) { self.init(start: start, count: count, room: UInt32(truncatingIfNeeded: count)) }
+
     @inline(__always) static var none: Slice { Slice(start: 0, count: 0, room: 0) }
     /// A list that is there, but has nothing in it.
     @inline(__always) static var empty: Slice { Slice(start: emptyList, count: 0, room: 0) }

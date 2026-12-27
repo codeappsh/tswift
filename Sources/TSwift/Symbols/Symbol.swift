@@ -6,7 +6,8 @@ struct Symbol: Hashable, Sendable {
     var raw: UInt32
 
     static let none = Symbol(raw: 0)
-    private static let slotCount = 10
+    static let slotCount = 10
+    static let declarationSlot: UInt32 = 3
 
     @inline(__always) init(raw: UInt32) { self.raw = raw }
     @inline(__always) var exists: Bool { raw != 0 }
@@ -32,7 +33,10 @@ struct Symbol: Hashable, Sendable {
         get { CheckFlags(raw: slot(1)) }
         nonmutating set { set(1, newValue.raw) }
     }
-    @inline(__always) var name: Text { Text(raw: slot(2)) }
+    @inline(__always) var name: Text {
+        get { Text(raw: slot(2)) }
+        nonmutating set { set(2, newValue.raw) }
+    }
     @inline(__always) var declarations: Declarations {
         get { Declarations(storage: slot(3), count: Int(slot(4))) }
         nonmutating set { set(3, newValue.storage); set(4, UInt32(truncatingIfNeeded: newValue.count)) }
@@ -65,6 +69,18 @@ struct Declarations: Sequence {
     /// The only declaration, or the handle of an array of them.
     fileprivate(set) var storage: UInt32
     fileprivate(set) var count: Int
+
+    @inline(__always) init(storage: UInt32, count: Int) { (self.storage, self.count) = (storage, count) }
+
+    /// The array gets the room that `append` counts on.
+    init(copying nodes: Slice<Node>) {
+        (storage, count) = (nodes.isEmpty ? 0 : nodes[0].raw, nodes.count)
+        if count < 2 { return }
+        var capacity = 4
+        while capacity < count { capacity *= 2 }
+        storage = CurrentArena.allocate(slots: capacity)
+        for index in 0..<count { Heap.store(storage, index, nodes[index].raw) }
+    }
 
     @inline(__always) var isEmpty: Bool { count == 0 }
     @inline(__always) var first: Node { self[0] }

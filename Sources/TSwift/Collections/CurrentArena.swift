@@ -26,6 +26,12 @@ enum CurrentArena {
         return Heap.handle(arena.assumingMemoryBound(to: Arena.self).pointee.allocate(slots &* 4))
     }
 
+    /// For what takes an arena of its own accord.
+    static func use<Result>(_ body: (inout Arena) -> Result) -> Result {
+        guard let arena = pthread_getspecific(key) else { fatalError("No checker is running on this thread") }
+        return body(&arena.assumingMemoryBound(to: Arena.self).pointee)
+    }
+
     static func allocateZeroed(slots: Int) -> UInt32 {
         let handle = allocate(slots: slots)
         Heap.pointer(handle).initializeMemory(as: UInt32.self, repeating: 0, count: slots)

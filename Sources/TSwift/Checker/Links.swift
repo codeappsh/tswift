@@ -1,0 +1,165 @@
+/// The results of checking a node.
+struct NodeLinks: PlacedLinks {
+    let place: ResultPlace
+    @inline(__always) init(_ place: ResultPlace) { self.place = place }
+    @inline(__always) var hasAny: Bool { place[0] != 0 }
+
+    /// The flags end below this bit, which leaves room for two small results.
+    private static let flagMask: UInt32 = 1 << 28 - 1
+    private static let scopeChangeShift: UInt32 = 28
+    private static let reportedBit: UInt32 = 1 << 30
+
+    @inline(__always) var flags: NodeCheckFlags {
+        get { NodeCheckFlags(raw: place[0] & Self.flagMask) }
+        nonmutating set { place[0] = place[0] & ~Self.flagMask | newValue.raw }
+    }
+    /// Whether compiling for the target would change what scope names in a parameter are looked up in.
+    var declarationRequiresScopeChange: Tristate {
+        get { Tristate(raw: place[0] >> Self.scopeChangeShift & 3) }
+        nonmutating set { place[0] = place[0] & ~(3 << Self.scopeChangeShift) | newValue.raw << Self.scopeChangeShift }
+    }
+    var hasReportedStatementInAmbientContext: Bool {
+        get { place[0] & Self.reportedBit != 0 }
+        nonmutating set { place[0] = newValue ? place[0] | Self.reportedBit : place[0] & ~Self.reportedBit }
+    }
+}
+
+struct SymbolNodeLinks: PlacedLinks {
+    let place: ResultPlace
+    @inline(__always) init(_ place: ResultPlace) { self.place = place }
+    @inline(__always) var hasAny: Bool { place[1] != 0 }
+
+    /// What a name refers to.
+    @inline(__always) var resolvedSymbol: Symbol {
+        get { Symbol(raw: place[1]) }
+        nonmutating set { place[1] = newValue.raw }
+    }
+}
+
+struct TypeNodeLinks: PlacedLinks {
+    let place: ResultPlace
+    @inline(__always) init(_ place: ResultPlace) { self.place = place }
+    @inline(__always) var hasAny: Bool { place[2] != 0 }
+
+    @inline(__always) var resolvedType: Type {
+        get { Type(raw: place[2]) }
+        nonmutating set { place[2] = newValue.raw }
+    }
+}
+
+extension TypeNodeLinks {
+    /// For an anonymous object type, the type parameters around it that it may use.
+    private func outer(creating: Bool) -> OuterTypeParameterLinks {
+        place.record(0, moreSlot: 4, moreCount: 10, creating: creating)
+    }
+    var outerTypeParameters: Slice<Type> { outer(creating: false).list }
+    func setOuterTypeParameters(_ list: Slice<Type>) {
+        if list.exists || outerTypeParameters.exists { outer(creating: true).list = list }
+    }
+}
+
+struct OuterTypeParameterLinks: LinkRecord {
+    var raw: UInt32
+    @inline(__always) init(raw: UInt32) { self.raw = raw }
+    static let slotCount = 1
+    var list: Slice<Type> {
+        get { Slice(slot: Heap.load(raw, 0)) }
+        nonmutating set { Heap.store(raw, 0, newValue.slot) }
+    }
+}
+
+/// The signature of a function, or the one a call chose.
+struct SignatureLinks: PlacedLinks {
+    let place: ResultPlace
+    @inline(__always) init(_ place: ResultPlace) { self.place = place }
+    @inline(__always) var hasAny: Bool { place[3] != 0 }
+
+    @inline(__always) var resolvedSignature: Signature {
+        get { Signature(raw: place[3]) }
+        nonmutating set { place[3] = newValue.raw }
+    }
+
+    private func rare(creating: Bool) -> RareSignatureLinks {
+        place.record(8, moreSlot: 4, moreCount: 10, creating: creating)
+    }
+    /// The signature of a call that may change what is known after it, such as an assertion.
+    var effectsSignature: Signature {
+        get { rare(creating: false).effects }
+        nonmutating set { rare(creating: true).effects = newValue }
+    }
+    /// The signature a decorator is called with.
+    var decoratorSignature: Signature {
+        get { rare(creating: false).decorator }
+        nonmutating set { rare(creating: true).decorator = newValue }
+    }
+}
+
+struct RareSignatureLinks: LinkRecord {
+    var raw: UInt32
+    @inline(__always) init(raw: UInt32) { self.raw = raw }
+    static let slotCount = 2
+    var effects: Signature {
+        get { Signature(slot: Heap.load(raw, 0)) }
+        nonmutating set { Heap.store(raw, 0, newValue.slot) }
+    }
+    var decorator: Signature {
+        get { Signature(slot: Heap.load(raw, 1)) }
+        nonmutating set { Heap.store(raw, 1, newValue.slot) }
+    }
+}
+
+/// The members and exports of a symbol, including those whose names had to be worked out.
+struct MembersAndExportsLinks: LinkRecord {
+    var raw: UInt32
+    @inline(__always) init(raw: UInt32) { self.raw = raw }
+    static let slotCount = 2
+    subscript(_ kind: MembersOrExportsResolutionKind) -> SymbolTable {
+        get { SymbolTable(slot: Heap.load(raw, Int(kind.raw))) }
+        nonmutating set { Heap.store(raw, Int(kind.raw), newValue.slot) }
+    }
+}
+
+/// Everything known about the type of a variable, property, parameter or function.
+struct ValueSymbolLinks: PlacedLinks {
+    let place: ResultPlace
+    @inline(__always) init(_ place: ResultPlace) { self.place = place }
+    @inline(__always) var hasAny: Bool { place[1] | place[2] | place[3] != 0 }
+
+    @inline(__always) var resolvedType: Type {
+        get { Type(raw: place[1]) }
+        nonmutating set { place[1] = newValue.raw }
+    }
+    /// What an instantiated symbol was made from.
+    @inline(__always) var target: Symbol {
+        get { Symbol(raw: place[2]) }
+        nonmutating set { place[2] = newValue.raw }
+    }
+    @inline(__always) var mapper: Mapper {
+        get { Mapper(raw: place[3]) }
+        nonmutating set { place[3] = newValue.raw }
+    }
+    @inline(__always) var writeType: Type {
+        get { Type(raw: place[4]) }
+        nonmutating set { place[4] = newValue.raw }
+    }
+    @inline(__always) var nameType: Type {
+        get { Type(raw: place[5]) }
+        nonmutating set { place[5] = newValue.raw }
+    }
+    /// The mapped type, union or intersection that a synthetic property belongs to.
+    @inline(__always) var containingType: Type {
+        get { Type(raw: place[6]) }
+        nonmutating set { place[6] = newValue.raw }
+    }
+}
+
+/// The symbol that took another one in.
+struct MergedSymbolLinks: PlacedLinks {
+    let place: ResultPlace
+    @inline(__always) init(_ place: ResultPlace) { self.place = place }
+    @inline(__always) var hasAny: Bool { place[0] != 0 }
+    @inline(__always) var value: Symbol {
+        get { Symbol(raw: place[0]) }
+        nonmutating set { place[0] = newValue.raw }
+    }
+}

@@ -23,32 +23,29 @@ Type
   13 indexInfos Slice<IndexInfo>
   14 withoutAbstractSignatures Type
   # Object types
-  15 instantiations TypeCache
+  15 instantiations Map<TypeKey, Type>
   # References to classes, interfaces and tuples
   16 node Node | Where a deferred reference or an instantiation expression is written.
   17 typeArguments Slice<Type>
-  18 layout MemberLayout
-  19 layoutMapper Mapper
-  20 layoutBaseTypes Slice<Type>
-  21 propertiesResolved Bool
+  18 lazy LazyState | How to find the members when they are asked for.
   # Classes, interfaces and tuples
-  22 allTypeParameters Slice<Type> | Outer ones, own ones, then `this`.
-  23 outerTypeParameterCount Int
-  24 thisType Type
-  25 baseTypesResolved Bool
-  26 declaredMembersResolved Bool
-  27 baseConstructorType Type
-  28 baseTypes Slice<Type>
-  29 declaredMembers SymbolTable
-  30 declaredCallSignatures Slice<Signature>
-  31 declaredConstructSignatures Slice<Signature>
-  32 declaredIndexInfos Slice<IndexInfo>
+  19 allTypeParameters Slice<Type> | Outer ones, own ones, then `this`.
+  20 outerTypeParameterCount Int
+  21 thisType Type
+  22 baseTypesResolved Bool
+  23 declaredMembersResolved Bool
+  24 baseConstructorType Type
+  25 baseTypes Slice<Type>
+  26 declaredMembers SymbolTable
+  27 declaredCallSignatures Slice<Signature>
+  28 declaredConstructSignatures Slice<Signature>
+  29 declaredIndexInfos Slice<IndexInfo>
   # Tuples
-  33 elementInfos Slice<TupleElement>
-  34 minLength Int
-  35 fixedLength Int
-  36 combinedFlags ElementFlags
-  37 isReadonlyTuple Bool
+  30 elementInfos Slice<TupleElement>
+  31 minLength Int
+  32 fixedLength Int
+  33 combinedFlags ElementFlags
+  34 isReadonlyTuple Bool
   # Mapped types
   16 declaration Node
   17 typeParameter Type
@@ -75,7 +72,7 @@ Type
   18 uniqueLiteralInstantiation Type
   19 origin Type | The union, intersection or `keyof` as it was written.
   20 keyPropertyName Text
-  21 constituentMap TypeCache
+  21 constituentMap Map<Type, Type>
   # Type parameters
   9 constraint Type
   10 isThisType Bool
@@ -125,8 +122,7 @@ Signature
   10 thisParameter Symbol
   11 typePredicate TypePredicate
   12 isolatedType Type
-  13 composites Slice<Signature> | The signatures of a union or intersection this one stands for.
-  14 isUnionComposite Bool
+  13 composite CompositeSignature
 
 IndexInfo
   0 keyType Type
@@ -157,84 +153,24 @@ ConditionalRoot
   3 isDistributive Bool
   4 inferTypeParameters Slice<Type>
   5 outerTypeParameters Slice<Type>
-  6 instantiations TypeCache
+  6 instantiations Map<TypeKey, Type>
   7 alias TypeAlias
 
 MemberLayout
   0 id Int
   1 members SymbolTable
   2 baseIndices Slice<Int> | Which base type each member comes from, or -1 for its own.
-  3 properties Slice<Symbol>
+  3 layoutProperties Slice<Symbol>
 
-NodeResults mirrored
-  0 type Type | The type of an expression, type node or declaration.
-  1 symbol Symbol | What a name refers to.
-  2 flags NodeCheckFlags
-  3 signature Signature
-  4 more NodeExtras
+LazyState
+  0 layout MemberLayout
+  1 mapper Mapper
+  2 baseTypes Slice<Type>
+  3 propertiesResolved Bool
 
-NodeExtras
-  0 effectsSignature Signature | The signature of a call that may assert something or never return.
-  1 decoratorSignature Signature
-  2 outerTypeParameters Slice<Type>
-  3 hasOuterTypeParameters Bool
-  4 assertedType Type
-  5 flowType Type
-  6 contextFreeType Type
-  7 computedName Text
-  8 computedNameState Int
-  9 scopeChange Int
-  10 reportedInAmbientContext Bool
-  11 firstSpread Int
-  12 lastSpread Int
-  13 spreadsKnown Bool
-  14 exhaustiveState Int
-  15 switchTypes Slice<Type>
-  16 switchTypesKnown Bool
-
-SymbolResults mirrored
-  0 merged Symbol | The symbol that took this one in.
-  1 type Type
-  2 target Symbol | What an instantiated symbol was made from.
-  3 mapper Mapper
-  4 writeType Type
-  5 nameType Type
-  6 containingType Type
-  7 declaredType Type
-  8 aliasTarget Symbol
-  9 more SymbolExtras
-
-SymbolExtras
-  0 immediateTarget Symbol
-  1 typeOnlyDeclaration Node
-  2 isAliasReferenced Bool
-  3 resolvedExports SymbolTable
-  4 resolvedMembers SymbolTable
-  5 lateSymbol Symbol
-  6 typeParameters Slice<Type> | Of a type alias.
-  7 instantiations TypeCache
-  8 variances Slice<VarianceFlags>
-  9 variancesKnown Bool
-  10 referenceKinds SymbolFlags
-  11 keyType Type
-  12 syntheticOrigin Symbol
-  13 deferredParent Type
-  14 constituents Slice<Type>
-  15 writeConstituents Slice<Type>
-  16 exportTarget Symbol
-  17 originatingImport Node
-  18 leftSpread Symbol
-  19 rightSpread Symbol
-  20 lastAssignment Int
-  21 isDefinitelyAssigned Bool
-  22 sourceType Type | Of a property of a reverse mapped type.
-  23 mappedType Type
-  24 constraintType Type
-  25 exportsChecked Bool
-  26 interfaceChecked Bool
-  27 indexSignaturesChecked Bool
-  28 typeParametersChecked Bool
-  29 enumChecked Bool
+CompositeSignature
+  0 isUnion Bool | Whether it stands for the signatures of a union, rather than of an intersection.
+  1 signatures Slice<Signature>
 """
 
 func emitRecords() -> Output {
@@ -245,17 +181,10 @@ func emitRecords() -> Output {
 
 private func emit(_ record: String, to out: inout Output) {
     let lines = record.split(separator: "\n").map(String.init)
-    // Mirrored records lie in a checker's own region, at the same offset as the node or symbol they are about.
-    let isMirrored = lines[0].hasSuffix(" mirrored")
-    let (load, store) = isMirrored ? ("Results.load(start", "Results.store(start") : ("Heap.load(raw", "Heap.store(raw")
-    if isMirrored {
-        out.line("struct \(lines[0].dropLast(" mirrored".count)) {")
-        out.line("let start: UInt", indent: 1)
-    } else {
-        out.line("struct \(lines[0]): Handle {")
-        out.line("var raw: UInt32", indent: 1)
-        out.line("@inline(__always) init(raw: UInt32) { self.raw = raw }", indent: 1)
-    }
+    out.line("struct \(lines[0]): Handle {")
+    out.line("var raw: UInt32", indent: 1)
+    out.line("@inline(__always) init(raw: UInt32) { self.raw = raw }", indent: 1)
+    var fields: [(name: String, type: String)] = []
     var slotCount = 0
     for line in lines.dropFirst() {
         let text = line.trimmingCharacters(in: .whitespaces)
@@ -266,15 +195,28 @@ private func emit(_ record: String, to out: inout Output) {
         }
         let parts = text.components(separatedBy: " | ")
         let words = parts[0].split(separator: " ", maxSplits: 2).map(String.init)
+        fields.append((words[1], words[2]))
         slotCount = max(slotCount, Int(words[0])! + 1)
         if parts.count > 1 { out.line("/// " + parts[1], indent: 1) }
         out.line("@inline(__always) var \(words[1]): \(words[2]) {", indent: 1)
-        out.line("get { \(words[2])(slot: \(load), \(words[0]))) }", indent: 2)
-        out.line("nonmutating set { \(store), \(words[0]), newValue.slot) }", indent: 2)
+        out.line("get { \(words[2])(slot: Heap.load(raw, \(words[0]))) }", indent: 2)
+        out.line("nonmutating set { Heap.store(raw, \(words[0]), newValue.slot) }", indent: 2)
         out.line("}", indent: 1)
     }
     out.line()
     out.line("static let slotCount = \(slotCount)", indent: 1)
+    // A type takes only as many slots as its kind needs, so types have their own makers.
+    if lines[0] != "Type" { emitMaker(fields, slotCount, to: &out) }
     out.line("}")
     out.line()
+}
+
+private func emitMaker(_ fields: [(name: String, type: String)], _ slotCount: Int, to out: inout Output) {
+    let parameters = fields.map { "\($0.name): \($0.type) = .init(slot: 0)" }
+    out.line()
+    out.line("static func make(\(parameters.joined(separator: ", "))) -> Self {", indent: 1)
+    out.line("let raw = CurrentArena.allocate(slots: \(slotCount))", indent: 2)
+    for (index, field) in fields.enumerated() { out.line("Heap.store(raw, \(index), \(field.name).slot)", indent: 2) }
+    out.line("return Self(raw: raw)", indent: 2)
+    out.line("}", indent: 1)
 }

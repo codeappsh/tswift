@@ -25,9 +25,9 @@ extension Symbol: Handle {}
 extension SymbolTable: Handle {}
 extension Text: Handle {}
 
-extension FlagSet where Raw == UInt32 {
-    @inline(__always) init(slot: UInt32) { self.init(raw: slot) }
-    @inline(__always) var slot: UInt32 { raw }
+extension FlagSet {
+    @inline(__always) init(slot: UInt32) { self.init(raw: Raw(truncatingIfNeeded: slot)) }
+    @inline(__always) var slot: UInt32 { UInt32(truncatingIfNeeded: raw) }
 }
 
 extension UInt32: SlotValue {
@@ -45,4 +45,20 @@ extension Bool: SlotValue {
     @inline(__always) var slot: UInt32 { self ? 1 : 0 }
 }
 
-extension VarianceFlags: SlotValue {}
+
+/// A node seen as one particular kind of node. It is no more than the node's own handle.
+protocol NodeView: Handle {
+    var node: Node { get set }
+    init(_ node: Node)
+}
+
+extension NodeView {
+    @inline(__always) init(raw: UInt32) { self.init(Node(raw: raw)) }
+    @inline(__always) var raw: UInt32 {
+        get { node.raw }
+        set { node = Node(raw: newValue) }
+    }
+}
+extension FlowNode: Handle {}
+extension FlowList: Handle {}
+extension NodeList: Handle {}
