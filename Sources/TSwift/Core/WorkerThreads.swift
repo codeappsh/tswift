@@ -5,13 +5,17 @@ enum WorkerThreads {
     /// Deeply nested code needs a deep stack. Only the pages that are used take memory.
     private static let stackBytes = 256 << 20
 
+    private static let largeTextSize = 40_000_000
+
     static let coreCount = max(1, number("hw.activecpu"))
 
     /// How many checkers to use on `threads` threads. Each works out many of the same types again, so the last ones
-    /// take memory and hardly save time: use the fast cores and a third of the others.
-    static func checkerCount(_ threads: Int) -> Int {
+    /// take memory and hardly save time: use the fast cores and a third of the others. In very large programs, going by
+    /// the text to check, the checkers on slow cores made it slower and took a fifth more memory.
+    static func checkerCount(_ threads: Int, textSize: Int) -> Int {
         let fast = number("hw.perflevel0.logicalcpu")
         guard fast > 0, threads > fast else { return threads }
+        if textSize > largeTextSize { return fast }
         return fast + (threads - fast + 2) / 3
     }
 

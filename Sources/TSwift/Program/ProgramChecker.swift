@@ -21,13 +21,13 @@ final class ProgramChecker: @unchecked Sendable {
     /// Whether there are errors in files that are not checked now.
     private let hasOtherErrors: Bool
 
-    private init(_ program: Program, _ files: [Int], threads: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool) {
+    private init(_ program: Program, _ files: [(index: Int, size: Int)], threads: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool) {
         self.program = program
         self.reporting = reporting
         self.hasOtherErrors = hasOtherErrors
         self.keepsCheckers = keepsCheckers
         busyThreads = threads
-        shares = FileShares(Self.filesToCheck(program, files), threads: threads)
+        shares = FileShares(files, threads: threads)
         found = Array(repeating: [], count: program.files.count)
         global = Array(repeating: [], count: threads)
         aboutDeclarations = Array(repeating: nil, count: program.files.count)
@@ -73,8 +73,9 @@ final class ProgramChecker: @unchecked Sendable {
         _ program: Program, _ files: [Int], threads: Int, reporting: Reporting = .likelyCauses, hasOtherErrors: Bool = false,
         keepsCheckers: Bool = false
     ) -> Result {
+        let files = filesToCheck(program, files)
         // Every checker takes some time to get going.
-        let threads = min(WorkerThreads.checkerCount(threads), max(files.count, 1))
+        let threads = min(WorkerThreads.checkerCount(threads, textSize: files.reduce(0) { $0 + $1.size }), max(files.count, 1))
         let checker = ProgramChecker(program, files, threads: threads, reporting, hasOtherErrors: hasOtherErrors,
                                      keepsCheckers: keepsCheckers)
         WorkerThreads.run(threads) { checker.run($0) }
