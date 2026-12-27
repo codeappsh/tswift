@@ -11,7 +11,8 @@ extension MapKey where Self: SlotValue {
 /// A hash table in the heap that keeps the order things were added in. Copies are the same map.
 ///
 /// Slots: count, entries used, room, entries, index. An entry is a 64-bit key and a value. Small maps
-/// are searched in order. Larger ones have an index: entry numbers plus one, in twice as many slots.
+/// are searched in order. Larger ones have an index: entry numbers plus one, in twice as many slots. The upper bits
+/// of each say something about the key, so that hardly any entry is looked at in vain.
 struct Map<Key: MapKey, Value: SlotValue>: Handle {
     var raw: UInt32
     private static var entrySlots: Int { 3 }
@@ -111,6 +112,7 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
         let (oldUsed, old) = (used, self)
         let oldEntries = entries
         let newRoom = max(count &* 2, Self.firstRoom)
+        precondition(newRoom < 1 << Self.numberBits, "A map has too many entries")
         let (oldRoom, oldIndex, oldIndexSize) = (room, index, index == 0 ? 0 : indexSize)
         let grown = CurrentArena.use { $0.allocateStorage(slots: newRoom &* Self.entrySlots) }
         var kept = 0
@@ -141,23 +143,30 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
     /// A power of two, at least twice the room.
     @inline(__always) private var indexSize: Int { 1 &<< (Int.bitWidth &- (room &* 2 &- 1).leadingZeroBitCount) }
 
+    private static var numberBits: UInt32 { 25 }
+
+    /// Where the search for a key starts, before it is cut to the size of the index, and the bits that go with its number.
     @inline(__always)
-    private static func hash(_ key: UInt64) -> Int { Int(truncatingIfNeeded: (key &* 0x9E37_79B9_7F4A_7C15) >> 32) }
+    private static func hash(_ key: UInt64) -> (start: Int, tag: UInt32) {
+        let mixed = key &* 0x9E37_79B9_7F4A_7C15
+        return (Int(truncatingIfNeeded: mixed >> 32), UInt32(truncatingIfNeeded: mixed >> 57) &<< numberBits)
+    }
 
     private func insertInIndex(_ key: UInt64, _ position: Int) {
         let (index, mask) = (index, indexSize &- 1)
-        var slot = Self.hash(key) & mask
+        let (start, tag) = Self.hash(key)
+        var slot = start & mask
         while Heap.load(index, slot) != 0 { slot = (slot &+ 1) & mask }
-        Heap.store(index, slot, UInt32(truncatingIfNeeded: position &+ 1))
+        Heap.store(index, slot, UInt32(truncatingIfNeeded: position &+ 1) | tag)
     }
 
     /// Only for the entry that was added last, as those after it may have been put further along because of it.
     private func removeFromIndex(_ position: Int) {
         let (index, mask) = (index, indexSize &- 1)
-        var slot = Self.hash(UInt64(Heap.load(entries, position &* 3)) | UInt64(Heap.load(entries, position &* 3 &+ 1)) << 32) & mask
+        var slot = Self.hash(key(at: position)).start & mask
         // An entry that was taken out has lost its key, so look through all of them.
         for _ in 0...mask {
-            if Heap.load(index, slot) == UInt32(truncatingIfNeeded: position &+ 1) {
+            if Int(Heap.load(index, slot) & (1 &<< Self.numberBits &- 1)) == position &+ 1 {
                 Heap.store(index, slot, 0)
                 return
             }
@@ -167,10 +176,13 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
 
     private func findInIndex(_ key: UInt64) -> Int {
         let (index, mask) = (index, indexSize &- 1)
-        var slot = Self.hash(key) & mask
+        let (start, tag) = Self.hash(key)
+        var slot = start & mask
         while true {
-            let position = Int(Heap.load(index, slot)) &- 1
-            if position < 0 || self.key(at: position) == key { return position }
+            let found = Heap.load(index, slot)
+            if found == 0 { return -1 }
+            let position = Int(found ^ tag) &- 1
+            if position < 1 &<< Self.numberBits, self.key(at: position) == key { return position }
             slot = (slot &+ 1) & mask
         }
     }
