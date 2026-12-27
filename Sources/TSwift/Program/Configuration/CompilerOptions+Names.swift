@@ -26,13 +26,19 @@ extension CompilerOptions {
     private static let properNames = Dictionary(uniqueKeysWithValues: table.keys.map { ($0.lowercased(), $0) })
 
     /// Sets an option from how it is written. False if it does not exist or cannot have this value.
-    func set(_ name: String, to value: String) -> Bool {
+    ///
+    /// Paths are relative to `directory`.
+    func set(_ name: String, to value: String, in directory: String) -> Bool {
         switch Self.option(name) {
         case .flag(let path):
             guard let flag = ["true": Tristate.true, "false": Tristate.false][value.lowercased()] else { return false }
             self[keyPath: path] = flag
-        case .text(let path), .path(let path): self[keyPath: path] = Text(value)
-        case .list(let path), .paths(let path):
+        case .text(let path): self[keyPath: path] = Text(value)
+        case .path(let path): self[keyPath: path] = Text(Path.join(directory, value))
+        case .paths(let path):
+            let items = value.split(separator: ",").map { Text(Path.join(directory, $0.trimmingPrefix(" ").description)) }
+            self[keyPath: path] = memory.use { Slice(items) }
+        case .list(let path):
             let items = value.split(separator: ",").map { Text($0.split(whereSeparator: \.isWhitespace).joined(separator: " ")) }
             self[keyPath: path] = memory.use { Slice(items) }
             if name.lowercased() == "lib" { hasLib = true }
@@ -93,6 +99,7 @@ extension CompilerOptions {
         "isolatedModules": .flag(\.isolatedModules),
         "isolatedDeclarations": .flag(\.isolatedDeclarations),
         "libReplacement": .flag(\.libReplacement),
+        "suppressOutputPathCheck": .flag(\.suppressOutputPathCheck),
         "noEmit": .flag(\.noEmit),
         "noCheck": .flag(\.noCheck),
         "noErrorTruncation": .flag(\.noErrorTruncation),

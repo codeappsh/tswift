@@ -37,5 +37,11 @@ enum Path {
         return String(path[path.utf8.index(after: slash)...])
     }
 
+    /// The rest of a path that is in a folder, nothing if it is somewhere else.
+    static func relative(_ path: String, below folder: String) -> String? {
+        let start = folder.hasSuffix("/") ? folder : folder + "/"
+        return path.hasPrefix(start) ? String(path.dropFirst(start.count)) : nil
+    }
+
     static func hasExtension(_ path: String) -> Bool { fileName(of: path).utf8.contains(UInt8(ascii: ".")) }
 }

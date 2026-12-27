@@ -133,7 +133,7 @@ extension TestCase {
     /// The same for all ways to write a value.
     private static func meaning(_ value: String, of name: String) -> String {
         let options = CompilerOptions()
-        guard options.set(name, to: value) else { return value.lowercased() }
+        guard options.set(name, to: value, in: "/") else { return value.lowercased() }
         switch name {
         case "module": return "\(options.module.raw)"
         case "target": return options.target.name

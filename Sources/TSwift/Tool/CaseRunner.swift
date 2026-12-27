@@ -55,7 +55,7 @@ package final class CaseRunner {
             files[path] = config.text
             return ConfigurationReader.read(path, MemoryFileSystem(files, links: links))
         }
-        let options = options(variant, configuration)
+        let options = options(variant, configuration, in: directory)
         if let reason = Self.unsupported(options) { return print("skipped: \(reason)") }
         let paths = configuration.map { configuration in
             test.units.map { Path.join(directory, $0.name) }.filter(configuration.fileNames.contains)
@@ -93,11 +93,11 @@ package final class CaseRunner {
         return "\(name)(\(line + 1),\(column + 1)): \(message)"
     }
 
-    private func options(_ variant: TestCase.Variant, _ configuration: Configuration?) -> CompilerOptions {
+    private func options(_ variant: TestCase.Variant, _ configuration: Configuration?, in directory: String) -> CompilerOptions {
         let options = configuration?.options ?? CompilerOptions()
         if options.skipDefaultLibCheck == .unknown { options.skipDefaultLibCheck = .true }
         options.noErrorTruncation = .true
-        for (name, value) in variant.settings { _ = options.set(name, to: value) }
+        for (name, value) in variant.settings { _ = options.set(name, to: value, in: directory) }
         return options
     }
 

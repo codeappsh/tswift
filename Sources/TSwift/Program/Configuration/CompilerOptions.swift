@@ -52,6 +52,8 @@ final class CompilerOptions {
     /// How many packages deep JavaScript files are followed.
     var maxNodeModuleJsDepth = 0
     var noEmit: Tristate = .unknown
+    /// Whether outputs may replace inputs.
+    var suppressOutputPathCheck: Tristate = .unknown
     var noCheck: Tristate = .unknown
     var noErrorTruncation: Tristate = .unknown
     var noFallthroughCasesInSwitch: Tristate = .unknown

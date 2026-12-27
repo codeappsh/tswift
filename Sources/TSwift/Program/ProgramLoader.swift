@@ -26,6 +26,7 @@ struct ProgramLoader {
         diagnostics += files.flatMap(\.diagnostics)
         let problems = Set(files.flatMap { Array($0.modules.values) + Array($0.typeReferences.values) }.flatMap(\.problems))
         diagnostics += problems.map { Diagnostic($0.message, TextRange(0, 0), $0.arguments) }
+        diagnostics += OptionChecker.check(options, files, directory: directory)
         return Program(options: options, files: files, diagnostics: diagnostics, memory: memory)
     }
 
