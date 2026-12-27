@@ -99,7 +99,8 @@ extension Node {
         nonmutating set { setField(Self.argumentExpressionSlot(kind), newValue.raw) }
     }
 
-    static func argumentsSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func argumentsSlot(_ kind: Kind) -> Int { SlotTable.slot(0, kind) }
+    private static func findArgumentsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .newExpression: 7
         case .callExpression: 8
@@ -122,7 +123,8 @@ extension Node {
         nonmutating set { setField(Self.assertsModifierSlot(kind), newValue.raw) }
     }
 
-    static func asteriskTokenSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func asteriskTokenSlot(_ kind: Kind) -> Int { SlotTable.slot(1, kind) }
+    private static func findAsteriskTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .yieldExpression: 5
         case .functionDeclaration, .functionExpression, .methodDeclaration: 6
@@ -134,7 +136,8 @@ extension Node {
         nonmutating set { setField(Self.asteriskTokenSlot(kind), newValue.raw) }
     }
 
-    static func attributesSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func attributesSlot(_ kind: Kind) -> Int { SlotTable.slot(2, kind) }
+    private static func findAttributesSlot(_ kind: Kind) -> Int {
         switch kind {
         case .importAttributes: 5
         case .importType: 6
@@ -170,7 +173,8 @@ extension Node {
         nonmutating set { setField(Self.blockSlot(kind), newValue.raw) }
     }
 
-    static func bodySlot(_ kind: Kind) -> Int {
+    @inline(__always) static func bodySlot(_ kind: Kind) -> Int { SlotTable.slot(3, kind) }
+    private static func findBodySlot(_ kind: Kind) -> Int {
         switch kind {
         case .classStaticBlockDeclaration: 6
         case .moduleDeclaration: 8
@@ -219,7 +223,8 @@ extension Node {
         nonmutating set { setField(Self.checkTypeSlot(kind), newValue.raw) }
     }
 
-    static func childrenSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func childrenSlot(_ kind: Kind) -> Int { SlotTable.slot(4, kind) }
+    private static func findChildrenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .syntaxList: 5
         case .jsxElement, .jsxFragment: 6
@@ -286,7 +291,8 @@ extension Node {
         nonmutating set { setField(Self.colonTokenSlot(kind), newValue.raw) }
     }
 
-    static func commentSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func commentSlot(_ kind: Kind) -> Int { SlotTable.slot(5, kind) }
+    private static func findCommentSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDoc: 5
         case .jsDocDeprecatedTag, .jsDocOverrideTag, .jsDocPrivateTag, .jsDocProtectedTag, .jsDocPublicTag, .jsDocReadonlyTag, .jsDocUnknownTag: 6
@@ -301,7 +307,8 @@ extension Node {
         nonmutating set { setField(Self.commentSlot(kind), newValue.raw) }
     }
 
-    static func conditionSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func conditionSlot(_ kind: Kind) -> Int { SlotTable.slot(6, kind) }
+    private static func findConditionSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalExpression: 5
         case .forStatement: 6
@@ -313,7 +320,8 @@ extension Node {
         nonmutating set { setField(Self.conditionSlot(kind), newValue.raw) }
     }
 
-    static func constraintSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func constraintSlot(_ kind: Kind) -> Int { SlotTable.slot(7, kind) }
+    private static func findConstraintSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocTemplateTag: 6
         case .typeParameter: 7
@@ -358,7 +366,8 @@ extension Node {
         nonmutating set { setField(Self.defaultTypeSlot(kind), newValue.raw) }
     }
 
-    static func dotDotDotTokenSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func dotDotDotTokenSlot(_ kind: Kind) -> Int { SlotTable.slot(8, kind) }
+    private static func findDotDotDotTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .bindingElement, .jsxExpression, .namedTupleMember: 5
         case .parameter: 6
@@ -403,7 +412,8 @@ extension Node {
         nonmutating set { setField(Self.elseStatementSlot(kind), newValue.raw) }
     }
 
-    static func endFlowNodeSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func endFlowNodeSlot(_ kind: Kind) -> Int { SlotTable.slot(9, kind) }
+    private static func findEndFlowNodeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .moduleDeclaration: 9
         case .arrowFunction, .constructor, .getAccessor, .setAccessor: 12
@@ -482,7 +492,8 @@ extension Node {
         nonmutating set { setField(Self.exprNameSlot(kind), newValue.raw) }
     }
 
-    static func expressionSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func expressionSlot(_ kind: Kind) -> Int { SlotTable.slot(10, kind) }
+    private static func findExpressionSlot(_ kind: Kind) -> Int {
         switch kind {
         case .asExpression, .awaitExpression, .callExpression, .caseClause, .computedPropertyName, .decorator, .deleteExpression, .elementAccessExpression, .expressionStatement, .expressionWithTypeArguments, .externalModuleReference, .ifStatement, .jsxSpreadAttribute, .newExpression, .nonNullExpression, .parenthesizedExpression, .partiallyEmittedExpression, .propertyAccessExpression, .returnStatement, .satisfiesExpression, .spreadAssignment, .spreadElement, .switchStatement, .syntheticReferenceExpression, .templateSpan, .throwStatement, .typeOfExpression, .voidExpression, .whileStatement, .withStatement: 5
         case .doStatement, .jsxExpression, .typeAssertionExpression, .yieldExpression: 6
@@ -507,7 +518,8 @@ extension Node {
         nonmutating set { setField(Self.extendsTypeSlot(kind), newValue.raw) }
     }
 
-    static func factsSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func factsSlot(_ kind: Kind) -> Int { SlotTable.slot(11, kind) }
+    private static func findFactsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .arrayLiteralExpression, .objectBindingPattern, .arrayBindingPattern, .computedPropertyName, .decorator, .heritageClause, .importAttributes, .namedExports, .namedImports, .variableDeclarationList: 6
         case .defaultClause, .expressionWithTypeArguments, .importAttribute, .jsxAttributes, .jsxNamespacedName, .metaProperty, .moduleBlock, .objectLiteralExpression, .returnStatement, .templateExpression, .throwStatement: 7
@@ -530,7 +542,8 @@ extension Node {
         nonmutating set { setField(Self.factsSlot(kind), newValue) }
     }
 
-    static func fallthroughFlowNodeSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func fallthroughFlowNodeSlot(_ kind: Kind) -> Int { SlotTable.slot(12, kind) }
+    private static func findFallthroughFlowNodeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .defaultClause: 6
         case .caseClause: 7
@@ -575,7 +588,8 @@ extension Node {
         nonmutating set { setField(Self.finallyBlockSlot(kind), newValue.raw) }
     }
 
-    static func flowNodeSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func flowNodeSlot(_ kind: Kind) -> Int { SlotTable.slot(13, kind) }
+    private static func findFlowNodeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .debuggerStatement, .emptyStatement, .nullKeyword, .trueKeyword, .falseKeyword, .thisKeyword, .superKeyword, .importKeyword, .notEmittedStatement: 5
         case .block, .breakStatement, .continueStatement, .expressionStatement, .identifier, .metaProperty, .missingDeclaration, .moduleBlock, .returnStatement, .throwStatement: 6
@@ -593,7 +607,8 @@ extension Node {
         nonmutating set { setField(Self.flowNodeSlot(kind), newValue.raw) }
     }
 
-    static func fullSignatureSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func fullSignatureSlot(_ kind: Kind) -> Int { SlotTable.slot(14, kind) }
+    private static func findFullSignatureSlot(_ kind: Kind) -> Int {
         switch kind {
         case .arrowFunction, .constructor: 9
         case .getAccessor, .setAccessor: 10
@@ -662,7 +677,8 @@ extension Node {
         nonmutating set { setField(Self.indexTypeSlot(kind), newValue.raw) }
     }
 
-    static func initializerSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func initializerSlot(_ kind: Kind) -> Int { SlotTable.slot(15, kind) }
+    private static func findInitializerSlot(_ kind: Kind) -> Int {
         switch kind {
         case .forStatement: 5
         case .enumMember, .forInStatement, .forOfStatement, .jsxAttribute: 6
@@ -699,7 +715,8 @@ extension Node {
         nonmutating set { setField(Self.labelSlot(kind), newValue.raw) }
     }
 
-    static func leftSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func leftSlot(_ kind: Kind) -> Int { SlotTable.slot(16, kind) }
+    private static func findLeftSlot(_ kind: Kind) -> Int {
         switch kind {
         case .qualifiedName: 5
         case .binaryExpression: 6
@@ -711,7 +728,8 @@ extension Node {
         nonmutating set { setField(Self.leftSlot(kind), newValue.raw) }
     }
 
-    static func literalSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func literalSlot(_ kind: Kind) -> Int { SlotTable.slot(17, kind) }
+    private static func findLiteralSlot(_ kind: Kind) -> Int {
         switch kind {
         case .literalType: 5
         case .templateLiteralTypeSpan, .templateSpan: 6
@@ -723,7 +741,8 @@ extension Node {
         nonmutating set { setField(Self.literalSlot(kind), newValue.raw) }
     }
 
-    static func localSymbolSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func localSymbolSlot(_ kind: Kind) -> Int { SlotTable.slot(18, kind) }
+    private static func findLocalSymbolSlot(_ kind: Kind) -> Int {
         switch kind {
         case .namespaceImport: 6
         case .exportSpecifier, .importClause, .importSpecifier: 7
@@ -739,7 +758,8 @@ extension Node {
         nonmutating set { setField(Self.localSymbolSlot(kind), newValue.raw) }
     }
 
-    static func localsSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func localsSlot(_ kind: Kind) -> Int { SlotTable.slot(19, kind) }
+    private static func findLocalsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .caseBlock: 6
         case .block, .catchClause, .sourceFile: 7
@@ -760,7 +780,8 @@ extension Node {
         nonmutating set { setField(Self.localsSlot(kind), newValue.raw) }
     }
 
-    static func membersSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func membersSlot(_ kind: Kind) -> Int { SlotTable.slot(20, kind) }
+    private static func findMembersSlot(_ kind: Kind) -> Int {
         switch kind {
         case .typeLiteral: 5
         case .enumDeclaration: 7
@@ -807,7 +828,8 @@ extension Node {
         nonmutating set { setField(Self.moduleSpecifierSlot(kind), newValue.raw) }
     }
 
-    static func nameSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func nameSlot(_ kind: Kind) -> Int { SlotTable.slot(21, kind) }
+    private static func findNameSlot(_ kind: Kind) -> Int {
         switch kind {
         case .enumMember, .importAttribute, .importClause, .jsDocLink, .jsDocLinkCode, .jsDocLinkPlain, .jsDocNameReference, .jsxAttribute, .metaProperty, .namespaceExport, .namespaceImport, .variableDeclaration: 5
         case .classDeclaration, .classExpression, .enumDeclaration, .exportSpecifier, .getAccessor, .importEqualsDeclaration, .importSpecifier, .interfaceDeclaration, .jsDocParameterTag, .jsDocPropertyTag, .jsxNamespacedName, .methodSignature, .moduleDeclaration, .namedTupleMember, .namespaceExportDeclaration, .propertyAssignment, .propertyDeclaration, .propertySignature, .setAccessor, .shorthandPropertyAssignment, .typeAliasDeclaration, .jsTypeAliasDeclaration, .typeParameter: 6
@@ -864,7 +886,8 @@ extension Node {
         nonmutating set { setField(Self.namespaceSlot(kind), newValue.raw) }
     }
 
-    static func nextContainerSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func nextContainerSlot(_ kind: Kind) -> Int { SlotTable.slot(22, kind) }
+    private static func findNextContainerSlot(_ kind: Kind) -> Int {
         switch kind {
         case .caseBlock: 7
         case .block, .catchClause, .sourceFile: 8
@@ -962,7 +985,8 @@ extension Node {
         nonmutating set { setField(Self.parameterNameSlot(kind), newValue.raw) }
     }
 
-    static func parametersSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func parametersSlot(_ kind: Kind) -> Int { SlotTable.slot(23, kind) }
+    private static func findParametersSlot(_ kind: Kind) -> Int {
         switch kind {
         case .callSignature, .constructSignature, .functionType, .indexSignature, .jsDocSignature: 6
         case .arrowFunction, .constructor, .constructorType: 7
@@ -977,7 +1001,8 @@ extension Node {
         nonmutating set { setField(Self.parametersSlot(kind), newValue.raw) }
     }
 
-    static func postfixTokenSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func postfixTokenSlot(_ kind: Kind) -> Int { SlotTable.slot(24, kind) }
+    private static func findPostfixTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .methodSignature, .propertyAssignment, .propertyDeclaration, .propertySignature, .shorthandPropertyAssignment: 7
         case .methodDeclaration: 8
@@ -1000,7 +1025,8 @@ extension Node {
         nonmutating set { setField(Self.propertiesSlot(kind), newValue.raw) }
     }
 
-    static func propertyNameSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func propertyNameSlot(_ kind: Kind) -> Int { SlotTable.slot(25, kind) }
+    private static func findPropertyNameSlot(_ kind: Kind) -> Int {
         switch kind {
         case .exportSpecifier, .importSpecifier: 5
         case .bindingElement: 6
@@ -1034,7 +1060,8 @@ extension Node {
         nonmutating set { setField(Self.questionDotTokenSlot(kind), newValue.raw) }
     }
 
-    static func questionTokenSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func questionTokenSlot(_ kind: Kind) -> Int { SlotTable.slot(26, kind) }
+    private static func findQuestionTokenSlot(_ kind: Kind) -> Int {
         switch kind {
         case .conditionalExpression: 6
         case .namedTupleMember: 7
@@ -1065,7 +1092,8 @@ extension Node {
         nonmutating set { setField(Self.readonlyTokenSlot(kind), newValue.raw) }
     }
 
-    static func returnFlowNodeSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func returnFlowNodeSlot(_ kind: Kind) -> Int { SlotTable.slot(27, kind) }
+    private static func findReturnFlowNodeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .classStaticBlockDeclaration: 7
         case .constructor: 11
@@ -1078,7 +1106,8 @@ extension Node {
         nonmutating set { setField(Self.returnFlowNodeSlot(kind), newValue.raw) }
     }
 
-    static func rightSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func rightSlot(_ kind: Kind) -> Int { SlotTable.slot(28, kind) }
+    private static func findRightSlot(_ kind: Kind) -> Int {
         switch kind {
         case .qualifiedName: 6
         case .binaryExpression: 9
@@ -1090,7 +1119,8 @@ extension Node {
         nonmutating set { setField(Self.rightSlot(kind), newValue.raw) }
     }
 
-    static func statementSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func statementSlot(_ kind: Kind) -> Int { SlotTable.slot(29, kind) }
+    private static func findStatementSlot(_ kind: Kind) -> Int {
         switch kind {
         case .doStatement: 5
         case .labeledStatement, .whileStatement, .withStatement: 6
@@ -1103,7 +1133,8 @@ extension Node {
         nonmutating set { setField(Self.statementSlot(kind), newValue.raw) }
     }
 
-    static func statementsSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func statementsSlot(_ kind: Kind) -> Int { SlotTable.slot(30, kind) }
+    private static func findStatementsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .block, .defaultClause, .moduleBlock, .sourceFile: 5
         case .caseClause: 6
@@ -1115,7 +1146,8 @@ extension Node {
         nonmutating set { setField(Self.statementsSlot(kind), newValue.raw) }
     }
 
-    static func symbolSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func symbolSlot(_ kind: Kind) -> Int { SlotTable.slot(31, kind) }
+    private static func findSymbolSlot(_ kind: Kind) -> Int {
         switch kind {
         case .notEmittedTypeElement, .semicolonClassElement: 5
         case .jsDocTypeLiteral, .jsxAttributes, .jsxSpreadAttribute, .namespaceExport, .objectLiteralExpression, .spreadAssignment, .typeLiteral: 6
@@ -1183,7 +1215,8 @@ extension Node {
         nonmutating set { setField(Self.templateSlot(kind), newValue.raw) }
     }
 
-    static func templateFlagsSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func templateFlagsSlot(_ kind: Kind) -> Int { SlotTable.slot(32, kind) }
+    private static func findTemplateFlagsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .noSubstitutionTemplateLiteral: 6
         case .templateHead, .templateMiddle, .templateTail: 7
@@ -1206,7 +1239,8 @@ extension Node {
         nonmutating set { setField(Self.templateSpansSlot(kind), newValue.raw) }
     }
 
-    static func textSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func textSlot(_ kind: Kind) -> Int { SlotTable.slot(33, kind) }
+    private static func findTextSlot(_ kind: Kind) -> Int {
         switch kind {
         case .bigIntLiteral, .identifier, .jsDocText, .jsxText, .noSubstitutionTemplateLiteral, .numericLiteral, .privateIdentifier, .regularExpressionLiteral, .stringLiteral, .templateHead, .templateMiddle, .templateTail: 5
         case .jsDocLink, .jsDocLinkCode, .jsDocLinkPlain: 6
@@ -1280,7 +1314,8 @@ extension Node {
         nonmutating set { setField(Self.tupleNameSourceSlot(kind), newValue.raw) }
     }
 
-    static func typeSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func typeSlot(_ kind: Kind) -> Int { SlotTable.slot(34, kind) }
+    private static func findTypeSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocNonNullableType, .jsDocNullableType, .jsDocOptionalType, .jsDocTypeExpression, .jsDocVariadicType, .optionalType, .parenthesizedType, .restType, .templateLiteralTypeSpan, .typeAssertionExpression, .typeOperator: 5
         case .asExpression, .exportAssignment, .satisfiesExpression, .syntheticExpression: 6
@@ -1293,7 +1328,8 @@ extension Node {
         }
     }
 
-    static func typeArgumentsSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func typeArgumentsSlot(_ kind: Kind) -> Int { SlotTable.slot(35, kind) }
+    private static func findTypeArgumentsSlot(_ kind: Kind) -> Int {
         switch kind {
         case .expressionWithTypeArguments, .jsxOpeningElement, .jsxSelfClosingElement, .newExpression, .typeQuery, .typeReference: 6
         case .callExpression, .taggedTemplateExpression: 7
@@ -1306,7 +1342,8 @@ extension Node {
         nonmutating set { setField(Self.typeArgumentsSlot(kind), newValue.raw) }
     }
 
-    static func typeExpressionSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func typeExpressionSlot(_ kind: Kind) -> Int { SlotTable.slot(36, kind) }
+    private static func findTypeExpressionSlot(_ kind: Kind) -> Int {
         switch kind {
         case .jsDocCallbackTag, .jsDocOverloadTag, .jsDocReturnTag, .jsDocSatisfiesTag, .jsDocThisTag, .jsDocThrowsTag, .jsDocTypeTag, .jsDocTypedefTag: 6
         case .jsDocParameterTag, .jsDocPropertyTag: 7
@@ -1329,7 +1366,8 @@ extension Node {
         nonmutating set { setField(Self.typeNameSlot(kind), newValue.raw) }
     }
 
-    static func typeParameterSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func typeParameterSlot(_ kind: Kind) -> Int { SlotTable.slot(37, kind) }
+    private static func findTypeParameterSlot(_ kind: Kind) -> Int {
         switch kind {
         case .inferType: 5
         case .mappedType: 6
@@ -1341,7 +1379,8 @@ extension Node {
         nonmutating set { setField(Self.typeParameterSlot(kind), newValue.raw) }
     }
 
-    static func typeParametersSlot(_ kind: Kind) -> Int {
+    @inline(__always) static func typeParametersSlot(_ kind: Kind) -> Int { SlotTable.slot(38, kind) }
+    private static func findTypeParametersSlot(_ kind: Kind) -> Int {
         switch kind {
         case .callSignature, .constructSignature, .functionType, .jsDocSignature: 5
         case .arrowFunction, .constructor, .constructorType: 6
@@ -1411,6 +1450,48 @@ extension Node {
         nonmutating set { setField(Self.whenTrueSlot(kind), newValue.raw) }
     }
 
+    /// What fills the columns of `SlotTable`.
+    static let slotColumns: [@Sendable (Kind) -> Int] = [
+        findArgumentsSlot,
+        findAsteriskTokenSlot,
+        findAttributesSlot,
+        findBodySlot,
+        findChildrenSlot,
+        findCommentSlot,
+        findConditionSlot,
+        findConstraintSlot,
+        findDotDotDotTokenSlot,
+        findEndFlowNodeSlot,
+        findExpressionSlot,
+        findFactsSlot,
+        findFallthroughFlowNodeSlot,
+        findFlowNodeSlot,
+        findFullSignatureSlot,
+        findInitializerSlot,
+        findLeftSlot,
+        findLiteralSlot,
+        findLocalSymbolSlot,
+        findLocalsSlot,
+        findMembersSlot,
+        findNameSlot,
+        findNextContainerSlot,
+        findParametersSlot,
+        findPostfixTokenSlot,
+        findPropertyNameSlot,
+        findQuestionTokenSlot,
+        findReturnFlowNodeSlot,
+        findRightSlot,
+        findStatementSlot,
+        findStatementsSlot,
+        findSymbolSlot,
+        findTemplateFlagsSlot,
+        findTextSlot,
+        findTypeSlot,
+        findTypeArgumentsSlot,
+        findTypeExpressionSlot,
+        findTypeParameterSlot,
+        findTypeParametersSlot,
+    ]
 }
 
 struct ArrayLiteralExpression: NodeView {

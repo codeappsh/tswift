@@ -1,6 +1,11 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
+/// Release builds are optimized for what the checker was seen doing on real projects, which saves 12 to 18% of the
+/// work. `tswift-profile` records that, and sets the variable to build the version that takes notes.
+let isRecording = Context.environment["TSWIFT_RECORDS_PROFILE"] != nil
+let profile = isRecording ? "-ir-profile-generate" : "-ir-profile-use=\(Context.packageDirectory)/Profile/tswift.profdata"
+
 let package = Package(
     name: "tswift",
     platforms: [.macOS(.v26)],
@@ -11,8 +16,16 @@ let package = Package(
     targets: [
         // One module on purpose: the optimizer sees every hot path at once.
         // The checks for overlapping access to variables cost about a tenth of the time. Debug builds keep them.
-        .target(name: "TSwift", swiftSettings: [.unsafeFlags(["-enforce-exclusivity=unchecked"], .when(configuration: .release))]),
-        .executableTarget(name: "tswift-cli", dependencies: ["TSwift"]),
+        // The machine code is made in one piece as well, as inlining across files saves another tenth.
+        .target(name: "TSwift", swiftSettings: [
+            .unsafeFlags(["-enforce-exclusivity=unchecked", "-Xfrontend", profile,
+                          "-Xfrontend", "-enable-single-module-llvm-emission"],
+                         .when(configuration: .release)),
+        ]),
+        .executableTarget(name: "tswift-cli", dependencies: ["TSwift"],
+                          linkerSettings: isRecording ? [.unsafeFlags(["-profile-generate"])] : []),
+        // Records how the checker runs, for the release builds after it.
+        .executableTarget(name: "tswift-profile"),
         // Writes the AST, kind and diagnostic tables from Microsoft's schema.
         .executableTarget(name: "tswift-gen"),
         .testTarget(name: "TSwiftTests", dependencies: ["TSwift", "tswift-cli"]),

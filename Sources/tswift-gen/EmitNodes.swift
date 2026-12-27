@@ -108,12 +108,18 @@ private func emitFieldLookup(_ layouts: [Layout], _ out: inout Output) {
             fields[field.name, default: (swiftType(field), [:])].slots[slot, default: []] += layout.type.kinds
         }
     }
+    var columns: [String] = []
     out.line("extension Node {")
     for name in fields.keys.sorted() {
         let (type, slots) = fields[name]!
         // The binder asks whether a kind has a field before setting it.
-        let access = "static"
-        out.line("\(access) func \(name)Slot(_ kind: Kind) -> Int {", indent: 1)
+        var function = "static func \(name)Slot"
+        if slots.count > 1 {
+            out.line("@inline(__always) \(function)(_ kind: Kind) -> Int { SlotTable.slot(\(columns.count), kind) }", indent: 1)
+            columns.append("find\(name.prefix(1).uppercased())\(name.dropFirst())Slot")
+            function = "private static func \(columns.last!)"
+        }
+        out.line("\(function)(_ kind: Kind) -> Int {", indent: 1)
         out.line("switch kind {", indent: 2)
         for slot in slots.keys.sorted() { out.line("case \(caseList(slots[slot]!)): \(slot)", indent: 2) }
         out.line("default: 0", indent: 2)
@@ -129,6 +135,10 @@ private func emitFieldLookup(_ layouts: [Layout], _ out: inout Output) {
         out.line("}", indent: 1)
         out.line()
     }
+    out.line("/// What fills the columns of `SlotTable`.", indent: 1)
+    out.line("static let slotColumns: [@Sendable (Kind) -> Int] = [", indent: 1)
+    for column in columns { out.line("\(column),", indent: 2) }
+    out.line("]", indent: 1)
     out.line("}")
     out.line()
 }

@@ -55,11 +55,6 @@ extension Checker {
         getGlobalClassAccessorDecoratorTargetType = nil
         getGlobalClassAccessorDecoratorResultType = nil
         getGlobalClassFieldDecoratorContextType = nil
-        isPrimitiveOrObjectOrEmptyType = nil
-        couldContainTypeVariables = nil
-        isStringIndexSignatureOnlyType = nil
-        markNodeAssignments = nil
-        compareTypesAssignable = nil
         syncIterationTypesResolver = nil
         asyncIterationTypesResolver = nil
         deferredTargets = []

@@ -2365,11 +2365,6 @@ final class Checker {
     var getGlobalClassFieldDecoratorContextType: (() -> Type)!
     var syncIterationTypesResolver: IterationTypesResolver!
     var asyncIterationTypesResolver: IterationTypesResolver!
-    var isPrimitiveOrObjectOrEmptyType: ((Type) -> Bool)!
-    var couldContainTypeVariables: ((Type) -> Bool)!
-    var isStringIndexSignatureOnlyType: ((Type) -> Bool)!
-    var markNodeAssignments: ((Node) -> Bool)!
-    var compareTypesAssignable: ((Type, Type, Bool) -> Ternary)!
     var _jsxNamespace: Text = .none
     var _jsxFactoryEntity: Node = .none
     var skipDirectInferenceNodes: HandleSet<Node> = .none

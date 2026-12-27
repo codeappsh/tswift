@@ -1379,7 +1379,6 @@ extension Checker {
         getGlobalClassAccessorDecoratorTargetType = getGlobalTypeResolver(Text("ClassAccessorDecoratorTarget"), 2, true)
         getGlobalClassAccessorDecoratorResultType = getGlobalTypeResolver(Text("ClassAccessorDecoratorResult"), 2, true)
         getGlobalClassFieldDecoratorContextType = getGlobalTypeResolver(Text("ClassFieldDecoratorContext"), 2, true)
-        initializeClosures()
         initializeIterationResolvers()
         initializeChecker()
     }
@@ -1472,12 +1471,8 @@ extension Checker {
         return resolveName(.none, name, meaning, diagnostic, false, false)
     }
 
-    func initializeClosures() {
-        isPrimitiveOrObjectOrEmptyType = { (t: Type) -> Bool in t.flags.has(.primitive | .nonPrimitive) || self.isEmptyAnonymousObjectType(t) }
-        couldContainTypeVariables = couldContainTypeVariablesWorker
-        isStringIndexSignatureOnlyType = isStringIndexSignatureOnlyTypeWorker
-        markNodeAssignments = markNodeAssignmentsWorker
-        compareTypesAssignable = compareTypesAssignableWorker
+    func isPrimitiveOrObjectOrEmptyType(_ t: Type) -> Bool {
+        return t.flags.has(.primitive | .nonPrimitive) || isEmptyAnonymousObjectType(t)
     }
 
     func containsMissingType(_ t: Type) -> Bool {
@@ -21225,6 +21220,22 @@ extension Checker {
         return instantiateTypeWithAlias(t, m, .none)
     }
 
+    @inline(never)
+    private func reportExcessiveInstantiation() -> Type {
+        // We have reached 100 recursive type instantiations, or 5M type instantiations caused by the same statement
+        // or expression. There is a very high likelihood we're dealing with a combination of infinite generic types
+        // that perpetually generate new type identities, so we stop the recursion here by yielding the error type.
+        let circularTypeNames = getCircularTypeNames()
+        if circularTypeNames.count == 1 {
+            error(currentNode, .instantiations_of_type_0_appear_infinitely_circular, [.string(circularTypeNames[0])])
+        } else if circularTypeNames.count > 1 {
+            error(currentNode, .instantiations_of_the_following_types_appear_infinitely_circular_Colon_0, [.string(quotedAndCommaSeparated(circularTypeNames))])
+        } else {
+            error(currentNode, .type_instantiation_is_excessively_deep_and_possibly_infinite)
+        }
+        return errorType
+    }
+
     func instantiateTypeWithAlias(_ t: Type, _ m: Mapper, _ alias: TypeAlias) -> Type {
         // Check for type variables in the alias, so things like `type Brand<T> = number & {}` can potentially be copied with new alias type args, despite them being unreferenced.
         // This is the behavior most people using aliases expect, and prevents the cache from leaking type parameters outside their scope of validity.
@@ -21233,18 +21244,7 @@ extension Checker {
             return t
         }
         if instantiationStack.count == 100 || instantiationCount >= 5_000_000 {
-            // We have reached 100 recursive type instantiations, or 5M type instantiations caused by the same statement
-            // or expression. There is a very high likelihood we're dealing with a combination of infinite generic types
-            // that perpetually generate new type identities, so we stop the recursion here by yielding the error type.
-            let circularTypeNames = getCircularTypeNames()
-            if circularTypeNames.count == 1 {
-                error(currentNode, .instantiations_of_type_0_appear_infinitely_circular, [.string(circularTypeNames[0])])
-            } else if circularTypeNames.count > 1 {
-                error(currentNode, .instantiations_of_the_following_types_appear_infinitely_circular_Colon_0, [.string(quotedAndCommaSeparated(circularTypeNames))])
-            } else {
-                error(currentNode, .type_instantiation_is_excessively_deep_and_possibly_infinite)
-            }
-            return errorType
+            return reportExcessiveInstantiation()
         }
         let index = findActiveMapper(m)
         var key: TypeKey = .none
@@ -21319,7 +21319,8 @@ extension Checker {
     // Return true if the given type could possibly reference a type parameter for which
     // we perform type inference (i.e. a type parameter of a generic function). We cache
     // results for union and intersection types for performance reasons.
-    func couldContainTypeVariablesWorker(_ t: Type) -> Bool {
+    @inline(__always)
+    func couldContainTypeVariables(_ t: Type) -> Bool {
         if !t.flags.has(.structuredOrInstantiable) {
             return false
         }
@@ -21327,6 +21328,12 @@ extension Checker {
         if objectFlags.has(.couldContainTypeVariablesComputed) {
             return objectFlags.has(.couldContainTypeVariables)
         }
+        return couldContainTypeVariablesWorker(t)
+    }
+
+    @inline(never)
+    func couldContainTypeVariablesWorker(_ t: Type) -> Bool {
+        let objectFlags = t.objectFlags
         let result = t.flags.has(.instantiable) || t.flags.has(.object) && !isNonGenericTopLevelType(t) && (objectFlags.has(.reference) && (t.node.exists || getTypeArguments(t).some(couldContainTypeVariables)) || objectFlags.has(.anonymous) && t.symbol.exists && t.symbol.flags.has(.function | .method | .class | .typeLiteral | .objectLiteral) && t.symbol.declarationList.exists && !isModuleWrapperSymbol(t.symbol) || objectFlags.has(.mapped | .reverseMapped | .objectRestType | .instantiationExpressionType)) || t.flags.has(.unionOrIntersection) && !t.flags.has(.enumLiteral) && !isNonGenericTopLevelType(t) && t.types.some(couldContainTypeVariables)
         t.objectFlags |= .couldContainTypeVariablesComputed | (result ? .couldContainTypeVariables : .none)
         return result
@@ -26039,7 +26046,7 @@ extension Checker {
         return SymbolName.missing
     }
 
-    func isStringIndexSignatureOnlyTypeWorker(_ t: Type) -> Bool {
+    func isStringIndexSignatureOnlyType(_ t: Type) -> Bool {
         return t.flags.has(.object) && !t.objectFlags.has(.classOrInterface | .reference) && !isGenericMappedType(t) && getPropertyCountOfType(t) == 0 && getIndexInfosOfType(t).count == 1 && getIndexInfoOfType(t, stringType).exists || t.flags.has(.unionOrIntersection) && t.types.every(isStringIndexSignatureOnlyType)
     }
 

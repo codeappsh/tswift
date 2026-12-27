@@ -34,7 +34,8 @@ final class ChunkPool: @unchecked Sendable {
             next = Heap.base + image.end
         } else {
             WellKnown.writeRecords()
-            next = Heap.base + 2 * Heap.pageBytes
+            SlotTable.write()
+            next = Heap.base + SlotTable.end
         }
     }
 

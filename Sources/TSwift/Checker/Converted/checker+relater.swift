@@ -17,7 +17,7 @@ extension Checker {
         return .false
     }
 
-    func compareTypesAssignableWorker(_ source: Type, _ target: Type, _ reportErrors: Bool) -> Ternary {
+    func compareTypesAssignable(_ source: Type, _ target: Type, _ reportErrors: Bool) -> Ternary {
         if isTypeRelatedTo(source, target, assignableRelation) {
             return .true
         }

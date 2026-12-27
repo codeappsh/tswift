@@ -2632,7 +2632,7 @@ extension Checker {
     // assignments occur in compound statements, record the ending source position of the compound statement
     // as the assignment position (this is more conservative than full control flow analysis, but requires
     // only a single walk over the AST).
-    func markNodeAssignmentsWorker(_ node: Node) -> Bool {
+    func markNodeAssignments(_ node: Node) -> Bool {
         switch node.kind {
         case .identifier:
             let assignmentKind = getAssignmentTargetKind(node)

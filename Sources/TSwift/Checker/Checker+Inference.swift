@@ -36,7 +36,7 @@ extension Checker {
 
     /// Nearly all inferences compare by assignability, which has the first place.
     private func comparerIndex(_ compareTypes: TypeComparer?) -> Int {
-        if comparers.isEmpty { comparers.append(compareTypesAssignableWorker) }
+        if comparers.isEmpty { comparers.append(compareTypesAssignable) }
         guard let compareTypes else { return 0 }
         comparers.append(compareTypes)
         return comparers.count - 1
