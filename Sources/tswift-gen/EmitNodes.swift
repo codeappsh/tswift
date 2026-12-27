@@ -94,6 +94,9 @@ private func emitShapes(_ layouts: [Layout], _ out: inout Output) {
     out.line()
 }
 
+/// These do more than look up a slot, and are written by hand in `Node+Fields.swift`.
+private let handWritten: Set = ["questionToken", "text", "type"]
+
 /// `node.name` for a node of any kind: looks up the slot for the kind, or gives nothing.
 private func emitFieldLookup(_ layouts: [Layout], _ out: inout Output) {
     var fields: [String: (type: String, slots: [Int: [String]])] = [:]
@@ -114,6 +117,10 @@ private func emitFieldLookup(_ layouts: [Layout], _ out: inout Output) {
         out.line("default: 0", indent: 2)
         out.line("}", indent: 2)
         out.line("}", indent: 1)
+        if handWritten.contains(name) {
+            out.line()
+            continue
+        }
         out.line("var \(name): \(type) {", indent: 1)
         out.line("get { \(wrap(type, "field(Self.\(name)Slot(kind))")) }", indent: 2)
         out.line("nonmutating set { setField(Self.\(name)Slot(kind), \(type == "UInt32" ? "newValue" : "newValue.raw")) }", indent: 2)

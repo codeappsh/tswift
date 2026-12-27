@@ -1038,10 +1038,6 @@ extension Node {
         default: 0
         }
     }
-    var questionToken: Node {
-        get { Node(raw: field(Self.questionTokenSlot(kind))) }
-        nonmutating set { setField(Self.questionTokenSlot(kind), newValue.raw) }
-    }
 
     static func rawTextSlot(_ kind: Kind) -> Int {
         switch kind {
@@ -1213,10 +1209,6 @@ extension Node {
         default: 0
         }
     }
-    var text: Text {
-        get { Text(raw: field(Self.textSlot(kind))) }
-        nonmutating set { setField(Self.textSlot(kind), newValue.raw) }
-    }
 
     static func thenStatementSlot(_ kind: Kind) -> Int {
         switch kind {
@@ -1295,10 +1287,6 @@ extension Node {
         case .methodDeclaration: 11
         default: 0
         }
-    }
-    var type: Node {
-        get { Node(raw: field(Self.typeSlot(kind))) }
-        nonmutating set { setField(Self.typeSlot(kind), newValue.raw) }
     }
 
     static func typeArgumentsSlot(_ kind: Kind) -> Int {

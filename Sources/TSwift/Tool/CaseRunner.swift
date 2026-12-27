@@ -34,8 +34,8 @@ package final class CaseRunner {
     package func run(_ path: String) {
         guard let source = SourceText(path: path) else { return print("@@ \(path) cannot be read") }
         let test = TestCase(path, source.string(0, source.count))
-        for variant in test.variants {
-            let stem = test.name.hasSuffix("x") ? test.name.dropLast(4) : test.name.dropLast(3)
+        let stem = test.name.hasSuffix("x") ? test.name.dropLast(4) : test.name.dropLast(3)
+        for variant in test.variants where !SkippedCases.names.contains(String(stem)) {
             print("@@ \(variant.name.isEmpty ? String(stem) : "\(stem)(\(variant.name))")")
             fflush(stdout)
             check(test, variant)

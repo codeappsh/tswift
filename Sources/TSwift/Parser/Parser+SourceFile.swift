@@ -81,6 +81,7 @@ extension Parser {
         file.diagnostics = scanner.diagnostics.items
         file.jsDocDiagnostics = jsDocDiagnostics
         if isJavaScript { file.jsDiagnostics = jsDiagnostics }
+        for diagnostics in [file.diagnostics, file.jsDocDiagnostics, file.jsDiagnostics] { file.own(diagnostics) }
         file.jsDocInfos = jsDocInfos
         file.reparsedClones = reparsedClones.sorted { ($0.pos, $0.end) < ($1.pos, $1.end) }
         file.nodeCount = factory.nodeCount

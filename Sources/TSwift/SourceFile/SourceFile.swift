@@ -116,12 +116,17 @@ final class SourceFile: @unchecked Sendable {
     func finishBinding(chunks: [Chunk], symbolCount: Int, diagnostics: [Diagnostic]) {
         self.chunks += chunks
         self.symbolCount = symbolCount
+        own(diagnostics)
+        bindDiagnostics = diagnostics
+        isBound = true
+    }
+
+    /// Problems say where they are, but do not know in which file until they are given to it.
+    func own(_ diagnostics: [Diagnostic]) {
         for diagnostic in diagnostics {
             diagnostic.file = node.asSourceFile
             for related in diagnostic.related where related.file.isNone { related.file = node.asSourceFile }
         }
-        bindDiagnostics = diagnostics
-        isBound = true
     }
 
     /// Made when first needed, which is for the first error. Several checkers may ask at once.
