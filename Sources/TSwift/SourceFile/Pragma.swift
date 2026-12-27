@@ -54,9 +54,11 @@ private struct PragmaReader {
         return pos
     }
 
+    private static func isBlank(_ byte: UInt8) -> Bool { byte == 0x20 || byte == 0x09 || byte == 0x0D || byte == 0x0A }
+
     private func skipNonBlanks(_ start: Int, _ end: Int) -> Int {
         var pos = start
-        while pos < end, ![0x20, 0x09, 0x0D, 0x0A].contains(source.byte(pos)) { pos += 1 }
+        while pos < end, !Self.isBlank(source.byte(pos)) { pos += 1 }
         return pos
     }
 
@@ -115,7 +117,9 @@ private struct PragmaReader {
             guard source.byte(pos) == UInt8(ascii: "@") else { pos += 1; continue }
             let nameEnd = skipNonBlanks(pos + 1, end)
             if nameEnd == pos + 1 { pos += 1; continue }
-            if let name = Pragma.Name(rawValue: source.string(pos + 1, nameEnd).lowercased()),
+            // Every name here starts with "jsx". Most tags do not, so do not make strings for them.
+            if source.byte(pos + 1) | 0x20 == UInt8(ascii: "j"), source.byte(pos + 2) | 0x20 == UInt8(ascii: "s"),
+               let name = Pragma.Name(rawValue: source.string(pos + 1, nameEnd).lowercased()),
                name != .reference, name != .tsCheck, name != .tsNoCheck {
                 let start = skipBlanks(nameEnd, end)
                 let stop = skipNonBlanks(start, end)

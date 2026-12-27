@@ -38,6 +38,7 @@ package enum ParseTools {
 extension ParseTools {
     /// Parses all files, reading included, and prints how long it took.
     package static func time(_ paths: [String], threads: Int, rounds: Int) {
+        if let limit = getenv("READERS") { ParallelParser.readerLimit = Int(atoi(limit)) }
         let threads = threads > 0 ? threads : ParallelParser.defaultThreadCount
         var times: [Double] = []
         var summary = ""

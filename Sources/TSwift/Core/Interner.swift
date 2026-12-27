@@ -29,7 +29,7 @@ final class InternTable: @unchecked Sendable {
 
     private struct Shard: ~Copyable {
         var lock = os_unfair_lock_s()
-        private var arena = Arena(expectedBytes: 64 << 10)
+        private var arena = Arena()
         private var slots: UnsafeMutablePointer<UInt64>
         private var mask = 1023
         private var used = 0
@@ -100,13 +100,21 @@ func makeText(_ start: UInt, _ count: Int, _ hash: UInt32, in arena: inout Arena
 struct TextCache {
     private static let size = 4096
     private let slots: UnsafeMutablePointer<UInt64>
+    /// Where this thread's next file puts its nodes, and its long texts.
+    let spare: UnsafeMutablePointer<(nodes: Chunk, texts: Chunk)>
 
     init() {
         slots = .allocate(capacity: Self.size)
         slots.initialize(repeating: 0, count: Self.size)
+        spare = .allocate(capacity: 1)
+        spare.initialize(to: (.none, .none))
     }
 
-    func deallocate() { slots.deallocate() }
+    func deallocate() {
+        ChunkPool.shared.give([spare.pointee.nodes, spare.pointee.texts])
+        spare.deallocate()
+        slots.deallocate()
+    }
 
     /// Interns up to 16 bytes, given zero padded.
     @inline(__always)

@@ -34,7 +34,7 @@ struct Scanner: ~Copyable {
     private(set) var directives: [CommentDirective] = []
     let cache: TextCache
     /// Holds text too long to intern.
-    var longText = Arena(expectedBytes: 0)
+    var longText: Arena
 
     init(source: SourceText, variant: LanguageVariant, target: ScriptTarget = .latest, cache: TextCache) {
         base = source.start
@@ -43,6 +43,8 @@ struct Scanner: ~Copyable {
         languageVariant = variant
         self.target = target
         self.cache = cache
+        longText = Arena(in: cache.spare.pointee.texts)
+        cache.spare.pointee.texts = .none
     }
 
     // MARK: Current token

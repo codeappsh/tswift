@@ -1,24 +1,42 @@
+import Darwin
+
 /// How to parse a file, beyond what its name says.
 struct ParseOptions: Sendable {
-    var fileName: String
+    let fileName: String
     /// Whether using JSX makes the file a module.
     var jsxMakesModule = false
     /// Whether the file is a module even without imports and exports.
     var isAlwaysModule = false
 
-    var isDeclarationFile: Bool { Self.isDeclarationFile(fileName) }
+    init(fileName: String, jsxMakesModule: Bool = false, isAlwaysModule: Bool = false) {
+        self.fileName = fileName
+        self.jsxMakesModule = jsxMakesModule
+        self.isAlwaysModule = isAlwaysModule
+        isDeclarationFile = Self.isDeclarationFile(fileName)
+    }
 
+    let isDeclarationFile: Bool
+
+    /// Works on bytes, because walking the characters of a long path took as long as parsing a small file.
     static func isDeclarationFile(_ name: String) -> Bool {
-        let base = name.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? ""
-        if base.hasSuffix(".d.ts") || base.hasSuffix(".d.mts") || base.hasSuffix(".d.cts") { return true }
-        // `styles.d.css.ts` declares the types of `styles.css`.
-        return base.hasSuffix(".ts") && base.contains(".d.")
+        var name = name
+        return name.withUTF8 { path in
+            let slash = path.lastIndex { $0 == UInt8(ascii: "/") || $0 == UInt8(ascii: "\\") }
+            let base = path[(slash.map { $0 + 1 } ?? 0)...]
+            func ends(with suffix: StaticString) -> Bool {
+                suffix.withUTF8Buffer { base.count >= $0.count && memcmp(path.baseAddress! + path.count - $0.count, $0.baseAddress!, $0.count) == 0 }
+            }
+            if ends(with: ".d.ts") || ends(with: ".d.mts") || ends(with: ".d.cts") { return true }
+            // `styles.d.css.ts` declares the types of `styles.css`.
+            guard ends(with: ".ts"), base.count >= 3 else { return false }
+            return base.indices.dropLast(2).contains { path[$0] == 0x2E && path[$0 + 1] == UInt8(ascii: "d") && path[$0 + 2] == 0x2E }
+        }
     }
 
     /// The kind of file, from the end of its name. `.unknown` for anything that is not a script.
     static func scriptKind(of name: String) -> ScriptKind {
-        guard let dot = name.lastIndex(of: ".") else { return .unknown }
-        return switch name[dot...].lowercased() {
+        guard let dot = name.utf8.lastIndex(of: 0x2E) else { return .unknown }
+        return switch name.utf8[dot...].count > 5 ? "" : name[dot...].lowercased() {
         case ".js", ".cjs", ".mjs": .js
         case ".jsx": .jsx
         case ".ts", ".cts", ".mts": .ts

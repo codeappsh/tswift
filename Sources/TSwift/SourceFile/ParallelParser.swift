@@ -1,10 +1,13 @@
 import Darwin
-import Synchronization
 
 /// Parses many files at once.
 enum ParallelParser {
     /// Deeply nested code needs a deep stack. Only the pages that are used take memory.
     private static let stackBytes = 256 << 20
+
+    /// How many threads may read files at a time. Opening files is most of the work, and macOS gets
+    /// slower at it with more: 14,000 files took 147 ms with 1 thread, 80 with 4 and 126 with 8 (M5).
+    nonisolated(unsafe) static var readerLimit = 4
 
     static var defaultThreadCount: Int {
         var count: Int32 = 0
@@ -13,36 +16,7 @@ enum ParallelParser {
         return max(1, Int(count))
     }
 
-    /// Runs `work` for every index below `count`. Each thread takes the next index when it is ready
-    /// for more, so slower cores do not hold up the rest.
-    static func run(count: Int, threads: Int, _ work: @escaping @Sendable (Int, TextCache) -> Void) {
-        let job = Job(count: count, work: work)
-        let handles = (0..<max(1, min(threads, count))).map { _ in start(job) }
-        for handle in handles { pthread_join(handle, nil) }
-    }
-
-    private final class Job: Sendable {
-        let next = Atomic<Int>(0)
-        let count: Int
-        let work: @Sendable (Int, TextCache) -> Void
-
-        init(count: Int, work: @escaping @Sendable (Int, TextCache) -> Void) {
-            self.count = count
-            self.work = work
-        }
-
-        func run() {
-            let cache = TextCache()
-            defer { cache.deallocate() }
-            while true {
-                let index = next.wrappingAdd(1, ordering: .relaxed).oldValue
-                if index >= count { return }
-                work(index, cache)
-            }
-        }
-    }
-
-    private static func start(_ job: Job) -> pthread_t {
+    private static func start(_ job: ParsingJob) -> pthread_t {
         var attributes = pthread_attr_t()
         pthread_attr_init(&attributes)
         pthread_attr_setstacksize(&attributes, stackBytes)
@@ -50,7 +24,7 @@ enum ParallelParser {
         defer { pthread_attr_destroy(&attributes) }
         var handle: pthread_t?
         let status = pthread_create(&handle, &attributes, { argument in
-            Unmanaged<Job>.fromOpaque(argument).takeRetainedValue().run()
+            Unmanaged<ParsingJob>.fromOpaque(argument).takeRetainedValue().run()
             return nil
         }, Unmanaged.passRetained(job).toOpaque())
         precondition(status == 0, "Could not start a parser thread")
@@ -59,27 +33,9 @@ enum ParallelParser {
 
     /// Files that cannot be read are left out as nil.
     static func parse(_ paths: [String], threads: Int = defaultThreadCount) -> [SourceFile?] {
-        let results = Results(count: paths.count)
-        run(count: paths.count, threads: threads) { index, cache in
-            guard let source = SourceText(path: paths[index]) else { return }
-            let options = ParseOptions(fileName: paths[index])
-            results.slots[index] = SourceFile.parse(source, options: options, scriptKind: ParseOptions.scriptKind(of: paths[index]), cache: cache)
-        }
-        return Array(UnsafeBufferPointer(start: results.slots, count: paths.count))
-    }
-
-    /// Every thread writes only its own slots.
-    private final class Results: @unchecked Sendable {
-        let slots: UnsafeMutablePointer<SourceFile?>
-        private let count: Int
-        init(count: Int) {
-            self.count = count
-            slots = .allocate(capacity: count)
-            slots.initialize(repeating: nil, count: count)
-        }
-        deinit {
-            slots.deinitialize(count: count)
-            slots.deallocate()
-        }
+        let job = ParsingJob(paths, readerLimit: readerLimit)
+        let handles = (0..<max(1, min(threads, paths.count))).map { _ in start(job) }
+        for handle in handles { pthread_join(handle, nil) }
+        return job.takeResults()
     }
 }

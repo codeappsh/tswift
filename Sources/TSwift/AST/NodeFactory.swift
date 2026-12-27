@@ -4,7 +4,7 @@ struct NodeFactory: ~Copyable {
     var nodeCount = 0
     var textCount = 0
 
-    init(expectedBytes: Int) { arena = Arena(expectedBytes: expectedBytes) }
+    init(in chunk: Chunk) { arena = Arena(in: chunk) }
 
     @inline(__always)
     mutating func allocate(_ kind: Kind, slots: Int, packed: UInt16) -> Node {

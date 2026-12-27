@@ -46,7 +46,8 @@ struct Parser: ~Copyable {
         self.scriptKind = scriptKind
         isJavaScript = scriptKind.isJavaScript
         scanner = Scanner(source: source, variant: scriptKind.languageVariant, cache: cache)
-        factory = NodeFactory(expectedBytes: source.count * 7)
+        factory = NodeFactory(in: cache.spare.pointee.nodes)
+        cache.spare.pointee.nodes = .none
         contextFlags = switch scriptKind {
         case .js, .jsx: .javaScriptFile
         case .json: .javaScriptFile | .jsonFile
