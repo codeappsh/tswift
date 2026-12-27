@@ -2,11 +2,12 @@ import Darwin
 
 /// Checks the files of a program on several threads, each with a checker of its own.
 final class ProgramChecker: @unchecked Sendable {
-    /// When to look for errors about declaration files, for programs that have them.
-    enum DeclarationErrors { case always, ifAllElseIsRight }
+    /// How much to report. Compilers leave out what earlier errors can cause: everything in the files
+    /// when a type that all programs need is missing, and declaration files when there is any error.
+    enum Reporting { case everything, likelyCauses }
 
     private let program: Program
-    private let declarationErrors: DeclarationErrors
+    private let reporting: Reporting
     private var mutex = pthread_mutex_t()
     private var allChecked = pthread_cond_t()
     private let shares: FileShares
@@ -15,9 +16,9 @@ final class ProgramChecker: @unchecked Sendable {
     private var global: [[Diagnostic]]
     private var aboutDeclarations: [[Diagnostic]]
 
-    private init(_ program: Program, threads: Int, _ declarationErrors: DeclarationErrors) {
+    private init(_ program: Program, threads: Int, _ reporting: Reporting) {
         self.program = program
-        self.declarationErrors = declarationErrors
+        self.reporting = reporting
         busyThreads = threads
         shares = FileShares(Self.filesToCheck(program), threads: threads)
         found = Array(repeating: [], count: program.files.count)
@@ -44,10 +45,10 @@ final class ProgramChecker: @unchecked Sendable {
 
     /// Everything that is wrong with a program, file by file, except for its syntax.
     static func check(
-        _ program: Program, threads: Int = 1, declarationErrors: DeclarationErrors = .ifAllElseIsRight
+        _ program: Program, threads: Int = 1, reporting: Reporting = .likelyCauses
     ) -> [Diagnostic] {
         let threads = WorkerThreads.checkerCount(threads)
-        let checker = ProgramChecker(program, threads: threads, declarationErrors)
+        let checker = ProgramChecker(program, threads: threads, reporting)
         WorkerThreads.run(threads) { checker.run($0) }
         return Array(checker.global.joined()) + checker.found.joined() + checker.aboutDeclarations.joined()
     }
@@ -55,6 +56,13 @@ final class ProgramChecker: @unchecked Sendable {
     private func run(_ thread: Int) {
         let checker = Checker(program)
         checker.makesSuggestions = false
+        if reporting == .likelyCauses {
+            let diagnostics = checker.run { checker.getGlobalDiagnostics() }
+            if !diagnostics.isEmpty {
+                locked { global[thread] = diagnostics }
+                return checker.close()
+            }
+        }
         var checked: [Int] = []
         while let index = shares.next(for: thread) {
             let file = program.files[index]
@@ -70,7 +78,7 @@ final class ProgramChecker: @unchecked Sendable {
 
     /// Stays with the checker that knows the types of these files already.
     private func checkDeclarationFiles(of indices: [Int], _ checker: Checker) {
-        if declarationErrors == .ifAllElseIsRight && !waitUntilAllIsRight() { return }
+        if reporting == .likelyCauses && !waitUntilAllIsRight() { return }
         for index in indices where OutputPaths.isEmitted(program.files[index], program.options) && !program.files[index].isJSON {
             let file = program.files[index].source.node.asSourceFile
             let diagnostics = checker.run { DeclarationTransformer.diagnostics(of: file, checker) }

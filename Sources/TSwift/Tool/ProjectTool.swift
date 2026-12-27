@@ -40,17 +40,19 @@ package struct ProjectTool {
         let fileSystem = DiskFileSystem()
         guard let configuration = ConfigurationReader.read(path, fileSystem) else { return nil }
         clock.finish("config")
+        var options = configuration.options
+        options.noEmit = .true
         var loader = ProgramLoader(
-            options: configuration.options, fileSystem: fileSystem, directory: configuration.file.folder,
+            options: options, fileSystem: fileSystem, directory: configuration.file.folder,
             libraryDirectory: libraryDirectory, threads: threads)
         loader.saved = saved
         loader.isForSaving = savedPrograms != nil && saved == nil
         let program = loader.load(configuration.fileNames)
         clock.finish("load")
         let extent = SavedWriter.Extent(started: started)
-        let found = ProgramChecker.check(program, threads: threads)
+        let found = errors(in: program)
         clock.finish("check")
-        let errors = text(of: syntaxErrors(program) + configuration.diagnostics + program.diagnostics + found)
+        let errors = text(of: configuration.diagnostics + found)
         // The process is about to end, which is the quickest way to give memory back.
         _ = Unmanaged.passRetained(program)
         let source = saved == nil ? "" : ", \(saved!.fileCount) saved"
@@ -68,6 +70,14 @@ package struct ProjectTool {
             options: configuration.options, fileSystem: fileSystem, directory: configuration.file.folder,
             libraryDirectory: libraryDirectory, threads: threads)
         return loader.load(configuration.fileNames).files.map(\.path)
+    }
+
+    /// Files are only checked once their syntax and the options are right, because one mistake there can cause many errors.
+    private func errors(in program: Program) -> [Diagnostic] {
+        let syntaxErrors = syntaxErrors(program)
+        if !syntaxErrors.isEmpty { return syntaxErrors }
+        if !program.diagnostics.isEmpty { return program.diagnostics }
+        return ProgramChecker.check(program, threads: threads)
     }
 
     private func syntaxErrors(_ program: Program) -> [Diagnostic] {

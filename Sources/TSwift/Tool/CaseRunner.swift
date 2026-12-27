@@ -76,7 +76,7 @@ package final class CaseRunner {
         for file in program.files {
             for diagnostic in file.source.diagnostics + file.source.jsDiagnostics { lines.insert(line(diagnostic, file.source)) }
         }
-        for diagnostic in problems + program.diagnostics + ProgramChecker.check(program, declarationErrors: .always) where diagnostic.category == .error {
+        for diagnostic in problems + program.diagnostics + ProgramChecker.check(program, reporting: .everything) where diagnostic.category == .error {
             lines.insert(line(diagnostic, diagnostic.file.exists ? diagnostic.file.file : nil))
         }
         for line in lines.sorted() { print(line) }
