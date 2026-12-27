@@ -32,20 +32,24 @@ extension Checker {
     }
 }
 
-extension NodeBuilderImpl {
-    /// How to import a file from another one.
-    ///
-    /// Microsoft's compiler also considers `paths`, `exports` of packages and what is imported already.
-    func moduleSpecifier(for file: SourceFileNode, from importer: SourceFileNode, isESM: Bool) -> Text {
-        let path = file.fileName
-        let packages = Text("/node_modules/")
-        let inPackages = path.lastIndex(of: packages)
-        if inPackages >= 0, importer.fileName.hasPrefix(path.prefix(inPackages)) {
-            return path.dropFirst(inPackages + packages.count).trimmingPrefix(Text("@types/")).withoutScriptExtension
-                .trimmingSuffix(Text("/index"))
+extension Checker {
+    /// The module declared as `declare module "name"` that a symbol is, or that exports the symbol with `export =`.
+    func ambientModule(of symbol: Symbol) -> (name: Text, symbol: Symbol)? {
+        for declaration in symbol.declarationList where isModuleWithStringLiteralName(declaration) {
+            if !isModuleAugmentationExternal(declaration) || !isExternalModuleNameRelative(declaration.name.text) {
+                return (declaration.name.text, symbol)
+            }
         }
-        let relative = path.relative(toDirectory: importer.fileName.directory)
-        return relative.withoutScriptExtension + Text(isESM ? ".js" : "")
+        for declaration in symbol.declarationList where declaration.kind == .moduleDeclaration {
+            let container = findAncestor(declaration, isModuleWithStringLiteralName)
+            guard container.exists, container.parent.kind == .sourceFile else { continue }
+            let assignment = container.symbol.exports.lookup(SymbolName.exportEquals).0.valueDeclaration
+            guard assignment.kind == .exportAssignment else { continue }
+            var exported = getSymbolAtLocation(assignment.expression, false)
+            if exported.flags.has(.alias) { exported = getAliasedSymbol(exported) }
+            if exported.exists, exported == declaration.symbol { return (container.name.text, container.symbol) }
+        }
+        return nil
     }
 }
 
@@ -92,12 +96,4 @@ extension Text {
 
     var pathPartCount: Int { bytes.reduce(0) { $1 == UInt8(ascii: "/") ? $0 + 1 : $0 } }
     var droppingDigits: Text { dropFirst(bytes.prefix { (0x30...0x39).contains($0) }.count) }
-
-    fileprivate var withoutScriptExtension: Text {
-        for ending in [".d.ts", ".d.mts", ".d.cts", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]
-        where hasSuffix(Text(ending)) {
-            return prefix(count - ending.utf8.count)
-        }
-        return self
-    }
 }

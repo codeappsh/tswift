@@ -99,3 +99,35 @@ enum Path {
 
     static func hasExtension(_ path: String) -> Bool { fileName(of: path).utf8.contains(UInt8(ascii: ".")) }
 }
+
+/// Paths as they are written in imports.
+extension Path {
+    static func isRelative(_ path: String) -> Bool { path == "." || path == ".." || path.hasPrefix("./") || path.hasPrefix("../") }
+
+    static func contains(_ folder: String, _ path: String) -> Bool { path == folder || relative(path, below: folder) != nil }
+
+    /// The way from a folder to a file, such as `../other/file` or `file`.
+    static func route(to path: String, from folder: String) -> String {
+        let (start, end) = (folder.split(separator: "/"), path.split(separator: "/"))
+        let shared = zip(start, end).prefix { $0 == $1 }.count
+        return (Array(repeating: "..", count: start.count - shared) + end.dropFirst(shared)).joined(separator: "/")
+    }
+
+    /// The same, but it always starts with a dot.
+    static func relative(_ path: String, from folder: String) -> String {
+        let route = route(to: path, from: folder)
+        return isRelative(route) ? route : "./" + route
+    }
+
+    /// Adds to the name of a package or of a folder in one.
+    static func joined(_ name: String, _ path: String) -> String { String(normalize("/\(name)/\(path)").dropFirst()) }
+
+    static func withoutKnownExtension(_ path: String) -> String { String(path.dropLast(Text(path).knownExtension.count)) }
+
+    static func partCount(_ path: String) -> Int { path.utf8.count { $0 == UInt8(ascii: "/") } }
+
+    /// Files that tools keep for themselves.
+    static func isInternal(_ path: String) -> Bool {
+        path.contains("/node_modules/.") || path.contains("/.git") || path.contains(".#")
+    }
+}

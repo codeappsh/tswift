@@ -17,6 +17,8 @@ final class PackageInfo: Sendable {
     /// Set for packages in `@types` that are only there because the real one has its own types.
     let hasNoTypes: Bool
     let peerDependencies: [String]
+    /// Every package it needs when it runs.
+    let dependencies: [String]
     /// Where the files for this version of TypeScript are, from `typesVersions`.
     let versionPaths: PathMapping?
     /// The versions of the peers, once they have been looked up.
@@ -36,6 +38,7 @@ final class PackageInfo: Sendable {
         exports = json?["exports"]
         imports = json?["imports"]
         peerDependencies = json?["peerDependencies"]?.members?.map(\.name).sorted() ?? []
+        dependencies = ["dependencies", "peerDependencies", "optionalDependencies"].flatMap { json?[$0]?.members?.map(\.name) ?? [] }
         versionPaths = json?["typesVersions"].flatMap(Self.versionPaths)
     }
 

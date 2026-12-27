@@ -1,3 +1,5 @@
+import Synchronization
+
 /// The files being checked, how they refer to each other, and the options.
 final class Program: @unchecked Sendable {
     let options: CompilerOptions
@@ -8,19 +10,26 @@ final class Program: @unchecked Sendable {
     let diagnostics: [Diagnostic]
     private let byNode: [SourceFileNode: ProgramFile]
     private let byName: [Text: SourceFileNode]
+    /// The paths of files that others stand for.
+    private let copies: [String: ProgramFile]
+    let resolver: ModuleResolver
+    private let links = Mutex<LinkedFolders?>(nil)
     /// Holds the nodes that no file has, and the list of files.
     private let memory: ProgramMemory
 
-    init(options: CompilerOptions, files: [ProgramFile], copies: [String: ProgramFile], diagnostics: [Diagnostic], memory: ProgramMemory) {
+    init(options: CompilerOptions, files: [ProgramFile], copies: [String: ProgramFile], diagnostics: [Diagnostic],
+         resolver: ModuleResolver, memory: ProgramMemory) {
         self.options = options
         self.files = files
         self.diagnostics = diagnostics
+        self.resolver = resolver
         self.memory = memory
+        self.copies = copies
         let nodes = files.map { $0.source.node.asSourceFile }
         sourceFiles = memory.use { Slice(nodes) }
         byNode = Dictionary(uniqueKeysWithValues: zip(nodes, files))
-        let copies = copies.map { (Text($0), $1.source.node.asSourceFile) }
-        byName = Dictionary(nodes.map { ($0.fileName, $0) } + copies, uniquingKeysWith: { first, _ in first })
+        let copiesByName = copies.map { (Text($0), $1.source.node.asSourceFile) }
+        byName = Dictionary(nodes.map { ($0.fileName, $0) } + copiesByName, uniquingKeysWith: { first, _ in first })
     }
 
     subscript(_ file: SourceFileNode) -> ProgramFile { byNode[file].unsafelyUnwrapped }
@@ -32,6 +41,24 @@ final class Program: @unchecked Sendable {
     func getResolvedModule(_ file: SourceFileNode, _ name: Text, _ mode: ModuleKind) -> ResolvedModule? {
         self[file].modules[ProgramFile.ResolutionKey(name: name, mode: mode)]
     }
+
+    // MARK: For the paths in imports
+
+    var linkedFolders: LinkedFolders {
+        links.withLock { links in
+            if let links { return links }
+            let found = LinkedFolders(files, resolver)
+            links = found
+            return found
+        }
+    }
+
+    var outputPaths: OutputPaths { OutputPaths(options, files, directory: resolver.directory) }
+
+    /// Where else the package of a file is installed.
+    func copies(of path: String) -> [String] { copies.filter { $1.path == path }.map(\.key) }
+
+    // MARK: Module formats
 
     private func format(_ file: SourceFileNode) -> ModuleFormat { self[file].format(options) }
 

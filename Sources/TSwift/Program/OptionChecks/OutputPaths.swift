@@ -63,6 +63,13 @@ struct OutputPaths {
         return outputs
     }
 
+    /// The code and the declarations for a file, wherever it is.
+    func files(for path: String) -> (code: String, declarations: String) {
+        let directory = options.declarationDir.isEmpty ? options.outDir : options.declarationDir
+        return (moved(path, to: options.outDir).withoutExtension + codeExtension(of: path),
+                moved(path, to: directory).withoutExtension + declarationExtension(of: path))
+    }
+
     /// The file that keeps what is known for the next time.
     var buildInfo: String? {
         guard options.incremental.isTrue || options.composite.isTrue else { return nil }

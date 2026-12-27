@@ -942,8 +942,14 @@ extension NodeBuilderImpl {
         if let known = specifierCache[symbol]?[cacheKey] {
             return moduleSpecifierResultForSymbol(known, originalImportAttributesType, symbol)
         }
-        let result = ModuleSpecifierResult(
-            specifier: moduleSpecifier(for: getSourceFileOfModule(symbol), from: contextFile, isESM: resolutionMode == .esNext))
+        let result: ModuleSpecifierResult
+        if let ambient = ch.ambientModule(of: symbol) {
+            result = ModuleSpecifierResult(specifier: ambient.name, importAttributesType: ch.getTypeOfModuleImportAttributes(ambient.symbol))
+        } else {
+            let writer = ImportPathWriter(program: ch.program, importer: contextFile, requestedMode: overrideImportMode,
+                                          needsExtension: resolutionMode == .esNext)
+            result = ModuleSpecifierResult(specifier: Text(writer.path(to: getSourceFileOfModule(symbol))))
+        }
         specifierCache[symbol, default: [:]][cacheKey] = result
         return moduleSpecifierResultForSymbol(result, originalImportAttributesType, symbol)
     }

@@ -6,6 +6,9 @@ enum FileExtension {
     static let json = Text(".json")
 
     static let typeScript = [ts, tsx, dts, cts, dcts, mts, dmts]
+    static let javaScript = [js, jsx, mjs, cjs]
+    /// Node wants to see these in every import.
+    static let neverOptional = [mts, dmts, mjs, cts, dcts, cjs]
     /// Declaration files come first, as their extensions end like the others.
     static let typeScriptLongestFirst = [dts, dcts, dmts, ts, tsx, mts, cts]
     static let known = [dts, dmts, dcts, mjs, mts, cjs, cts, ts, js, tsx, jsx, json]

@@ -35,7 +35,7 @@ extension ModuleSearch {
     }
 
     /// Whether a condition of `exports` holds, including those for certain versions of TypeScript.
-    func holds(_ condition: String) -> Bool {
+    static func holds(_ condition: String, _ conditions: [String]) -> Bool {
         if condition == "default" || conditions.contains(condition) { return true }
         guard condition.hasPrefix("types@"), conditions.contains("types") else { return false }
         return VersionRange(String(condition.dropFirst(6)))?.contains(VersionRange.typeScript) ?? false
@@ -79,7 +79,7 @@ extension ModuleSearch {
                 for target in targets { if let found = follow(target, rest, isPattern: isPattern, &search) { return found } }
                 return nil
             case .object(let members):
-                for (condition, target) in members where search.holds(condition) {
+                for (condition, target) in members where ModuleSearch.holds(condition, search.conditions) {
                     if let found = follow(target, rest, isPattern: isPattern, &search) { return found }
                 }
                 return nil

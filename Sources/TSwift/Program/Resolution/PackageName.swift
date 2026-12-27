@@ -14,6 +14,14 @@ enum PackageName {
         return "\(name[name.index(after: name.startIndex)..<slash])__\(name[name.index(after: slash)...])"
     }
 
+    /// The other way around, for a path that may start with `@types`.
+    static func ofTypes(_ name: String) -> String {
+        guard name.hasPrefix("@types/") else { return name }
+        let name = name.dropFirst(7)
+        guard let separator = name.firstRange(of: "__") else { return String(name) }
+        return "@\(name[..<separator.lowerBound])/\(name[separator.upperBound...])"
+    }
+
     /// The folder of the package that a file belongs to, if it is in `node_modules`.
     static func directory(of path: String) -> String? {
         guard let start = Path.startOfPackage(path) else { return nil }
