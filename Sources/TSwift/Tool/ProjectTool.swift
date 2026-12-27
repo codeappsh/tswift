@@ -16,11 +16,12 @@ package struct ProjectTool {
         savedPrograms = usesSaved ? .standard : nil
     }
 
-    private static var currentDirectory: String {
+    /// Asked for once, as finding out opens the folder.
+    private static let currentDirectory: String = {
         guard let path = getcwd(nil, 0) else { return "/" }
         defer { free(path) }
         return String(cString: path)
-    }
+    }()
 
     /// What came out of checking a project.
     package struct Report {
@@ -98,15 +99,28 @@ package struct ProjectTool {
     }
 
     /// The errors as they are written, one for each.
-    static func lines(_ diagnostics: [Diagnostic]) -> [String] { diagnostics.filter { $0.category == .error }.map(line) }
+    static func lines(_ diagnostics: [Diagnostic]) -> [String] {
+        // Errors come file by file, and a file can have thousands.
+        var (file, name) = (SourceFileNode.none, "")
+        return diagnostics.filter { $0.category == .error }.map { diagnostic in
+            if diagnostic.file != file { (file, name) = (diagnostic.file, Self.name(of: diagnostic.file)) }
+            return line(diagnostic, in: name)
+        }
+    }
 
-    private static func line(_ diagnostic: Diagnostic) -> String {
+    private static func line(_ diagnostic: Diagnostic, in fileName: String) -> String {
         let message = "error TS\(diagnostic.code): \(diagnostic.text)\n" + chain(diagnostic.chain, depth: 1)
         guard diagnostic.file.exists else { return message }
         let file = diagnostic.file.file
         let (line, column) = file.lineMap.position(diagnostic.range.pos, in: file.source)
-        let name = Text(file.options.fileName).relative(toDirectory: Text(currentDirectory)).string
-        return "\(name.hasPrefix("./") ? String(name.dropFirst(2)) : name)(\(line + 1),\(column + 1)): \(message)"
+        return "\(fileName)(\(line + 1),\(column + 1)): \(message)"
+    }
+
+    /// The path of a file from where the tool runs.
+    private static func name(of file: SourceFileNode) -> String {
+        if file.isNone { return "" }
+        let name = Text(file.file.options.fileName).relative(toDirectory: Text(currentDirectory)).string
+        return name.hasPrefix("./") ? String(name.dropFirst(2)) : name
     }
 
     private static func chain(_ diagnostics: [Diagnostic], depth: Int) -> String {
