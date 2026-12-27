@@ -1,0 +1,5 @@
+.build/
+.reference/
+.swiftpm/
+*.xcodeproj
+.DS_Store
