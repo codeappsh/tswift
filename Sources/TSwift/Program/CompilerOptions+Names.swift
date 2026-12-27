@@ -125,6 +125,7 @@ extension CompilerOptions {
         "jsxfactory": .text(\.jsxFactory),
         "jsxfragmentfactory": .text(\.jsxFragmentFactory),
         "jsximportsource": .text(\.jsxImportSource),
+        "declarationdir": .text(\.declarationDir),
         "outdir": .text(\.outDir),
         "project": .text(\.project),
         "reactnamespace": .text(\.reactNamespace),

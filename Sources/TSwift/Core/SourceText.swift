@@ -69,6 +69,8 @@ final class SourceText: @unchecked Sendable {
         decode(start &+ UInt(bitPattern: pos), limit: start &+ UInt(bitPattern: count))
     }
 
+    var bytes: UnsafeBufferPointer<UInt8> { UnsafeBufferPointer(start: UnsafePointer(bitPattern: start), count: count) }
+
     func string(_ start: Int, _ end: Int) -> String {
         String(decoding: UnsafeRawBufferPointer(start: UnsafeRawPointer(bitPattern: self.start), count: count)[start..<end], as: UTF8.self)
     }

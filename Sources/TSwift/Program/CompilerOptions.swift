@@ -18,6 +18,7 @@ final class CompilerOptions {
     var composite: Tristate = .unknown
     var emitDecoratorMetadata: Tristate = .unknown
     var declaration: Tristate = .unknown
+    var declarationDir: Text = .none
     var deduplicatePackages: Tristate = .unknown
     var erasableSyntaxOnly: Tristate = .unknown
     var exactOptionalPropertyTypes: Tristate = .unknown
@@ -59,7 +60,7 @@ final class CompilerOptions {
     var noUncheckedSideEffectImports: Tristate = .unknown
     var outDir: Text = .none
     /// Other places to look for module names that match a pattern, in the order they were written.
-    var paths: [(pattern: String, targets: [String])] = []
+    var paths = PathMapping(entries: [])
     var preserveConstEnums: Tristate = .unknown
     var preserveSymlinks: Tristate = .unknown
     var project: Text = .none

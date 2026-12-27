@@ -14,7 +14,7 @@ struct ProgramLoader {
 
     func load(_ paths: [String]) -> Program {
         let memory = ProgramMemory()
-        let resolver = ModuleResolver(options: options, fileSystem: fileSystem)
+        let resolver = ModuleResolver(options: options, fileSystem: fileSystem, directory: directory)
         let job = LoadingJob(self, resolver, memory)
         var (roots, diagnostics) = roots(paths)
         let types = automaticTypes(resolver)
@@ -24,6 +24,8 @@ struct ProgramLoader {
         WorkerThreads.run(threads) { _ in job.run() }
         let files = inOrder(roots, job.files)
         diagnostics += files.flatMap(\.diagnostics)
+        let problems = Set(files.flatMap { Array($0.modules.values) + Array($0.typeReferences.values) }.flatMap(\.problems))
+        diagnostics += problems.map { Diagnostic($0.message, TextRange(0, 0), $0.arguments) }
         return Program(options: options, files: files, diagnostics: diagnostics, memory: memory)
     }
 
@@ -50,9 +52,9 @@ struct ProgramLoader {
     private func automaticTypes(_ resolver: ModuleResolver) -> (references: [ProgramFile.Reference], diagnostics: [Diagnostic]) {
         var references: [ProgramFile.Reference] = []
         var diagnostics: [Diagnostic] = []
-        for name in resolver.automaticTypeNames(in: directory) {
-            let resolved = resolver.resolveTypeReference(name, from: "\(directory)/__inferred type names__.ts", mode: .none)
-            if let resolved, resolved.isResolved {
+        for name in resolver.automaticTypeNames {
+            let resolved = resolver.resolveTypeReference(name, from: "\(directory)/__inferred type names__.ts", mode: .none, isAutomatic: true)
+            if resolved.isResolved {
                 references.append(ProgramFile.Reference(path: resolved.fileName.string))
             } else {
                 diagnostics.append(Diagnostic(.cannot_find_type_definition_file_for_0, TextRange(0, 0), [name]))

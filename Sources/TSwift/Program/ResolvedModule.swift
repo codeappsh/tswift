@@ -9,6 +9,11 @@ struct ResolvedModule: Sendable {
     /// Types that are there, but that the package does not export.
     var alternateResult = Text.none
     var packageName = Text.none
+    var package = PackageID()
+    /// The path before following symbolic links, if there were any.
+    var linkName = Text.none
+    /// What went wrong while looking for it.
+    var problems: [ResolutionProblem] = []
 
     var isResolved: Bool { !fileName.isEmpty }
 }

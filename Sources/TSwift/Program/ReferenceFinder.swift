@@ -43,7 +43,7 @@ struct ReferenceFinder {
         }
         let resolved = resolver.resolveTypeReference(reference.fileName, from: path, mode: mode)
         file.typeReferences[ProgramFile.ResolutionKey(name: Text(reference.fileName), mode: mode)] = resolved
-        if let resolved, resolved.isResolved {
+        if resolved.isResolved {
             file.references.append(ProgramFile.Reference(path: resolved.fileName.string))
         } else {
             report(.cannot_find_type_definition_file_for_0, reference.range, [reference.fileName])
@@ -89,7 +89,7 @@ struct ReferenceFinder {
             file.modules[key] = ResolvedModule()
             return
         }
-        let module = resolver.resolveModule(name.string, from: path, mode: key.mode) ?? ResolvedModule()
+        let module = resolver.resolveModule(name.string, from: path, mode: key.mode)
         file.modules[key] = module
         guard module.isResolved, !options.noResolve.isTrue, isLoaded(module) else { return }
         // An import in a comment of a TypeScript file does not bring anything in.
