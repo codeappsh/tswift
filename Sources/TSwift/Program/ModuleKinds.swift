@@ -2,3 +2,6 @@
 extension ModuleKind: Comparable {
     static func < (a: Self, b: Self) -> Bool { a.raw < b.raw }
 }
+extension ModuleResolutionKind: Comparable {
+    static func < (a: Self, b: Self) -> Bool { a.raw < b.raw }
+}

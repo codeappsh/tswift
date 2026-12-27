@@ -1,5 +1,8 @@
 /// The options of tsc that matter for checking. Those about output only are left out.
 final class CompilerOptions {
+    /// Reading any text, even an empty one, needs the heap to be there.
+    init() { _ = InternTable.shared }
+
     var allowJs: Tristate = .unknown
     var allowArbitraryExtensions: Tristate = .unknown
     var allowImportingTsExtensions: Tristate = .unknown
@@ -26,10 +29,15 @@ final class CompilerOptions {
     var jsxFragmentFactory: Text = .none
     var jsxImportSource: Text = .none
     var lib: Slice<Text> = .none
+    /// Whether `lib` was given, even if it is empty.
+    var hasLib = false
     var libReplacement: Tristate = .unknown
     var module: ModuleKind = .none
     var moduleResolution: ModuleResolutionKind = .none
+    var moduleDetection: ModuleDetection?
     var moduleSuffixes: Slice<Text> = .none
+    /// How many packages deep JavaScript files are followed.
+    var maxNodeModuleJsDepth = 0
     var noEmit: Tristate = .unknown
     var noCheck: Tristate = .unknown
     var noErrorTruncation: Tristate = .unknown
@@ -47,6 +55,8 @@ final class CompilerOptions {
     var noImplicitOverride: Tristate = .unknown
     var noUncheckedSideEffectImports: Tristate = .unknown
     var outDir: Text = .none
+    /// Other places to look for module names that match a pattern, in the order they were written.
+    var paths: [(pattern: String, targets: [String])] = []
     var preserveConstEnums: Tristate = .unknown
     var preserveSymlinks: Tristate = .unknown
     var project: Text = .none
@@ -85,4 +95,14 @@ final class CompilerOptions {
     var generateCpuProfile: Text = .none
     var generateTrace: Text = .none
     var noEmitForJsFiles: Tristate = .unknown
+}
+
+/// When a file is a module.
+enum ModuleDetection: Sendable {
+    /// With imports or exports, with JSX if that needs an import, or if its extension or package says so.
+    case auto
+    /// With imports or exports only.
+    case legacy
+    /// Always, except for declaration files.
+    case force
 }

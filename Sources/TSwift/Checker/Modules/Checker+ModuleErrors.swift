@@ -95,7 +95,7 @@ extension Checker {
     func getPackagesMap() -> Map<Text, Bool> {
         if packagesMap.exists { return packagesMap }
         packagesMap = .make()
-        for module in program.resolutions.values.joined().map(\.value) where !module.packageName.isEmpty {
+        for module in program.files.lazy.flatMap(\.modules.values) where !module.packageName.isEmpty {
             packagesMap[module.packageName] = packagesMap[module.packageName] || module.fileExtension == FileExtension.dts
         }
         return packagesMap

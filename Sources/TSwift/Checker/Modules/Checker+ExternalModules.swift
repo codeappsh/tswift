@@ -14,7 +14,7 @@ extension Checker {
 
         let reference = moduleReference(name, from: location, errorNode)
         let resolved = program.getResolvedModule(reference.file, name, reference.mode)
-        let problem = errorNode.exists ? resolved.flatMap { resolutionProblem($0, in: reference.file) } : nil
+        let problem = errorNode.exists ? resolved.flatMap { $0.problem(compilerOptions, isInDeclarationFile: reference.file.isDeclarationFile) } : nil
         if let resolved, resolved.isResolved, problem == nil || problem == .module_0_was_resolved_to_1_but_jsx_is_not_set {
             let target = program.getSourceFileForResolvedModule(resolved)
             if target.exists { return symbol(of: target, resolved, reference, attributes, problem, notFound) }
@@ -99,25 +99,5 @@ extension Checker {
         guard isVariableDeclarationInitializedWithRequireHelper(node, true) else { return .none }
         let call = getLeftmostAccessExpression(node.initializer)
         return isRequireCall(call, true) ? call.arguments[0] : .none
-    }
-
-    /// Why a file that was found cannot be used with these options.
-    private func resolutionProblem(_ module: ResolvedModule, in file: SourceFileNode) -> Message? {
-        let options = compilerOptions!
-        let needsJsx: Message? = options.jsx == .none ? .module_0_was_resolved_to_1_but_jsx_is_not_set : nil
-        let needsJs: Message? = options.getAllowJS() || !options.getStrictOptionValue(options.noImplicitAny)
-            ? nil : .could_not_find_a_declaration_file_for_module_0_1_implicitly_has_an_any_type
-        switch module.fileExtension {
-        case _ where !module.isResolved: return nil
-        case FileExtension.tsx: return needsJsx
-        case FileExtension.jsx: return needsJsx ?? needsJs
-        case FileExtension.js, FileExtension.mjs, FileExtension.cjs: return needsJs
-        case FileExtension.json:
-            return options.getResolveJsonModule() ? nil : .module_0_was_resolved_to_1_but_resolveJsonModule_is_not_used
-        case _ where FileExtension.isTypeScript(module.fileExtension): return nil
-        default:
-            let isAllowed = file.isDeclarationFile || options.allowArbitraryExtensions.isTrue
-            return isAllowed ? nil : .module_0_was_resolved_to_1_but_allowArbitraryExtensions_is_not_set
-        }
     }
 }

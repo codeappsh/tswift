@@ -2,35 +2,45 @@
 final class Program: @unchecked Sendable {
     let options: CompilerOptions
     let sourceFiles: Slice<SourceFileNode>
-    /// The files of the standard library.
-    let libraryFiles: Set<SourceFileNode>
-    /// Per file, what each module name in it refers to.
-    let resolutions: [SourceFileNode: [Text: ResolvedModule]]
+    /// In the order they are checked: the standard library, then every file after what it refers to.
+    let files: [ProgramFile]
+    /// Problems with the program itself, such as files that are missing.
+    let diagnostics: [Diagnostic]
+    private let byNode: [SourceFileNode: ProgramFile]
     private let byName: [Text: SourceFileNode]
+    /// Holds the nodes that no file has, and the list of files.
+    private let memory: ProgramMemory
 
-    init(options: CompilerOptions, sourceFiles: Slice<SourceFileNode>, libraryFiles: Set<SourceFileNode>,
-         resolutions: [SourceFileNode: [Text: ResolvedModule]]) {
+    init(options: CompilerOptions, files: [ProgramFile], diagnostics: [Diagnostic], memory: ProgramMemory) {
         self.options = options
-        self.sourceFiles = sourceFiles
-        self.libraryFiles = libraryFiles
-        self.resolutions = resolutions
-        byName = Dictionary(sourceFiles.map { ($0.fileName, $0) }, uniquingKeysWith: { first, _ in first })
+        self.files = files
+        self.diagnostics = diagnostics
+        self.memory = memory
+        let nodes = files.map { $0.source.node.asSourceFile }
+        sourceFiles = memory.use { Slice(nodes) }
+        byNode = Dictionary(uniqueKeysWithValues: zip(nodes, files))
+        byName = Dictionary(nodes.map { ($0.fileName, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    func isSourceFileDefaultLibrary(_ file: SourceFileNode) -> Bool { libraryFiles.contains(file) }
+    subscript(_ file: SourceFileNode) -> ProgramFile { byNode[file].unsafelyUnwrapped }
+
+    func isSourceFileDefaultLibrary(_ file: SourceFileNode) -> Bool { self[file].isLibrary }
     func fileExists(_ name: Text) -> Bool { byName[name] != nil }
     func getSourceFileForResolvedModule(_ module: ResolvedModule?) -> SourceFileNode { module.flatMap { byName[$0.fileName] } ?? .none }
-    func getResolvedModule(_ file: SourceFileNode, _ name: Text, _ mode: ModuleKind) -> ResolvedModule? { resolutions[file]?[name] }
 
-    func getEmitModuleFormatOfFile(_ file: SourceFileNode) -> ModuleKind { options.getEmitModuleKind() }
-    func getImpliedNodeFormatForEmit(_ file: SourceFileNode) -> ModuleKind { .none }
-    func getEmitSyntaxForUsageLocation(_ file: SourceFileNode, _ usage: Node) -> ModuleKind { .none }
-    func getModeForUsageLocation(_ file: SourceFileNode, _ usage: Node) -> ModuleKind { .none }
-    func getDefaultResolutionModeForFile(_ file: SourceFileNode) -> ModuleKind { .none }
+    func getResolvedModule(_ file: SourceFileNode, _ name: Text, _ mode: ModuleKind) -> ResolvedModule? {
+        self[file].modules[ProgramFile.ResolutionKey(name: name, mode: mode)]
+    }
 
-    func getSourceFileMetaData(_ file: SourceFileNode) -> SourceFileMetaData { SourceFileMetaData() }
-    /// The import of the JSX runtime that a file has without writing it.
-    func getJSXRuntimeImportSpecifier(_ file: SourceFileNode) -> Node { .none }
-    /// The same for the functions that emitted code calls.
-    func getImportHelpersImportSpecifier(_ file: SourceFileNode) -> Node { .none }
+    private func format(_ file: SourceFileNode) -> ModuleFormat { self[file].format(options) }
+
+    func getEmitModuleFormatOfFile(_ file: SourceFileNode) -> ModuleKind { format(file).emitted }
+    func getImpliedNodeFormatForEmit(_ file: SourceFileNode) -> ModuleKind { format(file).impliedForEmit }
+    func getEmitSyntaxForUsageLocation(_ file: SourceFileNode, _ usage: Node) -> ModuleKind { format(file).emittedSyntax(at: usage) }
+    func getModeForUsageLocation(_ file: SourceFileNode, _ usage: Node) -> ModuleKind { format(file).resolutionMode(at: usage) }
+    func getDefaultResolutionModeForFile(_ file: SourceFileNode) -> ModuleKind { format(file).defaultResolutionMode }
+
+    func getSourceFileMetaData(_ file: SourceFileNode) -> SourceFileMetaData { self[file].metaData }
+    func getJSXRuntimeImportSpecifier(_ file: SourceFileNode) -> Node { self[file].jsxRuntimeImport }
+    func getImportHelpersImportSpecifier(_ file: SourceFileNode) -> Node { self[file].importHelpersImport }
 }

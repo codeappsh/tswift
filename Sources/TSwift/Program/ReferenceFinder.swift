@@ -1,0 +1,122 @@
+/// Works out what a file refers to: other files, packages with types, libraries and modules.
+struct ReferenceFinder {
+    let file: ProgramFile
+    let loader: ProgramLoader
+    let resolver: ModuleResolver
+    let memory: ProgramMemory
+
+    private var source: SourceFile { file.source }
+    private var path: String { source.options.fileName }
+    private var options: CompilerOptions { loader.options }
+
+    mutating func find() {
+        if !options.noResolve.isTrue {
+            source.referencedFiles.forEach(addFile)
+            source.typeReferences.forEach(addTypes)
+        }
+        if !options.noLib.isTrue { source.libReferences.forEach(addLibrary) }
+        addModules()
+    }
+
+    private func report(_ message: Message, _ range: TextRange, _ arguments: [String] = []) {
+        let diagnostic = Diagnostic(message, range, arguments)
+        diagnostic.file = source.node.asSourceFile
+        file.diagnostics.append(diagnostic)
+    }
+
+    // MARK: Comments
+
+    private func addFile(_ reference: FileReference) {
+        let target = Path.join(Path.directory(of: path), reference.fileName)
+        switch SourceFileLookup(options: options, fileSystem: loader.fileSystem).find(target, named: reference.fileName) {
+        case .success(path): report(.a_file_cannot_have_a_reference_to_itself, reference.range)
+        case .success(let found): file.references.append(ProgramFile.Reference(path: found))
+        case .failure(let problem): report(problem.message, reference.range, problem.arguments)
+        }
+    }
+
+    private func addTypes(_ reference: FileReference) {
+        let mode: ModuleKind = switch reference.resolutionMode {
+        case .none: file.format(options).defaultResolutionMode
+        case .commonJS: .commonJS
+        case .esm: .esNext
+        }
+        let resolved = resolver.resolveTypeReference(reference.fileName, from: path, mode: mode)
+        file.typeReferences[ProgramFile.ResolutionKey(name: Text(reference.fileName), mode: mode)] = resolved
+        if let resolved, resolved.isResolved {
+            file.references.append(ProgramFile.Reference(path: resolved.fileName.string))
+        } else {
+            report(.cannot_find_type_definition_file_for_0, reference.range, [reference.fileName])
+        }
+    }
+
+    private func addLibrary(_ reference: FileReference) {
+        if let name = StandardLibrary.fileName(for: reference.fileName) {
+            file.references.append(loader.library(name))
+        } else {
+            report(.cannot_find_lib_definition_for_0, reference.range, [reference.fileName])
+        }
+    }
+
+    // MARK: Modules
+
+    private func addModules() {
+        let format = file.format(options)
+        addUnwrittenImports()
+        for specifier in [file.importHelpersImport, file.jsxRuntimeImport] where specifier.exists {
+            addModule(specifier, format, isUnwritten: true)
+        }
+        for specifier in source.imports { addModule(specifier, format) }
+        for name in source.moduleAugmentations where name.kind == .stringLiteral { addModule(name, format, isAugmentation: true) }
+    }
+
+    private func addUnwrittenImports() {
+        let isJavaScript = source.scriptKind.isJavaScript
+        let isModule = !source.isDeclarationFile && (options.getIsolatedModules() || source.isExternalModule)
+        if options.importHelpers.isTrue, isJavaScript || isModule { file.importHelpersImport = memory.makeImport(of: "tslib", in: source) }
+        if isJavaScript || source.scriptKind == .tsx, let name = JSXRuntime.module(for: source, options) {
+            file.jsxRuntimeImport = memory.makeImport(of: name, in: source)
+        }
+    }
+
+    private func addModule(_ specifier: Node, _ format: ModuleFormat, isUnwritten: Bool = false, isAugmentation: Bool = false) {
+        let name = specifier.text
+        if name.isEmpty || isSourcePhaseImport(specifier.parent) { return }
+        let key = ProgramFile.ResolutionKey(name: name, mode: format.resolutionMode(at: specifier))
+        if file.modules[key] != nil, !isAugmentation { return }
+        // The file declares this module itself.
+        if source.ambientModuleNames.contains(name.string) {
+            file.modules[key] = ResolvedModule()
+            return
+        }
+        let module = resolver.resolveModule(name.string, from: path, mode: key.mode) ?? ResolvedModule()
+        file.modules[key] = module
+        guard module.isResolved, !options.noResolve.isTrue, isLoaded(module) else { return }
+        // An import in a comment of a TypeScript file does not bring anything in.
+        if !isUnwritten, !isAugmentation, !source.scriptKind.isJavaScript, specifier.flags.has(.jsDoc) { return }
+        file.references.append(ProgramFile.Reference(path: module.fileName.string))
+    }
+
+    /// Whether the program is to have the file of a module, rather than an error about it.
+    private func isLoaded(_ module: ResolvedModule) -> Bool {
+        let isScript = !FileExtension.isTypeScript(module.fileExtension) && module.fileExtension != FileExtension.json
+        if isScript, !options.getAllowJS() { return false }
+        // Packages are seldom written with checking in mind, so their JavaScript is not followed.
+        if isScript, module.isExternalLibrary, options.maxNodeModuleJsDepth == 0, module.fileName.string.contains("/node_modules/") { return false }
+        return module.problem(options, isInDeclarationFile: source.isDeclarationFile) == nil
+    }
+}
+
+/// The module that JSX is compiled to calls of.
+enum JSXRuntime {
+    static func module(for file: SourceFile, _ options: CompilerOptions) -> String? {
+        func argument(_ name: Pragma.Name) -> String? { file.pragmas.last { $0.name == name }?.arguments["factory"]?.value }
+        let runtime = argument(.jsxRuntime)
+        let source = argument(.jsxImportSource)
+        if runtime == "classic" { return nil }
+        let isAutomatic = options.jsx == .reactJSX || options.jsx == .reactJSXDev || !options.jsxImportSource.isEmpty
+        guard isAutomatic || source != nil || runtime == "automatic" else { return nil }
+        let base = source ?? (options.jsxImportSource.isEmpty ? "react" : options.jsxImportSource.string)
+        return base + (options.jsx == .reactJSXDev ? "/jsx-dev-runtime" : "/jsx-runtime")
+    }
+}

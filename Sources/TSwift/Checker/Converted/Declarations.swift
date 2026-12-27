@@ -2151,9 +2151,12 @@ final class Checker {
     }
 
     deinit {
+        ChunkPool.shared.give(factory.arena.finish().used)
+        ChunkPool.shared.give(arena.pointee.finish().used)
         arena.deinitialize(count: 1)
         arena.deallocate()
     }
+
     var program: Program!
     var compilerOptions: CompilerOptions!
     var files: Slice<SourceFileNode> = .none

@@ -1,4 +1,5 @@
 import Darwin
+import os
 
 /// How to parse a file, beyond what its name says.
 struct ParseOptions: Sendable {
@@ -50,6 +51,7 @@ struct ParseOptions: Sendable {
 /// A parsed file. Owns the memory of its tree, which goes away with it.
 final class SourceFile: @unchecked Sendable {
     let options: ParseOptions
+    let name: Text
     let source: SourceText
     let scriptKind: ScriptKind
     let isDeclarationFile: Bool
@@ -92,11 +94,12 @@ final class SourceFile: @unchecked Sendable {
     /// Names from `export as namespace`.
     var globalExports = SymbolTable.none
 
-    private(set) lazy var lineMap = LineMap(source)
+    private let savedLineMap = OSAllocatedUnfairLock<LineMap?>(initialState: nil)
     private var chunks: [Chunk]
 
     init(options: ParseOptions, source: SourceText, scriptKind: ScriptKind, node: Node, chunks: [Chunk]) {
         self.options = options
+        name = Text(options.fileName)
         self.source = source
         self.scriptKind = scriptKind
         self.node = node
@@ -104,7 +107,10 @@ final class SourceFile: @unchecked Sendable {
         isDeclarationFile = scriptKind != .json && options.isDeclarationFile
     }
 
-    deinit { ChunkPool.shared.give(chunks) }
+    deinit {
+        FileTable.remove(self)
+        ChunkPool.shared.give(chunks)
+    }
 
     /// The file now owns the memory of its symbols too.
     func finishBinding(chunks: [Chunk], symbolCount: Int, diagnostics: [Diagnostic]) {
@@ -114,12 +120,22 @@ final class SourceFile: @unchecked Sendable {
         isBound = true
     }
 
+    /// Made when first needed, which is for the first error. Several checkers may ask at once.
+    var lineMap: LineMap {
+        savedLineMap.withLock { saved in
+            if let saved { return saved }
+            let map = LineMap(source)
+            saved = map
+            return map
+        }
+    }
+
     var statements: NodeList { node.asSourceFile.statements }
     var isExternalModule: Bool { externalModuleIndicator.exists }
 }
 
 /// Where each line starts.
-struct LineMap {
+struct LineMap: Sendable {
     let starts: [Int]
 
     init(_ source: SourceText) {

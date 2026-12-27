@@ -8,6 +8,7 @@ usage: tswift scan <file>                       print the tokens
        tswift bindings <file>                   print the symbols and the control flow
        tswift errors <list>                    print the syntax errors of the files named in a list
        tswift bind-errors <list>                the same for errors the binder finds
+       tswift cases <reference> <list>          run Microsoft's test cases, given the folder of their repository
        tswift time <threads> <rounds> <list>    time parsing the files named in a list, 0 threads for all cores
        tswift time-bind <threads> <rounds> <list>   the same, with binding
 """
@@ -34,6 +35,9 @@ switch (arguments.first, arguments.count) {
 case ("scan", 2): print(dumpTokens(path: arguments[1], isJSX: arguments[1].hasSuffix("x")), terminator: "")
 case ("tree", 2): print(ParseTools.dumpTree(arguments[1]), terminator: "")
 case ("bindings", 2): print(ParseTools.dumpBindings(arguments[1]), terminator: "")
+case ("cases", 3):
+    let runner = CaseRunner(reference: arguments[1])
+    for path in lines(of: arguments[2]) { runner.run(path) }
 case ("bind-errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1]), fromBinder: true), terminator: "")
 case ("errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1])), terminator: "")
 case ("time", 4), ("time-bind", 4):

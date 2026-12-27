@@ -3380,17 +3380,11 @@ extension Checker {
     /// What `with { "resolution-mode": … }` asks for, if anything.
     @discardableResult
     func getResolutionModeOverride(_ node: ImportAttributes, _ reportErrors: Bool) -> ModuleKind {
-        let attribute = node.attributes.nodes.first { $0.name.text == "resolution-mode" } ?? .none
-        let value = attribute.exists ? attribute.asImportAttribute.value : .none
-        guard value.exists, value.isStringLiteralLike else {
-            return .none
-        }
-        if value.text == "import" { return .esNext }
-        if value.text == "require" { return .commonJS }
-        if reportErrors {
+        let mode = node.resolutionModeOverride
+        if mode == .none, reportErrors, let value = node.resolutionModeValue {
             grammarErrorOnNode(value, .x_resolution_mode_should_be_either_require_or_import)
         }
-        return .none
+        return mode
     }
 
     func checkNamedTupleMember(_ node: Node) {

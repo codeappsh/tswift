@@ -1,27 +1,51 @@
+import Darwin
 import os
 
 /// Finds the `SourceFile` a tree belongs to. Its root holds the number of the file here.
+///
+/// Checkers ask all the time, so this is an array that never moves: finding a file takes no lock.
 enum FileTable {
-    private static let files = OSAllocatedUnfairLock(initialState: [SourceFile?]([nil]))
+    private static let capacity = 1 << 22
+    private struct Free { var next: UInt32 = 1; var numbers: [UInt32] = [] }
+    private static let free = OSAllocatedUnfairLock(initialState: Free())
 
-    /// Files stay here for as long as the program that uses them.
+    /// Reserved address space. The system adds memory where something is written.
+    nonisolated(unsafe) fileprivate static let files: UnsafeMutablePointer<Unmanaged<SourceFile>?> = {
+        let bytes = capacity * MemoryLayout<Unmanaged<SourceFile>?>.stride
+        let region = mmap(nil, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0)
+        precondition(region != MAP_FAILED, "TSwift could not reserve memory for its files")
+        return region!.bindMemory(to: Unmanaged<SourceFile>?.self, capacity: capacity)
+    }()
+
+    /// Must come before other threads get to see the tree.
     static func add(_ file: SourceFile) {
-        files.withLock { files in
-            if file.node.asSourceFile.fileID != 0 { return }
-            files.append(file)
-            file.node.asSourceFile.fileID = UInt32(files.count - 1)
+        let root = file.node.asSourceFile
+        if root.fileID != 0 { return }
+        let number = free.withLock { free in
+            if let number = free.numbers.popLast() { return number }
+            defer { free.next += 1 }
+            return free.next
         }
+        precondition(number < capacity, "TSwift ran out of file numbers")
+        files[Int(number)] = Unmanaged.passUnretained(file)
+        root.fileID = number
     }
 
-    static func file(_ id: Int) -> SourceFile { files.withLock { $0[id].unsafelyUnwrapped } }
+    /// For files that go away.
+    static func remove(_ file: SourceFile) {
+        let number = file.node.asSourceFile.fileID
+        if number == 0 { return }
+        files[Int(number)] = nil
+        free.withLock { $0.numbers.append(number) }
+    }
 }
 
 /// What the checker asks about a file.
 extension SourceFileNode {
-    var file: SourceFile { FileTable.file(Int(fileID)) }
+    var file: SourceFile { FileTable.files[Int(fileID)].unsafelyUnwrapped.takeUnretainedValue() }
 
     var source: SourceText { file.source }
-    var fileName: Text { Text(file.options.fileName) }
+    var fileName: Text { file.name }
     var isDeclarationFile: Bool { file.isDeclarationFile }
     var scriptKind: ScriptKind { file.scriptKind }
     var externalModuleIndicator: Node { file.externalModuleIndicator }
