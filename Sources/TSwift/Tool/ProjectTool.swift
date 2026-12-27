@@ -34,7 +34,8 @@ package struct ProjectTool {
         let found = ProgramChecker.check(program, threads: threads)
         clock.finish("check")
         let errors = text(of: syntaxErrors(program) + configuration.diagnostics + program.diagnostics + found)
-        extendLifetime(program)
+        // The process is about to end, which is the quickest way to give memory back.
+        _ = Unmanaged.passRetained(program)
         return (errors, "\(program.files.count) files, \(threads) threads: \(clock.summary)")
     }
 

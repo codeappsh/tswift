@@ -1,11 +1,16 @@
 /// Tells when types are instances of one type nested in itself, which could go on for ever.
 ///
 /// The question comes up for every pair of types that are compared, against all types they are nested in. So
-/// each type keeps its identity in the slot in front of its record.
+/// each type keeps its identity in front of its record, and an intersection those of all its parts.
 extension Type {
     fileprivate var knownIdentity: UInt32 {
         @inline(__always) get { Heap.load(raw &- 1, 0) }
         nonmutating set { Heap.store(raw &- 1, 0, newValue) }
+    }
+
+    fileprivate var partIdentities: Slice<Int> {
+        get { Slice<Int>(slot: Heap.load(raw &- 2, 0)) }
+        nonmutating set { Heap.store(raw &- 2, 0, newValue.slot) }
     }
 }
 
@@ -41,20 +46,24 @@ extension Checker {
     @inline(never)
     private func findIdentity(of t: Type) -> UInt32 {
         let target = getRecursionIdentityTarget(t)
-        let identity = target.flags.has(.intersection) ? Self.severalIdentities : getRecursionIdentityFromTarget(target).raw
-        t.knownIdentity = identity
-        return identity
+        guard target.flags.has(.intersection) else {
+            t.knownIdentity = getRecursionIdentityFromTarget(target).raw
+            return t.knownIdentity
+        }
+        var identities = Slice<Int>.empty
+        for part in target.types {
+            let identity = identity(of: part)
+            if identity == Self.severalIdentities { identities.append(contentsOf: part.partIdentities) } else { identities.append(Int(slot: identity)) }
+        }
+        t.partIdentities = identities
+        t.knownIdentity = Self.severalIdentities
+        return Self.severalIdentities
     }
 
     @inline(__always)
     private func hasIdentity(_ t: Type, _ identity: UInt32) -> Bool {
         let own = self.identity(of: t)
-        return own == identity || own == Self.severalIdentities && hasPart(t, withIdentity: identity)
-    }
-
-    @inline(never)
-    private func hasPart(_ t: Type, withIdentity identity: UInt32) -> Bool {
-        getRecursionIdentityTarget(t).types.some { hasIdentity($0, identity) }
+        return own == identity || own == Self.severalIdentities && t.partIdentities.contains(Int(slot: identity))
     }
 
     func getRecursionIdentity(_ t: Type) -> Entity {
