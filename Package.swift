@@ -15,6 +15,6 @@ let package = Package(
         .executableTarget(name: "tswift-cli", dependencies: ["TSwift"]),
         // Writes the AST, kind and diagnostic tables from Microsoft's schema.
         .executableTarget(name: "tswift-gen"),
-        .testTarget(name: "TSwiftTests", dependencies: ["TSwift"]),
+        .testTarget(name: "TSwiftTests", dependencies: ["TSwift", "tswift-cli"]),
     ]
 )

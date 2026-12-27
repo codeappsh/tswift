@@ -92,6 +92,9 @@ final class PackageInfoCache: Sendable {
         }
     }
 
+    /// The folders where one was found.
+    var directories: [String] { entries.withLock { $0.compactMap { $0.value == nil ? nil : $0.key.path } } }
+
     private func read(_ directory: String) -> PackageInfo? {
         let path = directory == "/" ? "/package.json" : "\(directory)/package.json"
         guard fileSystem.fileExists(path), let text = fileSystem.read(path) else { return nil }

@@ -1,0 +1,75 @@
+/// Puts the files of a program in order: the libraries by their rank, then every other file after those it refers to.
+///
+/// When a package is installed several times in one version, the first one stands for all: `copies` tells which.
+struct FileOrder {
+    private let loaded: [ProgramFile?]
+    private let saved: SavedProgram?
+    /// The libraries that saved files refer to but that were not saved themselves.
+    private let looseLibraries: [String?]
+    /// The package that each entry file of one is from, by the numbers of the files. Empty if they do not matter.
+    private var packages: [PackageID?] = []
+
+    private var isSeen: [Bool]
+    private var entries: [PackageID: ProgramFile] = [:]
+    private var libraries: [(priority: Int, file: ProgramFile)] = []
+    private var others: [ProgramFile] = []
+    private var isUsed: [Bool]
+    private(set) var copies: PathMap<ProgramFile> = [:]
+
+    /// - Parameter files: By their numbers, with nothing for saved files and those that are not there.
+    init(files: [ProgramFile?], saved: SavedProgram?, mergesPackages: Bool) {
+        (loaded, self.saved) = (files, saved)
+        let loose = saved?.looseReferences ?? []
+        looseLibraries = loose.map(\.library)
+        isSeen = Array(repeating: false, count: files.count)
+        isUsed = isSeen
+        guard mergesPackages else { return }
+        packages = Array(repeating: nil, count: files.count)
+        for (index, reference) in loose.enumerated() { note(reference.package, savedCount + index) }
+        for file in files {
+            for reference in file?.references ?? [] { note(reference.package, reference.number) }
+        }
+    }
+
+    private var savedCount: Int { saved?.fileCount ?? 0 }
+
+    private mutating func note(_ package: PackageID, _ number: Int) {
+        if packages[number] == nil, !package.name.isEmpty { packages[number] = package }
+    }
+
+    // Swift's sort keeps the order of equals.
+    var files: [ProgramFile] { libraries.sorted { $0.priority < $1.priority }.map(\.file) + others }
+
+    var unusedFiles: [ProgramFile] { loaded.indices.compactMap { isUsed[$0] ? nil : loaded[$0] } }
+
+    mutating func follow(_ roots: [ProgramFile.Reference]) {
+        if !packages.isEmpty { for root in roots { note(root.package, root.number) } }
+        for root in roots { visit(root.number, root.library) }
+    }
+
+    private mutating func visit(_ number: Int, _ library: String?) {
+        if isSeen[number] { return }
+        isSeen[number] = true
+        let savedFile = number < savedCount ? saved?.file(number) : nil
+        guard savedFile != nil || loaded[number] != nil else { return }
+        let package = packages.isEmpty ? nil : packages[number] ?? savedFile?.package
+        if let package, let first = entries[package] {
+            copies[savedFile?.path ?? loaded[number].unsafelyUnwrapped.path] = first
+            return
+        }
+        let file = savedFile.map(ProgramFile.init) ?? loaded[number].unsafelyUnwrapped
+        isUsed[number] = true
+        if let package { entries[package] = file }
+        if let savedFile {
+            for other in savedFile.references { visit(other, savedLibrary(other)) }
+        } else {
+            for reference in file.references { visit(reference.number, reference.library) }
+        }
+        if let library { libraries.append((StandardLibrary.priority(of: library), file)) } else { others.append(file) }
+    }
+
+    private func savedLibrary(_ number: Int) -> String? {
+        if number < savedCount { return saved?.file(number).library }
+        return number - savedCount < looseLibraries.count ? looseLibraries[number - savedCount] : nil
+    }
+}

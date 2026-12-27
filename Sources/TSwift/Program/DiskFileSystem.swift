@@ -47,6 +47,12 @@ final class DiskFileSystem: FileSystem {
 
     private func shard(of path: String) -> Shard { shards[Int(PathKey(path).fastHash >> 40) % Self.shardCount] }
 
+    /// Every folder that was asked about, unless the one above it says already that it is not there.
+    var listedFolders: [(path: String, folder: DiskFolder)] {
+        shards.flatMap { $0.folders.withLock { $0.map { ($0.key.path, $0.value) } } }
+            .filter { $0.folder.exists || !isKnownToBeMissing($0.path) }
+    }
+
     private func folder(_ path: String) -> DiskFolder {
         let shard = shard(of: path)
         if let known = shard.folders.withLock({ $0[path] }) { return known }

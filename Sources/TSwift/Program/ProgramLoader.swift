@@ -11,6 +11,10 @@ struct ProgramLoader {
     var threads = WorkerThreads.coreCount
     /// Library files that several programs share.
     var libraryCache: LibraryCache?
+    /// Packages and libraries from an earlier run.
+    var saved: SavedProgram?
+    /// Whether the program is to be saved. It then also keeps files that no other ends up using.
+    var isForSaving = false
 
     func load(_ paths: [String]) -> Program {
         let memory = ProgramMemory()
@@ -22,11 +26,14 @@ struct ProgramLoader {
         diagnostics += types.diagnostics
         job.add(&roots)
         WorkerThreads.run(threads) { _ in job.run() }
-        let packages = options.deduplicatePackages == .false ? [] : packages(roots, job.files)
-        let (files, copies) = inOrder(roots, job.files, packages)
+        var order = FileOrder(files: job.files, saved: saved, mergesPackages: options.deduplicatePackages != .false)
+        order.follow(roots)
         diagnostics += job.problems.map { Diagnostic($0.message, TextRange(0, 0), $0.arguments) }
-        diagnostics += OptionChecker.check(options, files, directory: directory)
-        return Program(options: options, files: files, copies: copies, diagnostics: diagnostics, resolver: resolver, memory: memory)
+        diagnostics += OptionChecker.check(options, order.files, directory: directory)
+        let program = Program(options: options, files: order.files, copies: order.copies, diagnostics: diagnostics,
+                              resolver: resolver, memory: memory)
+        if isForSaving { program.unusedFiles = order.unusedFiles }
+        return program
     }
 
     func library(_ name: String, _ resolver: ModuleResolver) -> ProgramFile.Reference {
@@ -66,46 +73,5 @@ struct ProgramLoader {
             }
         }
         return (references, diagnostics)
-    }
-
-    /// The package that each entry file of one is from, by the numbers of the files.
-    private func packages(_ roots: [ProgramFile.Reference], _ files: [ProgramFile?]) -> [PackageID?] {
-        var packages = [PackageID?](repeating: nil, count: files.count)
-        func note(_ reference: ProgramFile.Reference) {
-            if packages[reference.number] == nil, !reference.package.name.isEmpty { packages[reference.number] = reference.package }
-        }
-        roots.forEach(note)
-        for file in files { file?.references.forEach(note) }
-        return packages
-    }
-
-    /// The libraries by their rank, then every other file after those it refers to.
-    ///
-    /// When a package is installed several times in one version, the first one stands for all: `copies` tells which.
-    private func inOrder(
-        _ roots: [ProgramFile.Reference], _ files: [ProgramFile?], _ packages: [PackageID?]
-    ) -> (files: [ProgramFile], copies: PathMap<ProgramFile>) {
-        var copies: PathMap<ProgramFile> = [:]
-        var entries: [PackageID: ProgramFile] = [:]
-        var libraries: [(priority: Int, file: ProgramFile)] = []
-        var others: [ProgramFile] = []
-        var isSeen = [Bool](repeating: false, count: files.count)
-        func visit(_ reference: ProgramFile.Reference) {
-            if isSeen[reference.number] { return }
-            isSeen[reference.number] = true
-            guard let file = files[reference.number] else { return }
-            if !packages.isEmpty, let package = packages[reference.number] {
-                if let first = entries[package] {
-                    copies[reference.key] = first
-                    return
-                }
-                entries[package] = file
-            }
-            file.references.forEach(visit)
-            if let name = reference.library { libraries.append((StandardLibrary.priority(of: name), file)) } else { others.append(file) }
-        }
-        roots.forEach(visit)
-        // Swift's sort keeps the order of equals.
-        return (libraries.sorted { $0.priority < $1.priority }.map(\.file) + others, copies)
     }
 }

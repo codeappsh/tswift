@@ -88,6 +88,11 @@ final class DiskFolder: Sendable {
         return entries
     }
 
+    /// The same for every listing with the same names, in any order.
+    var contentsHash: UInt64 {
+        names.reduce(UInt64(names.count)) { $0 &+ TextHash.mix(PathKey($1.name).fastHash, UInt64($1.kind.rawValue) &+ 0x9E37_79B9_7F4A_7C15) }
+    }
+
     // MARK: Names
 
     // The disk of a Mac normally does not tell upper from lower case, so names are hashed without it.

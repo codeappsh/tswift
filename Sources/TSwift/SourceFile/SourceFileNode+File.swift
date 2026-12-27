@@ -31,6 +31,14 @@ enum FileTable {
         root.fileID = number
     }
 
+    /// Leaves the numbers below `next` to files from an earlier run, which are put back with `restore`.
+    static func reserve(_ next: Int) { free.withLock { $0.next = max($0.next, UInt32(next)) } }
+
+    /// Every number so far is below this one.
+    static var nextNumber: Int { free.withLock { Int($0.next) } }
+
+    static func restore(_ file: SourceFile) { files[Int(file.node.asSourceFile.fileID)] = Unmanaged.passUnretained(file) }
+
     /// For files that go away.
     static func remove(_ file: SourceFile) {
         let number = file.node.asSourceFile.fileID

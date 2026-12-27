@@ -29,8 +29,10 @@ final class ProgramFile {
     let isLibrary: Bool
     /// In the order they have to come before this file.
     var references: [Reference] = []
-    var modules: [ResolutionKey: ResolvedModule] = [:]
-    var typeReferences: [ResolutionKey: ResolvedModule] = [:]
+    private var ownModules: [ResolutionKey: ResolvedModule] = [:]
+    private var ownTypeReferences: [ResolutionKey: ResolvedModule] = [:]
+    /// Where the file comes from, if an earlier run left it.
+    let saved: SavedFile?
     /// What it refers to that is not there.
     var diagnostics: [Diagnostic] = []
     /// The import of the JSX runtime that a file has without writing it.
@@ -42,7 +44,28 @@ final class ProgramFile {
         self.source = source
         self.metaData = metaData
         self.isLibrary = isLibrary
+        saved = nil
     }
+
+    init(_ saved: SavedFile) {
+        source = SourceFile(saved)
+        metaData = saved.metaData
+        isLibrary = saved.library != nil
+        self.saved = saved
+        FileTable.restore(source)
+    }
+
+    var modules: [ResolutionKey: ResolvedModule] {
+        get { saved?.modules ?? ownModules }
+        // In place. A setter would copy the whole table for every module that is added.
+        _modify { yield &ownModules }
+    }
+    var typeReferences: [ResolutionKey: ResolvedModule] {
+        get { saved?.typeReferences ?? ownTypeReferences }
+        _modify { yield &ownTypeReferences }
+    }
+
+    func module(for key: ResolutionKey) -> ResolvedModule? { saved == nil ? ownModules[key] : saved?.module(key) }
 
     func format(_ options: CompilerOptions) -> ModuleFormat {
         ModuleFormat(options: options, fileName: source.name, metaData: metaData)

@@ -1,9 +1,13 @@
 import Darwin
 import TSwift
 
-let arguments = Array(CommandLine.arguments.dropFirst())
+var arguments = Array(CommandLine.arguments.dropFirst())
+let usesSaved = !arguments.contains("--no-cache") && getenv("TSWIFT_NO_CACHE") == nil
+arguments.removeAll { $0 == "--no-cache" }
 let usage = """
 usage: tswift check <project> <libraries> [threads]   check a project, given the folder of the standard library
+                                                 packages are kept in ~/Library/Caches/tswift to load faster
+                                                 next time, unless --no-cache or TSWIFT_NO_CACHE is given
        tswift files <project> <libraries>       list the files of a project
        tswift scan <file>                       print the tokens
        tswift tree <file>                       print the syntax tree
@@ -42,13 +46,15 @@ case ("cases", 3):
     for path in lines(of: arguments[2]) { runner.run(path) }
 case ("check", 3), ("check", 4):
     let threads = arguments.count == 4 ? Int(arguments[3]) ?? 0 : 0
-    let tool = ProjectTool(path: arguments[1], threads: threads, libraryDirectory: arguments[2])
-    guard let (errors, times) = tool.check() else {
+    let tool = ProjectTool(path: arguments[1], threads: threads, libraryDirectory: arguments[2], usesSaved: usesSaved)
+    guard let report = tool.check() else {
         print("cannot read the configuration of \(arguments[1])")
         exit(2)
     }
-    print(errors, terminator: "")
-    fputs(times + "\n", stderr)
+    print(report.errors, terminator: "")
+    fflush(stdout)
+    fputs(report.times + "\n", stderr)
+    report.save()
 case ("files", 3): ProjectTool(path: arguments[1], threads: 0, libraryDirectory: arguments[2]).files().forEach { print($0) }
 case ("bind-errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1]), fromBinder: true), terminator: "")
 case ("errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1])), terminator: "")

@@ -12,6 +12,8 @@ final class Program: @unchecked Sendable {
     private let byName: [Text: SourceFileNode]
     /// The paths of files that others stand for.
     private let copies: PathMap<ProgramFile>
+    /// Files that were loaded and then left out, because another copy of their package stands for them.
+    var unusedFiles: [ProgramFile] = []
     let resolver: ModuleResolver
     private let links = Mutex<LinkedFolders?>(nil)
     /// Holds the nodes that no file has, and the list of files.
@@ -39,7 +41,7 @@ final class Program: @unchecked Sendable {
     func getSourceFileForResolvedModule(_ module: ResolvedModule?) -> SourceFileNode { module.flatMap { byName[$0.fileName] } ?? .none }
 
     func getResolvedModule(_ file: SourceFileNode, _ name: Text, _ mode: ModuleKind) -> ResolvedModule? {
-        self[file].modules[ProgramFile.ResolutionKey(name: name, mode: mode)]
+        self[file].module(for: ProgramFile.ResolutionKey(name: name, mode: mode))
     }
 
     // MARK: For the paths in imports

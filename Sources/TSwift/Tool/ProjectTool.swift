@@ -5,13 +5,15 @@ package struct ProjectTool {
     private let path: String
     private let threads: Int
     private let libraryDirectory: String
+    private let savedPrograms: SavedPrograms?
 
     /// `path` is the project's folder or its configuration file.
-    package init(path: String, threads: Int, libraryDirectory: String) {
+    package init(path: String, threads: Int, libraryDirectory: String, usesSaved: Bool = false) {
         let absolute = Path.join(Self.currentDirectory, path)
         self.path = absolute.hasSuffix(".json") ? absolute : Path.join(absolute, "tsconfig.json")
         self.threads = threads > 0 ? threads : WorkerThreads.coreCount
         self.libraryDirectory = Path.join(Self.currentDirectory, libraryDirectory)
+        savedPrograms = usesSaved ? .standard : nil
     }
 
     private static var currentDirectory: String {
@@ -20,23 +22,42 @@ package struct ProjectTool {
         return String(cString: path)
     }
 
-    /// The errors as `tsc --pretty false` writes them, and how long each step took.
-    package func check() -> (errors: String, times: String)? {
+    /// What came out of checking a project.
+    package struct Report {
+        /// The errors as `tsc --pretty false` writes them.
+        package let errors: String
+        /// How long each step took.
+        package let times: String
+        /// Saves the packages of the project for later runs, if there is something to save.
+        package let save: () -> Void
+    }
+
+    package func check() -> Report? {
         var clock = StepClock()
+        let started = UInt64(clock_gettime_nsec_np(CLOCK_REALTIME))
+        let savedPath = savedPrograms?.path(for: path, libraryDirectory)
+        let saved = savedPath.flatMap { savedPrograms?.open($0, threads: threads) }
         let fileSystem = DiskFileSystem()
         guard let configuration = ConfigurationReader.read(path, fileSystem) else { return nil }
         clock.finish("config")
-        let loader = ProgramLoader(
+        var loader = ProgramLoader(
             options: configuration.options, fileSystem: fileSystem, directory: configuration.file.folder,
             libraryDirectory: libraryDirectory, threads: threads)
+        loader.saved = saved
+        loader.isForSaving = savedPrograms != nil && saved == nil
         let program = loader.load(configuration.fileNames)
         clock.finish("load")
+        let extent = SavedWriter.Extent(started: started)
         let found = ProgramChecker.check(program, threads: threads)
         clock.finish("check")
         let errors = text(of: syntaxErrors(program) + configuration.diagnostics + program.diagnostics + found)
         // The process is about to end, which is the quickest way to give memory back.
         _ = Unmanaged.passRetained(program)
-        return (errors, "\(program.files.count) files, \(threads) threads: \(clock.summary)")
+        let source = saved == nil ? "" : ", \(saved!.fileCount) saved"
+        return Report(errors: errors, times: "\(program.files.count) files\(source), \(threads) threads: \(clock.summary)") {
+            guard let savedPath, loader.isForSaving else { return }
+            savedPrograms?.save(program, fileSystem, extent, at: savedPath)
+        }
     }
 
     /// The files of the project, in the order they are checked.

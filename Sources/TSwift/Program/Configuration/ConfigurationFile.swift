@@ -10,6 +10,8 @@ final class ConfigurationFile: @unchecked Sendable {
     /// The files that this one builds on. Problems point into them, so they have to stay.
     var extended: [ConfigurationFile] = []
     var path: String { source.options.fileName }
+    /// This file and all that it builds on.
+    var allPaths: [String] { [path] + extended.flatMap(\.allPaths) }
     var folder: String { Path.directory(of: path) }
 
     init(_ text: SourceText, at path: String) {

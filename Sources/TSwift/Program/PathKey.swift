@@ -10,6 +10,9 @@ struct PathKey: Hashable, Sendable {
         fastHash = Self.hash(path)
     }
 
+    /// For a path whose hash is known already.
+    init(_ path: String, fastHash: UInt64) { (self.path, self.fastHash) = (path, fastHash) }
+
     static func == (a: Self, b: Self) -> Bool { a.fastHash == b.fastHash && a.path == b.path }
     func hash(into hasher: inout Hasher) { hasher.combine(fastHash) }
     /// What collections call. It leaves out the hasher.

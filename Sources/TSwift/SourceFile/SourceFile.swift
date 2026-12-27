@@ -52,7 +52,7 @@ struct ParseOptions: Sendable {
 final class SourceFile: @unchecked Sendable {
     let options: ParseOptions
     let name: Text
-    let source: SourceText
+    private let loadedText: SourceText?
     let scriptKind: ScriptKind
     let isDeclarationFile: Bool
     /// The root of the tree.
@@ -80,7 +80,10 @@ final class SourceFile: @unchecked Sendable {
     var externalModuleIndicator = Node.none
     var commonJSModuleIndicator = Node.none
 
-    var jsDocInfos: [JSDocInfo] = []
+    private var ownJSDocInfos: [JSDocInfo] = []
+    /// Where the file comes from, if an earlier run left it.
+    private let saved: SavedFile?
+    private let savedText = OSAllocatedUnfairLock<SourceText?>(initialState: nil)
     /// Copies of JSDoc nodes that take part in the tree, by position.
     var reparsedClones: [Node] = []
     var nodeCount = 0
@@ -100,11 +103,51 @@ final class SourceFile: @unchecked Sendable {
     init(options: ParseOptions, source: SourceText, scriptKind: ScriptKind, node: Node, chunks: [Chunk]) {
         self.options = options
         name = Text(options.fileName)
-        self.source = source
+        loadedText = source
+        saved = nil
         self.scriptKind = scriptKind
         self.node = node
         self.chunks = chunks
         isDeclarationFile = scriptKind != .json && options.isDeclarationFile
+    }
+
+    /// A file from an earlier run. Its tree is in the heap already, and belongs to all of the run.
+    init(_ saved: SavedFile) {
+        self.saved = saved
+        loadedText = nil
+        options = saved.options
+        name = Text(options.fileName)
+        scriptKind = .ts
+        isDeclarationFile = true
+        node = saved.node
+        chunks = []
+        externalModuleIndicator = saved.moduleIndicator
+        commonJSModuleIndicator = saved.commonJSIndicator
+        globalExports = saved.globalExports
+        imports = saved.imports
+        moduleAugmentations = saved.augmentations
+        ambientModuleNames = saved.ambientNames
+        usesNodePrefix = saved.usesNodePrefix
+        nodeCount = saved.number(.nodeCount)
+        identifierCount = saved.number(.identifierCount)
+        symbolCount = saved.number(.symbolCount)
+        isBound = true
+    }
+
+    /// The text. That of a saved file is only read when it is needed, which is for errors.
+    var source: SourceText {
+        if let loadedText { return loadedText }
+        return savedText.withLock { text in
+            if let text { return text }
+            let read = SourceText(path: options.fileName) ?? SourceText("")
+            text = read
+            return read
+        }
+    }
+
+    var jsDocInfos: [JSDocInfo] {
+        get { saved?.comments ?? ownJSDocInfos }
+        set { ownJSDocInfos = newValue }
     }
 
     deinit {

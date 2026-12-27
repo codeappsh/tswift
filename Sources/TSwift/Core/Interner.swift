@@ -11,6 +11,10 @@ final class InternTable: @unchecked Sendable {
         let count = 1 << Self.shardBits
         shards = .allocate(capacity: count)
         _ = ChunkPool.shared
+        if let image = HeapImage.adopted {
+            for index in 0..<count { (shards + index).initialize(to: Shard(in: image.texts, index)) }
+            return
+        }
         for index in 0..<count { (shards + index).initialize(to: Shard()) }
         for index in 0..<WellKnown.keywordCount { insert(WellKnown.text(index)) }
         for name in SymbolName.all { insert(name) }
@@ -28,12 +32,52 @@ final class InternTable: @unchecked Sendable {
         return shard.pointee.intern(start, count, hash)
     }
 
+    // MARK: Saving
+
+    /// Every shard has its number of places and where they start, in entries of 8 bytes. Then come the places.
+    ///
+    /// Leaves out texts from `end` on, which are not in the part of the heap that is saved.
+    func saved(upTo end: UInt32) -> [UInt64] {
+        let count = 1 << Int(Self.shardBits)
+        var table = [UInt64](repeating: 0, count: count * 2)
+        for index in 0..<count {
+            os_unfair_lock_lock(&shards[index].lock)
+            defer { os_unfair_lock_unlock(&shards[index].lock) }
+            let places = shards[index].places(upTo: end)
+            (table[index * 2], table[index * 2 + 1]) = (UInt64(places.count), UInt64(table.count))
+            table += places
+        }
+        return table
+    }
+
     private struct Shard: ~Copyable {
         var lock = os_unfair_lock_s()
         private var arena = Arena()
         private var slots: UnsafeMutablePointer<UInt64>
         private var mask = 1023
         private var used = 0
+
+        init(in table: UnsafeRawPointer, _ index: Int) {
+            let entries = table.assumingMemoryBound(to: UInt64.self)
+            let count = Int(entries[index * 2])
+            slots = .allocate(capacity: count)
+            slots.initialize(from: entries + Int(entries[index * 2 + 1]), count: count)
+            mask = count - 1
+            for index in 0..<count where slots[index] != 0 { used += 1 }
+        }
+
+        /// A table with only the texts before `end`, at most half full.
+        func places(upTo end: UInt32) -> [UInt64] {
+            let kept = (0...mask).lazy.map { [slots] in slots[$0] }.filter { $0 != 0 && UInt32(truncatingIfNeeded: $0 >> 32) < end }
+            var places = [UInt64](repeating: 0, count: 1024)
+            while places.count < kept.count * 2 { places = [UInt64](repeating: 0, count: places.count * 2) }
+            for entry in kept {
+                var index = Int(UInt32(truncatingIfNeeded: entry)) & (places.count - 1)
+                while places[index] != 0 { index = (index &+ 1) & (places.count - 1) }
+                places[index] = entry
+            }
+            return places
+        }
 
         init() {
             slots = .allocate(capacity: 1024)

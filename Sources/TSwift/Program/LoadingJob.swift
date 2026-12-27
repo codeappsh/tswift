@@ -27,8 +27,18 @@ final class LoadingJob: @unchecked Sendable {
         self.loader = loader
         self.resolver = resolver
         self.memory = memory
+        if let saved = loader.saved { prepare(saved) }
         pthread_mutex_init(&mutex, nil)
         pthread_cond_init(&changed, nil)
+    }
+
+    /// Saved files have the first numbers, and need no work. What they refer to outside of them comes next.
+    private func prepare(_ saved: SavedProgram) {
+        numbers.reserveCapacity(saved.fileCount + 1000)
+        for number in 0..<saved.fileCount { numbers[saved.file(number).key] = number }
+        files = Array(repeating: nil, count: saved.fileCount)
+        var loose = saved.looseReferences
+        number(&loose)
     }
 
     deinit {

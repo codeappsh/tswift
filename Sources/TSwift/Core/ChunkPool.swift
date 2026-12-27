@@ -29,8 +29,20 @@ final class ChunkPool: @unchecked Sendable {
                           MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0)
         precondition(mapped == wanted, "TSwift could not reserve its address range")
         mprotect(mapped, Int(Heap.pageBytes), PROT_READ)
-        WellKnown.writeRecords()
-        next = Heap.base + 2 * Heap.pageBytes
+        if let image = HeapImage.adopted {
+            image.map()
+            next = Heap.base + image.end
+        } else {
+            WellKnown.writeRecords()
+            next = Heap.base + 2 * Heap.pageBytes
+        }
+    }
+
+    /// Where the part of the heap that nobody used yet starts, in bytes from the start of the heap.
+    var end: UInt {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        return next - Heap.base
     }
 
     func take(atLeast bytes: UInt) -> Chunk {
