@@ -273,34 +273,37 @@ extension Scanner {
         state.token = .singleLineCommentTrivia
     }
 
+    /// Looks for the closing `*/` itself, 16 bytes at a time. Line breaks and `@` are only noted in
+    /// passing, so a comment costs the same however many lines it has.
     private mutating func scanBlockComment() {
         var pos = state.pos &+ 2
         let isJSDoc = byte(pos) == 0x2A && byte(pos &+ 1) != 0x2F
         var isClosed = false
-        var lastLineStart = state.tokenStart
+        var (breaks, ats): (UInt64, UInt64) = (0, 0)
         while true {
             let block = loadBlock(address(pos))
-            let stop = equal(block, 0x2A) | equal(block, 0x0A) | equal(block, 0x0D) | equal(block, 0) | ~lessThan(block, 0x80)
-            let count = firstSet(stop)
-            pos &+= count
-            if count == 16 { continue }
+            let close = equal(block, 0x2A) & equal(loadBlock(address(pos &+ 1)), 0x2F)
+            // 0xE2 may start one of the two line breaks outside ASCII.
+            let stop = nibbles(close | equal(block, 0) | equal(block, 0xE2))
+            // All bits below the first stop, or all bits if there is none.
+            let before = ~stop & (stop &- 1)
+            breaks |= nibbles(equal(block, 0x0A) | equal(block, 0x0D)) & before
+            ats |= nibbles(equal(block, UInt8(ascii: "@"))) & before
+            if stop == 0 { pos &+= 16; continue }
+            pos &+= stop.trailingZeroBitCount >> 2
             if pos >= length { pos = length; break }
-            let found = byte(pos)
-            if found == 0x2A {
-                pos &+= 1
-                if byte(pos) == 0x2F { pos &+= 1; isClosed = true; break }
-            } else if found < 0x80 {
-                pos &+= 1
-                if found != 0 { lastLineStart = pos; state.flags |= .precedingLineBreak }
-            } else {
-                let current = decoded(at: pos)
-                pos &+= current.size
-                if current.char.isLineBreak { lastLineStart = pos; state.flags |= .precedingLineBreak }
-            }
+            if byte(pos) == 0x2A { pos &+= 2; isClosed = true; break }
+            let current = decoded(at: pos)
+            if current.char.isLineBreak { breaks = 1 }
+            pos &+= current.size
         }
         state.pos = pos
-        if isJSDoc { noteJSDoc(state.tokenStart, pos) }
-        readDirective(lastLineStart, pos, multiline: true)
+        if breaks != 0 { state.flags |= .precedingLineBreak }
+        if isJSDoc {
+            state.flags |= .precedingJSDocComment
+            if ats != 0 { noteJSDocTags(state.tokenStart, pos) }
+        }
+        if ats != 0 { readDirective(breaks == 0 ? state.tokenStart : lastLineStart(before: pos), pos, multiline: true) }
         if !isClosed {
             error(.asterisk_Slash_expected)
             if !skipsTrivia { state.flags |= .unterminated }
@@ -308,9 +311,19 @@ extension Scanner {
         state.token = .multiLineCommentTrivia
     }
 
-    /// Records that a JSDoc comment came before the token, and whether it has tags the checker wants.
-    private mutating func noteJSDoc(_ start: Int, _ end: Int) {
-        state.flags |= .precedingJSDocComment
+    /// The start of the last line of the comment that ends at `end`, which has a line break.
+    private func lastLineStart(before end: Int) -> Int {
+        var pos = end
+        while pos > state.tokenStart {
+            if byte(pos - 1) == 0x0A || byte(pos - 1) == 0x0D { return pos }
+            if byte(pos - 1) & 0xFE == 0xA8, pos - 3 >= state.tokenStart, byte(pos - 2) == 0x80, byte(pos - 3) == 0xE2 { return pos }
+            pos -= 1
+        }
+        return state.tokenStart
+    }
+
+    /// Records whether the JSDoc comment before the token has tags the checker wants.
+    private mutating func noteJSDocTags(_ start: Int, _ end: Int) {
         let wanted: TokenFlags = .precedingJSDocWithDeprecated | .precedingJSDocWithSeeOrLink
         var pos = start
         while pos < end, state.flags & wanted != wanted {

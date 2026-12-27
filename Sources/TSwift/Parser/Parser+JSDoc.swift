@@ -11,8 +11,9 @@ extension Parser {
         if !isJavaScript {
             node.flags |= .hasJSDoc
             if mark.hasDeprecated { node.flags |= .possiblyContainsDeprecatedTag }
-            // Names in @see and @link count as used, so those are needed now.
-            guard mark.hasSeeOrLink else { return }
+            // Names in @see and @link count as used, so those are needed now. Declaration files are never
+            // checked for unused names, so there they can wait too. The original parses them anyway.
+            guard mark.hasSeeOrLink, !options.isDeclarationFile else { return }
         }
         hasDeprecatedTag = false
         var comments: [Node] = []
