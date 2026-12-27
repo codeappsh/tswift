@@ -256,7 +256,7 @@ extension Checker {
             }
             var invalidTextDiagnostic: Message!
             var invalidTextDiagnosticArgs: [LiteralValue] = .none
-            func getInvalidTextualChildDiagnostic() -> (Message!, [LiteralValue]) {
+            func getInvalidTextualChildDiagnostic() -> (Message?, [LiteralValue]) {
                 if invalidTextDiagnostic == nil {
                     let tagNameText = getTextOfNode(node.parent.tagName)
                     invalidTextDiagnostic = .x_0_components_don_t_accept_text_as_child_elements_Text_in_JSX_has_the_type_string_but_the_expected_type_of_1_is_2
@@ -1356,7 +1356,7 @@ extension Checker {
 
     func getJsxNamespaceContainerForImplicitImport(_ location: Node) -> Symbol {
         let file = location.sourceFile
-        let links = jsxElementLinks.get(file)
+        let links = jsxElementLinks.get(file.node)
         if links.jsxImplicitImportContainer.exists {
             return links.jsxImplicitImportContainer == unknownSymbol ? .none : links.jsxImplicitImportContainer
         }

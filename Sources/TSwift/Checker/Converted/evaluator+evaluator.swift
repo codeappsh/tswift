@@ -24,7 +24,7 @@ func newEvaluator(_ evaluateEntity: (Node, Node) -> EvaluationResult, _ outerExp
             resolvedOtherFiles = result.resolvedOtherFiles
             hasExternalReferences = result.hasExternalReferences
             if case let (value, ok) = result.value.numberIfAny, ok {
-                switch expr.asPrefixUnaryExpression.operator {
+                switch expr.asPrefixUnaryExpression.operatorKind {
                 case .plusToken:
                     return EvaluationResult(value: .number(value), isSyntacticallyString: isSyntacticallyString, resolvedOtherFiles: resolvedOtherFiles, hasExternalReferences: hasExternalReferences)
                 case .minusToken:

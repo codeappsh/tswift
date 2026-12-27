@@ -318,21 +318,6 @@ extension NameResolver {
         return result
     }
 
-    func getSymbolOfDeclaration(_ node: Node) -> Symbol {
-        if getSymbolOfDeclaration != nil {
-            return getSymbolOfDeclaration(node)
-        }
-        // Default implementation does not support merged symbols
-        return node.symbol
-    }
-
-    func error(_ location: Node, _ message: Message!, _ args: [LiteralValue] = []) {
-        if error != nil {
-            error(location, message, args)
-        }
-        // Default implementation does not report errors
-    }
-
     func lookup(_ symbols: SymbolTable, _ name: Text, _ meaning: SymbolFlags) -> Symbol {
         if lookup != nil {
             return lookup(symbols, name, meaning)
@@ -375,6 +360,14 @@ extension NameResolver {
         return false
     }
 
+    func getSymbolOfDeclaration(_ node: Node) -> Symbol {
+        if getSymbolOfDeclaration != nil {
+            return getSymbolOfDeclaration(node)
+        }
+        // Default implementation does not support merged symbols
+        return node.symbol
+    }
+
     func argumentsSymbol() -> Symbol {
         if argumentsSymbol.isNone {
             // Default implementation synthesizes a transient symbol for `arguments`
@@ -383,6 +376,13 @@ extension NameResolver {
             argumentsSymbol.flags = .property | .transient
         }
         return argumentsSymbol
+    }
+
+    func error(_ location: Node, _ message: Message!, _ args: [LiteralValue] = []) {
+        if error != nil {
+            error(location, message, args)
+        }
+        // Default implementation does not report errors
     }
 
     func requiresScopeChange(_ node: Node) -> Bool {
@@ -416,6 +416,19 @@ extension NameResolver {
     }
 }
 
+func getLocalSymbolForExportDefault(_ symbol: Symbol) -> Symbol {
+    if !isExportDefaultSymbol(symbol) || symbol.declarationList.isEmpty {
+        return .none
+    }
+    for decl in symbol.declarationList {
+        let localSymbol = decl.localSymbol
+        if localSymbol.exists {
+            return localSymbol
+        }
+    }
+    return .none
+}
+
 func getIsDeferredContext(_ location: Node, _ lastLocation: Node) -> Bool {
     if location.kind != .arrowFunction && location.kind != .functionExpression {
         // initializers in instance property declaration of class like entities are executed in constructor and thus deferred
@@ -430,19 +443,6 @@ func getIsDeferredContext(_ location: Node, _ lastLocation: Node) -> Bool {
         return true
     }
     return getImmediatelyInvokedFunctionExpression(location).isNone
-}
-
-func getLocalSymbolForExportDefault(_ symbol: Symbol) -> Symbol {
-    if !isExportDefaultSymbol(symbol) || symbol.declarationList.isEmpty {
-        return .none
-    }
-    for decl in symbol.declarationList {
-        let localSymbol = decl.localSymbol
-        if localSymbol.exists {
-            return localSymbol
-        }
-    }
-    return .none
 }
 
 func isSelfReferenceLocation(_ node: Node, _ lastLocation: Node) -> Bool {

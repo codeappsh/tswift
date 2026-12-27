@@ -2,13 +2,13 @@ func isExternalOrCommonJSModule(_ file: SourceFileNode) -> Bool {
     return file.externalModuleIndicator.exists || file.commonJSModuleIndicator.exists
 }
 
-func isGlobalScopeAugmentation(_ node: Node) -> Bool {
-    return node.kind == .moduleDeclaration && node.asModuleDeclaration.keyword == .globalKeyword
-}
-
 func isAmbientModuleSymbolName(_ s: Text) -> Bool {
     let (_, ok) = tryGetAmbientModuleNameFromSymbolName(s)
     return ok
+}
+
+func isGlobalScopeAugmentation(_ node: Node) -> Bool {
+    return node.kind == .moduleDeclaration && node.asModuleDeclaration.keyword == .globalKeyword
 }
 
 func isTypeDeclaration(_ node: Node) -> Bool {
@@ -73,6 +73,21 @@ func isBlockOrCatchScoped(_ declaration: Node) -> Bool {
     return declaration.combinedFlags.has(.blockScoped) || isCatchClauseVariableDeclarationOrBindingElement(declaration)
 }
 
+func getImmediatelyInvokedFunctionExpression(_ fn: Node) -> Node {
+    if isFunctionExpressionOrArrowFunction(fn) {
+        var prev = fn
+        var parent = fn.parent
+        while parent.kind == .parenthesizedExpression {
+            prev = parent
+            parent = parent.parent
+        }
+        if parent.kind == .callExpression && parent.expression == prev {
+            return parent
+        }
+    }
+    return .none
+}
+
 // Walks up the parents of a node to find the ancestor that matches the kind
 func findAncestorKind(_ node: Node, _ kind: Kind) -> Node {
     var node = node
@@ -85,12 +100,12 @@ func findAncestorKind(_ node: Node, _ kind: Kind) -> Node {
     return .none
 }
 
-func isParameterPropertyDeclaration(_ node: Node, _ parent: Node) -> Bool {
-    return node.kind == .parameter && hasSyntacticModifier(node, .parameterPropertyModifier) && parent.kind == .constructor
+func getEnclosingBlockScopeContainer(_ node: Node) -> Node {
+    return findAncestor(node.parent, { current in isBlockScope(current, current.parent) })
 }
 
-func isAccessor(_ node: Node) -> Bool {
-    return node.kind == .getAccessor || node.kind == .setAccessor
+func isParameterPropertyDeclaration(_ node: Node, _ parent: Node) -> Bool {
+    return node.kind == .parameter && hasSyntacticModifier(node, .parameterPropertyModifier) && parent.kind == .constructor
 }
 
 // Walks up the parents of a node to find the ancestor that matches the callback
@@ -105,23 +120,15 @@ func findAncestor(_ node: Node, _ callback: (Node) -> Bool) -> Node {
     return .none
 }
 
-func getEnclosingBlockScopeContainer(_ node: Node) -> Node {
-    return findAncestor(node.parent, { current in isBlockScope(current, current.parent) })
+func isAccessor(_ node: Node) -> Bool {
+    return node.kind == .getAccessor || node.kind == .setAccessor
 }
 
-func getImmediatelyInvokedFunctionExpression(_ fn: Node) -> Node {
-    if isFunctionExpressionOrArrowFunction(fn) {
-        var prev = fn
-        var parent = fn.parent
-        while parent.kind == .parenthesizedExpression {
-            prev = parent
-            parent = parent.parent
-        }
-        if parent.kind == .callExpression && parent.expression == prev {
-            return parent
-        }
+func toFindAncestorResult(_ b: Bool) -> FindAncestorResult {
+    if b {
+        return .true
     }
-    return .none
+    return .false
 }
 
 // Walks up the parents of a node to find the ancestor that matches the callback
@@ -139,13 +146,6 @@ func findAncestorOrQuit(_ node: Node, _ callback: (Node) -> FindAncestorResult) 
         node = node.parent
     }
     return .none
-}
-
-func toFindAncestorResult(_ b: Bool) -> FindAncestorResult {
-    if b {
-        return .true
-    }
-    return .false
 }
 
 func isForInOrOfStatement(_ node: Node) -> Bool {
@@ -170,11 +170,6 @@ func isPotentiallyExecutableNode(_ node: Node) -> Bool {
 
 func isEnumConst(_ node: Node) -> Bool {
     return node.combinedModifierFlags.has(.const)
-}
-
-func isInstantiatedModule(_ node: Node, _ preserveConstEnums: Bool) -> Bool {
-    let moduleState = getModuleInstanceState(node)
-    return moduleState == .instantiated || (preserveConstEnums && moduleState == .constEnumOnly)
 }
 
 func isInstanceOfExpression(_ node: Node) -> Bool {
@@ -202,12 +197,12 @@ func isEntityName(_ node: Node) -> Bool {
     return node.kind == .identifier || node.kind == .qualifiedName
 }
 
-func hasSyntacticModifier(_ node: Node, _ flags: ModifierFlags) -> Bool {
-    return node.modifierFlags.has(flags)
-}
-
 func isBindingPattern(_ node: Node) -> Bool {
     return node.kind == .objectBindingPattern || node.kind == .arrayBindingPattern
+}
+
+func hasSyntacticModifier(_ node: Node, _ flags: ModifierFlags) -> Bool {
+    return node.modifierFlags.has(flags)
 }
 
 func getContainingFunction(_ node: Node) -> Node {
@@ -262,12 +257,12 @@ func isAssertionExpression(_ node: Node) -> Bool {
     return kind == .typeAssertionExpression || kind == .asExpression
 }
 
-func hasStaticModifier(_ node: Node) -> Bool {
-    return hasSyntacticModifier(node, .static)
-}
-
 func hasAccessorModifier(_ node: Node) -> Bool {
     return hasSyntacticModifier(node, .accessor)
+}
+
+func hasStaticModifier(_ node: Node) -> Bool {
+    return hasSyntacticModifier(node, .static)
 }
 
 func isPropertyNameLiteral(_ node: Node) -> Bool {
@@ -284,10 +279,6 @@ func isFunctionOrModuleBlock(_ node: Node) -> Bool {
     return node.kind == .sourceFile || node.kind == .moduleBlock || node.kind == .block && node.parent.isFunctionLike
 }
 
-func isLogicalOrCoalescingBinaryExpression(_ expr: Node) -> Bool {
-    return expr.kind == .binaryExpression && isLogicalOrCoalescingBinaryOperator(expr.asBinaryExpression.operatorToken.kind)
-}
-
 func isModuleExportsAccessExpression(_ node: Node) -> Bool {
     if isAccessExpression(node) && isModuleIdentifier(node.expression) {
         if case let name = getElementOrPropertyAccessName(node), name.exists {
@@ -297,16 +288,16 @@ func isModuleExportsAccessExpression(_ node: Node) -> Bool {
     return false
 }
 
-func getImplementsHeritageClauseElements(_ node: Node) -> Slice<Node> {
-    return getHeritageElements(node, .implementsKeyword)
+func isLogicalOrCoalescingBinaryExpression(_ expr: Node) -> Bool {
+    return expr.kind == .binaryExpression && isLogicalOrCoalescingBinaryOperator(expr.asBinaryExpression.operatorToken.kind)
 }
 
 func isEntityNameExpression(_ node: Node) -> Bool {
     return isEntityNameExpressionEx(node, false)
 }
 
-func getClassLikeDeclarationOfSymbol(_ symbol: Symbol) -> Node {
-    return symbol.declarationList.find({ $0.isClassLike })
+func getImplementsHeritageClauseElements(_ node: Node) -> Slice<Node> {
+    return getHeritageElements(node, .implementsKeyword)
 }
 
 func findConstructorDeclaration(_ node: Node) -> Node {
@@ -316,6 +307,10 @@ func findConstructorDeclaration(_ node: Node) -> Node {
         }
     }
     return .none
+}
+
+func getClassLikeDeclarationOfSymbol(_ symbol: Symbol) -> Node {
+    return symbol.declarationList.find({ $0.isClassLike })
 }
 
 func hasAmbientModifier(_ node: Node) -> Bool {
@@ -354,10 +349,6 @@ func isModuleWithStringLiteralName(_ node: Node) -> Bool {
 
 func getModuleInstanceState(_ node: Node) -> ModuleInstanceState {
     return getModuleInstanceState(node, .none, .none)
-}
-
-func isInternalModuleImportEqualsDeclaration(_ node: Node) -> Bool {
-    return node.kind == .importEqualsDeclaration && node.asImportEqualsDeclaration.moduleReference.kind != .externalModuleReference
 }
 
 func getImportAttributes(_ node: Node) -> Node {
@@ -420,16 +411,16 @@ func isExclusivelyTypeOnlyImportOrExport(_ node: Node) -> Bool {
     return false
 }
 
+func isLiteralImportTypeNode(_ node: Node) -> Bool {
+    return node.kind == .importType && node.asImportTypeNode.argument.kind == .literalType && node.asImportTypeNode.argument.asLiteralTypeNode.literal.kind == .stringLiteral
+}
+
 func isImportCall(_ node: Node) -> Bool {
     if !(node.kind == .callExpression) {
         return false
     }
     let e = node.expression
     return e.kind == .importKeyword || isImportPhaseMetaProperty(e)
-}
-
-func isLiteralImportTypeNode(_ node: Node) -> Bool {
-    return node.kind == .importType && node.asImportTypeNode.argument.kind == .literalType && node.asImportTypeNode.argument.asLiteralTypeNode.literal.kind == .stringLiteral
 }
 
 func getFirstIdentifier(_ node: Node) -> Node {
@@ -501,6 +492,17 @@ func getAssignmentDeclarationKind(_ node: Node) -> JSDeclarationKind {
     return .none
 }
 
+/**
+ * This function returns true if the this node's root declaration is a parameter.
+ * For example, passing a `ParameterDeclaration` will return true, as will passing a
+ * binding element that is a child of a `ParameterDeclaration`.
+ *
+ * If you are looking to test that a `Node` is a `ParameterDeclaration`, use `isParameter`.
+ */
+func isPartOfParameterDeclaration(_ node: Node) -> Bool {
+    return node.rootDeclaration.kind == .parameter
+}
+
 func isVariableLike(_ node: Node) -> Bool {
     switch node.kind {
     case .bindingElement, .enumMember, .parameter, .propertyAssignment, .propertyDeclaration, .propertySignature, .shorthandPropertyAssignment, .variableDeclaration:
@@ -520,25 +522,6 @@ func isVariableDeclarationInitializedToRequire(_ node: Node) -> Bool {
         node = node.parent.parent
     }
     return isVariableDeclarationInitializedWithRequireHelper(node, false)
-}
-
-/**
- * This function returns true if the this node's root declaration is a parameter.
- * For example, passing a `ParameterDeclaration` will return true, as will passing a
- * binding element that is a child of a `ParameterDeclaration`.
- *
- * If you are looking to test that a `Node` is a `ParameterDeclaration`, use `isParameter`.
- */
-func isPartOfParameterDeclaration(_ node: Node) -> Bool {
-    return node.rootDeclaration.kind == .parameter
-}
-
-func isAutoAccessorPropertyDeclaration(_ node: Node) -> Bool {
-    return node.kind == .propertyDeclaration && hasAccessorModifier(node)
-}
-
-func hasDecorators(_ node: Node) -> Bool {
-    return hasSyntacticModifier(node, .decorator)
 }
 
 func nodeCanBeDecorated(_ useLegacyDecorators: Bool, _ node: Node, _ parent: Node, _ grandparent: Node) -> Bool {
@@ -572,6 +555,10 @@ func nodeCanBeDecorated(_ useLegacyDecorators: Bool, _ node: Node, _ parent: Nod
     return false
 }
 
+func hasDecorators(_ node: Node) -> Bool {
+    return hasSyntacticModifier(node, .decorator)
+}
+
 func canHaveDecorators(_ node: Node) -> Bool {
     switch node.kind {
     case .parameter, .propertyDeclaration, .methodDeclaration, .getAccessor, .setAccessor, .classExpression, .classDeclaration:
@@ -582,16 +569,20 @@ func canHaveDecorators(_ node: Node) -> Bool {
     return false
 }
 
+func isAutoAccessorPropertyDeclaration(_ node: Node) -> Bool {
+    return node.kind == .propertyDeclaration && hasAccessorModifier(node)
+}
+
 func isTypeOnlyImportOrExportDeclaration(_ node: Node) -> Bool {
     return isTypeOnlyImportDeclaration(node) || isTypeOnlyExportDeclaration(node)
 }
 
-func hasModifier(_ node: Node, _ flags: ModifierFlags) -> Bool {
-    return node.modifierFlags.has(flags)
-}
-
 func isImportOrImportEqualsDeclaration(_ node: Node) -> Bool {
     return node.kind == .importDeclaration || node.kind == .importEqualsDeclaration
+}
+
+func hasModifier(_ node: Node, _ flags: ModifierFlags) -> Bool {
+    return node.modifierFlags.has(flags)
 }
 
 func isThisParameter(_ node: Node) -> Bool {
@@ -606,16 +597,12 @@ func walkUpBindingElementsAndPatterns(_ binding: Node) -> Node {
     return node.parent
 }
 
-func isLiteralExpression(_ node: Node) -> Bool {
-    return isLiteralKind(node.kind)
-}
-
-func isConstTypeReference(_ node: Node) -> Bool {
-    return node.kind == .typeReference && node.typeArguments.nodes.isEmpty && node.asTypeReferenceNode.typeName.kind == .identifier && node.asTypeReferenceNode.typeName.text == "const"
-}
-
 func isBooleanLiteral(_ node: Node) -> Bool {
     return node.kind == .trueKeyword || node.kind == .falseKeyword
+}
+
+func isLiteralExpression(_ node: Node) -> Bool {
+    return isLiteralKind(node.kind)
 }
 
 // Returns true if the node is a CallExpression to the identifier 'require' with
@@ -653,16 +640,16 @@ func isCallOrNewExpression(_ node: Node) -> Bool {
     return node.kind == .callExpression || node.kind == .newExpression
 }
 
-func isThisIdentifier(_ node: Node) -> Bool {
-    return node.kind == .identifier && node.text == "this"
-}
-
 func isPartOfTypeQuery(_ node: Node) -> Bool {
     var node = node
     while node.kind == .qualifiedName || node.kind == .identifier {
         node = node.parent
     }
     return node.kind == .typeQuery
+}
+
+func isThisIdentifier(_ node: Node) -> Bool {
+    return node.kind == .identifier && node.text == "this"
 }
 
 func isSourcePhaseImportCall(_ node: Node) -> Bool {
@@ -718,11 +705,6 @@ func isUnterminatedLiteral(_ node: Node) -> Bool {
     return isLiteralKind(node.kind) && node.tokenFlags.has(.unterminated) || isTemplateLiteralKind(node.kind) && node.templateFlags.has(.unterminated)
 }
 
-// IsSuperProperty checks if a node is super.x or super[x].
-func isSuperProperty(_ node: Node) -> Bool {
-    return (node.kind == .propertyAccessExpression || node.kind == .elementAccessExpression) && node.expression.kind == .superKeyword
-}
-
 func isJsxCallLike(_ node: Node) -> Bool {
     switch node.kind {
     case .jsxOpeningElement, .jsxSelfClosingElement, .jsxOpeningFragment:
@@ -731,6 +713,11 @@ func isJsxCallLike(_ node: Node) -> Bool {
         break
     }
     return false
+}
+
+// IsSuperProperty checks if a node is super.x or super[x].
+func isSuperProperty(_ node: Node) -> Bool {
+    return (node.kind == .propertyAccessExpression || node.kind == .elementAccessExpression) && node.expression.kind == .superKeyword
 }
 
 // Determines if a node is a property or element access expression
@@ -750,14 +737,6 @@ func isFunctionExpressionOrArrowFunction(_ node: Node) -> Bool {
 // Gets a value indicating whether a class element is either a static or an instance property declaration with an initializer.
 func isInitializedProperty(_ member: Node) -> Bool {
     return member.kind == .propertyDeclaration && member.initializer.exists
-}
-
-func classOrConstructorParameterIsDecorated(_ useLegacyDecorators: Bool, _ node: Node) -> Bool {
-    if nodeIsDecorated(useLegacyDecorators, node, .none, .none) {
-        return true
-    }
-    let constructor = getFirstConstructorWithBody(node)
-    return constructor.exists && childIsDecorated(useLegacyDecorators, constructor, node)
 }
 
 func classElementOrClassElementParameterIsDecorated(_ useLegacyDecorators: Bool, _ node: Node, _ parent: Node) -> Bool {
@@ -793,6 +772,14 @@ func classElementOrClassElementParameterIsDecorated(_ useLegacyDecorators: Bool,
         }
     }
     return false
+}
+
+func classOrConstructorParameterIsDecorated(_ useLegacyDecorators: Bool, _ node: Node) -> Bool {
+    if nodeIsDecorated(useLegacyDecorators, node, .none, .none) {
+        return true
+    }
+    let constructor = getFirstConstructorWithBody(node)
+    return constructor.exists && childIsDecorated(useLegacyDecorators, constructor, node)
 }
 
 // Indicates whether a node is a potential source of an assigned name for a class, function, or arrow function.
@@ -861,11 +848,6 @@ func getNewTargetContainer(_ node: Node) -> Node {
     return .none
 }
 
-func isObjectLiteralOrClassExpressionMethodOrAccessor(_ node: Node) -> Bool {
-    let kind = node.kind
-    return (kind == .methodDeclaration || kind == .getAccessor || kind == .setAccessor) && (node.parent.kind == .objectLiteralExpression || node.parent.kind == .classExpression)
-}
-
 func isThisInTypeQuery(_ node: Node) -> Bool {
     var node = node
     if !isThisIdentifier(node) {
@@ -877,23 +859,17 @@ func isThisInTypeQuery(_ node: Node) -> Bool {
     return node.parent.kind == .typeQuery
 }
 
+func isObjectLiteralOrClassExpressionMethodOrAccessor(_ node: Node) -> Bool {
+    let kind = node.kind
+    return (kind == .methodDeclaration || kind == .getAccessor || kind == .setAccessor) && (node.parent.kind == .objectLiteralExpression || node.parent.kind == .classExpression)
+}
+
 func isPlainJSFile(_ file: SourceFileNode, _ checkJs: Tristate) -> Bool {
     return file.exists && (file.scriptKind == .js || file.scriptKind == .jsx) && file.checkJsDirective == nil && checkJs == .unknown
 }
 
 func isJSDocNameReferenceContext(_ node: Node) -> Bool {
     return node.flags.has(.jsDoc) && findAncestor(node, { node in node.kind == .jsDocNameReference || isJSDocLinkLike(node) }).exists
-}
-
-func isNodeDescendantOf(_ node: Node, _ ancestor: Node) -> Bool {
-    var node = node
-    while node.exists {
-        if node == ancestor {
-            return true
-        }
-        node = node.parent
-    }
-    return false
 }
 
 func isCallLikeExpression(_ node: Node) -> Bool {
@@ -966,24 +942,24 @@ func isAssignmentExpression(_ node: Node, _ excludeCompoundAssignment: Bool) -> 
     return false
 }
 
-func isLogicalOrCoalescingBinaryOperator(_ token: Kind) -> Bool {
-    return isLogicalBinaryOperator(token) || token == .questionQuestionToken
-}
-
 func isLogicalBinaryOperator(_ token: Kind) -> Bool {
     return token == .barBarToken || token == .ampersandAmpersandToken
+}
+
+func isLogicalOrCoalescingBinaryOperator(_ token: Kind) -> Bool {
+    return isLogicalBinaryOperator(token) || token == .questionQuestionToken
 }
 
 func isCompoundAssignment(_ token: Kind) -> Bool {
     return token >= .firstCompoundAssignment && token <= .lastCompoundAssignment
 }
 
-func isObjectLiteralMethod(_ node: Node) -> Bool {
-    return node.exists && node.kind == .methodDeclaration && node.parent.kind == .objectLiteralExpression
-}
-
 func isInJsonFile(_ node: Node) -> Bool {
     return node.flags.has(.jsonFile)
+}
+
+func isObjectLiteralMethod(_ node: Node) -> Bool {
+    return node.exists && node.kind == .methodDeclaration && node.parent.kind == .objectLiteralExpression
 }
 
 func isConstAssertion(_ node: Node) -> Bool {
@@ -1029,14 +1005,6 @@ func getJSDocDeprecatedTag(_ node: Node) -> Node {
     return .none
 }
 
-func getExports(_ symbol: Symbol, _ arena: SymbolExtraArena!) -> SymbolTable {
-    return tableForAdding(&symbol.exports)
-}
-
-func getMembers(_ symbol: Symbol, _ arena: SymbolExtraArena!) -> SymbolTable {
-    return tableForAdding(&symbol.members)
-}
-
 // Indicates that a symbol is an alias that does not merge with a local declaration.
 // OR Is a JSContainer which may merge an alias with a local declaration
 func isNonLocalAlias(_ symbol: Symbol, _ excludes: SymbolFlags) -> Bool {
@@ -1070,16 +1038,16 @@ func isImportOrExportSpecifier(_ node: Node) -> Bool {
     return node.kind == .importSpecifier || node.kind == .exportSpecifier
 }
 
+func isJsonSourceFile(_ file: SourceFileNode) -> Bool {
+    return file.scriptKind == .json
+}
+
 func getSourceFileOfModule(_ module: Symbol) -> SourceFileNode {
     var declaration = module.valueDeclaration
     if declaration.isNone {
         declaration = getNonAugmentationDeclaration(module)
     }
     return declaration.sourceFile
-}
-
-func isJsonSourceFile(_ file: SourceFileNode) -> Bool {
-    return file.scriptKind == .json
 }
 
 func canHaveSymbol(_ node: Node) -> Bool {
@@ -1098,76 +1066,6 @@ func isSourcePhaseImport(_ node: Node) -> Bool {
         return clause.exists && clause.asImportClause.phaseModifier == .sourceKeyword
     }
     return isSourcePhaseImportCall(node)
-}
-
-func getModuleSpecifierOfBareOrAccessedRequire(_ node: Node) -> Node {
-    if isVariableDeclarationInitializedWithRequireHelper(node, false) {
-        return node.initializer.arguments.nodes[0]
-    }
-    if isVariableDeclarationInitializedWithRequireHelper(node, true) {
-        let leftmost = getLeftmostAccessExpression(node.initializer)
-        if isRequireCall(leftmost, true) {
-            return leftmost.arguments.nodes[0]
-        }
-    }
-    return .none
-}
-
-func hasResolutionModeOverride(_ node: Node) -> Bool {
-    if node.isNone {
-        return false
-    }
-    var attributes: Node = .none
-    switch node.kind {
-    case .importType:
-        attributes = node.asImportTypeNode.attributes
-    case .importDeclaration, .jsImportDeclaration:
-        attributes = node.asImportDeclaration.attributes
-    case .exportDeclaration:
-        attributes = node.asExportDeclaration.attributes
-    default:
-        break
-    }
-    if attributes.exists {
-        let (_, ok) = attributes.getResolutionModeOverride(.none)
-        return ok
-    }
-    return false
-}
-
-func isResolutionModeOverrideHost(_ node: Node) -> Bool {
-    if node.isNone {
-        return false
-    }
-    switch node.kind {
-    case .importType, .exportDeclaration, .importDeclaration, .jsImportDeclaration:
-        return true
-    default:
-        break
-    }
-    return false
-}
-
-func isEmittableImport(_ node: Node) -> Bool {
-    switch node.kind {
-    case .importDeclaration:
-        return node.importClause.exists && !node.importClause.isTypeOnly
-    case .exportDeclaration, .importEqualsDeclaration:
-        return !node.isTypeOnly
-    case .callExpression:
-        return isImportCall(node)
-    default:
-        break
-    }
-    return false
-}
-
-func isPartOfTypeOnlyImportOrExportDeclaration(_ node: Node) -> Bool {
-    return findAncestor(node, isTypeOnlyImportOrExportDeclaration).exists
-}
-
-func isVariableDeclarationInitializedToBareOrAccessedRequire(_ node: Node) -> Bool {
-    return isVariableDeclarationInitializedWithRequireHelper(node, true)
 }
 
 func getNamespaceDeclarationNode(_ node: Node) -> Node {
@@ -1336,7 +1234,7 @@ func getPropertyNameForPropertyNameNode(_ name: Node) -> Text {
         }
         if isSignedNumericLiteral(nameExpression) {
             var text = nameExpression.asPrefixUnaryExpression.operand.text
-            if nameExpression.asPrefixUnaryExpression.operator == .minusToken {
+            if nameExpression.asPrefixUnaryExpression.operatorKind == .minusToken {
                 text = Text("-") + text
             }
             return text
@@ -1442,17 +1340,13 @@ func isTypeReferenceType(_ node: Node) -> Bool {
     return node.kind == .typeReference || node.kind == .expressionWithTypeArguments
 }
 
-func getTextOfPropertyName(_ name: Node) -> Text {
-    let (text, _) = tryGetTextOfPropertyName(name)
-    return text
-}
-
 func isComputedNonLiteralName(_ name: Node) -> Bool {
     return name.kind == .computedPropertyName && !isStringOrNumericLiteralLike(name.expression)
 }
 
-func isInfinityOrNaNString(_ name: Text) -> Bool {
-    return name == "Infinity" || name == "-Infinity" || name == "NaN"
+func getTextOfPropertyName(_ name: Node) -> Text {
+    let (text, _) = tryGetTextOfPropertyName(name)
+    return text
 }
 
 func skipTypeParentheses(_ node: Node) -> Node {
@@ -1570,10 +1464,6 @@ func getElementOrPropertyAccessName(_ node: Node) -> Node {
     fatalError("Unhandled case in GetElementOrPropertyAccessName")
 }
 
-func isLiteralComputedPropertyDeclarationName(_ node: Node) -> Bool {
-    return isStringOrNumericLiteralLike(node) && node.parent.kind == .computedPropertyName && isDeclaration(node.parent.parent)
-}
-
 func isInExpressionContext(_ node: Node) -> Bool {
     let parent = node.parent
     switch parent.kind {
@@ -1601,6 +1491,15 @@ func isInExpressionContext(_ node: Node) -> Bool {
     }
 }
 
+func isBindableObjectDefinePropertyCall(_ node: Node) -> Bool {
+    if case let args = node.arguments.nodes, args.count == 3 {
+        if case let expr = node.expression, expr.kind == .propertyAccessExpression, expr.expression.kind == .identifier, expr.expression.text == "Object", expr.name.text == "defineProperty", isStringOrNumericLiteralLike(args[1]), isBindableStaticNameExpression(args[0], true) {
+            return true
+        }
+    }
+    return false
+}
+
 // Like 'isDeclarationName', but returns true for LHS of `import { x as y }` or `export { x as y }`.
 func isDeclarationNameOrImportPropertyName(_ name: Node) -> Bool {
     switch name.parent.kind {
@@ -1611,22 +1510,9 @@ func isDeclarationNameOrImportPropertyName(_ name: Node) -> Bool {
     }
 }
 
-func isExternalModuleImportEqualsDeclaration(_ node: Node) -> Bool {
-    return node.kind == .importEqualsDeclaration && node.asImportEqualsDeclaration.moduleReference.kind == .externalModuleReference
-}
-
-func isBindableObjectDefinePropertyCall(_ node: Node) -> Bool {
-    if case let args = node.arguments.nodes, args.count == 3 {
-        if case let expr = node.expression, expr.kind == .propertyAccessExpression, expr.expression.kind == .identifier, expr.expression.text == "Object", expr.name.text == "defineProperty", isStringOrNumericLiteralLike(args[1]), isBindableStaticNameExpression(args[0], true) {
-            return true
-        }
-    }
-    return false
-}
-
 // Returns a token if position is in [start-of-leading-trivia, end), includes JSDoc only if requested
 func getNodeAtPosition(_ file: SourceFileNode, _ position: Int, _ includeJSDoc: Bool) -> Node {
-    var current = file
+    var current = file.node
     while true {
         var child: Node = .none
         if includeJSDoc {
@@ -1653,6 +1539,14 @@ func getNodeAtPosition(_ file: SourceFileNode, _ position: Int, _ includeJSDoc: 
     }
 }
 
+func isExternalModuleImportEqualsDeclaration(_ node: Node) -> Bool {
+    return node.kind == .importEqualsDeclaration && node.asImportEqualsDeclaration.moduleReference.kind == .externalModuleReference
+}
+
+func isLiteralComputedPropertyDeclarationName(_ node: Node) -> Bool {
+    return isStringOrNumericLiteralLike(node) && node.parent.kind == .computedPropertyName && isDeclaration(node.parent.parent)
+}
+
 func isNameOfHeritageClauseTypeReference(_ node: Node) -> Bool {
     var node = node
     while node.parent.kind == .qualifiedName {
@@ -1669,6 +1563,13 @@ func isExpressionWithTypeArgumentsInClassExtendsClause(_ node: Node) -> Bool {
     return tryGetClassExtendingExpressionWithTypeArguments(node).exists
 }
 
+func isDeclaration(_ node: Node) -> Bool {
+    if node.kind == .typeParameter {
+        return node.parent.exists
+    }
+    return isDeclarationNode(node)
+}
+
 func tryGetClassImplementingOrExtendingHeritageClauseElement(_ node: Node) -> (Node, Bool) {
     var `class`: Node = .none
     var isImplements: Bool = false
@@ -1680,13 +1581,6 @@ func tryGetClassImplementingOrExtendingHeritageClauseElement(_ node: Node) -> (N
 
 func isTypeDeclarationName(_ name: Node) -> Bool {
     return name.kind == .identifier && isTypeDeclaration(name.parent) && getNameOfDeclaration(name.parent) == name
-}
-
-func isDeclaration(_ node: Node) -> Bool {
-    if node.kind == .typeParameter {
-        return node.parent.exists
-    }
-    return isDeclarationNode(node)
 }
 
 // If the given node is part of a subtree of JSDoc nodes that have been cloned into a reparsed construct,
@@ -1990,12 +1884,12 @@ func getAssignmentTarget(_ node: Node) -> Node {
             }
             return .none
         case .prefixUnaryExpression:
-            if parent.asPrefixUnaryExpression.operator == .plusPlusToken || parent.asPrefixUnaryExpression.operator == .minusMinusToken {
+            if parent.asPrefixUnaryExpression.operatorKind == .plusPlusToken || parent.asPrefixUnaryExpression.operatorKind == .minusMinusToken {
                 return parent
             }
             return .none
         case .postfixUnaryExpression:
-            if parent.asPostfixUnaryExpression.operator == .plusPlusToken || parent.asPostfixUnaryExpression.operator == .minusMinusToken {
+            if parent.asPostfixUnaryExpression.operatorKind == .plusPlusToken || parent.asPostfixUnaryExpression.operatorKind == .minusMinusToken {
                 return parent
             }
             return .none
@@ -2024,27 +1918,6 @@ func getAssignmentTarget(_ node: Node) -> Node {
     }
 }
 
-func entityNameToString(_ name: Node, _ getTextOfNode: ((Node) -> Text)?) -> Text {
-    switch name.kind {
-    case .thisKeyword:
-        return Text("this")
-    case .identifier, .privateIdentifier:
-        if nodeIsSynthesized(name) || getTextOfNode == nil {
-            return name.text
-        }
-        return getTextOfNode!(name)
-    case .qualifiedName:
-        return entityNameToString(name.asQualifiedName.left, getTextOfNode) + Text(".") + entityNameToString(name.asQualifiedName.right, getTextOfNode)
-    case .propertyAccessExpression:
-        return entityNameToString(name.expression, getTextOfNode) + Text(".") + entityNameToString(name.asPropertyAccessExpression.name, getTextOfNode)
-    case .jsxNamespacedName:
-        return entityNameToString(name.asJsxNamespacedName.namespace, getTextOfNode) + Text(":") + entityNameToString(name.asJsxNamespacedName.name, getTextOfNode)
-    default:
-        break
-    }
-    fatalError("Unhandled case in EntityNameToString")
-}
-
 func hasQuestionToken(_ node: Node) -> Bool {
     return isQuestionToken(node.questionToken)
 }
@@ -2052,10 +1925,6 @@ func hasQuestionToken(_ node: Node) -> Bool {
 // Gets whether a bound `VariableDeclaration` or `VariableDeclarationList` is part of a `const` declaration.
 func isVarConst(_ node: Node) -> Bool {
     return node.combinedFlags & .blockScoped == .const
-}
-
-func isBindableStaticNameExpression(_ node: Node, _ excludeThisKeyword: Bool) -> Bool {
-    return isEntityNameExpression(node) || isBindableStaticAccessExpression(node, excludeThisKeyword)
 }
 
 func isPrototypeAccess(_ node: Node) -> Bool {
@@ -2067,12 +1936,16 @@ func isPrototypeAccess(_ node: Node) -> Bool {
     return false
 }
 
+func isExpandoPropertyDeclaration(_ node: Node) -> Bool {
+    return node.exists && node.kind == .binaryExpression
+}
+
 func isBindableStaticAccessExpression(_ node: Node, _ excludeThisKeyword: Bool) -> Bool {
     return node.kind == .propertyAccessExpression && (!excludeThisKeyword && node.expression.kind == .thisKeyword || node.name.kind == .identifier && isBindableStaticNameExpression(node.expression, true)) || isBindableStaticElementAccessExpression(node, excludeThisKeyword)
 }
 
-func isExpandoPropertyDeclaration(_ node: Node) -> Bool {
-    return node.exists && node.kind == .binaryExpression
+func isBindableStaticNameExpression(_ node: Node, _ excludeThisKeyword: Bool) -> Bool {
+    return isEntityNameExpression(node) || isBindableStaticAccessExpression(node, excludeThisKeyword)
 }
 
 // Determines whether node is an "outer expression" of the provided kinds
@@ -2353,17 +2226,6 @@ func getQuestionDotToken(_ node: Node) -> Node {
     return node.questionDotToken
 }
 
-func childIsDecorated(_ useLegacyDecorators: Bool, _ node: Node, _ parent: Node) -> Bool {
-    switch node.kind {
-    case .classDeclaration, .classExpression:
-        return node.members.nodes.some({ m in nodeOrChildIsDecorated(useLegacyDecorators, m, node, parent) })
-    case .methodDeclaration, .setAccessor, .constructor:
-        return node.parameters.nodes.some({ p in nodeIsDecorated(useLegacyDecorators, p, node, parent) })
-    default:
-        return false
-    }
-}
-
 func nodeIsDecorated(_ useLegacyDecorators: Bool, _ node: Node, _ parent: Node, _ grandparent: Node) -> Bool {
     return hasDecorators(node) && nodeCanBeDecorated(useLegacyDecorators, node, parent, grandparent)
 }
@@ -2388,6 +2250,17 @@ func getAllAccessorDeclarations(_ parentDeclarations: Slice<Node>, _ accessor: N
     return getAllAccessorDeclarationsForDeclaration(accessor, matches)
 }
 
+func childIsDecorated(_ useLegacyDecorators: Bool, _ node: Node, _ parent: Node) -> Bool {
+    switch node.kind {
+    case .classDeclaration, .classExpression:
+        return node.members.nodes.some({ m in nodeOrChildIsDecorated(useLegacyDecorators, m, node, parent) })
+    case .methodDeclaration, .setAccessor, .constructor:
+        return node.parameters.nodes.some({ p in nodeIsDecorated(useLegacyDecorators, p, node, parent) })
+    default:
+        return false
+    }
+}
+
 // Indicates whether a property name is the special `__proto__` property.
 // Per the ECMA-262 spec, this only matters for property assignments whose name is
 // the Identifier `__proto__`, or the string literal `"__proto__"`, but not for
@@ -2402,14 +2275,6 @@ func isJSDocLinkLike(_ node: Node) -> Bool {
 
 func getNonAugmentationDeclaration(_ symbol: Symbol) -> Node {
     return symbol.declarationList.find({ d in !isExternalModuleAugmentation(d) && !isGlobalScopeAugmentation(d) })
-}
-
-func getLeftmostAccessExpression(_ expr: Node) -> Node {
-    var expr = expr
-    while isAccessExpression(expr) {
-        expr = expr.expression
-    }
-    return expr
 }
 
 // Determines whether a position is synthetic
@@ -2438,17 +2303,7 @@ func skipPartiallyEmittedExpressions(_ node: Node) -> Node {
 func isSignedNumericLiteral(_ node: Node) -> Bool {
     if node.kind == .prefixUnaryExpression {
         let node = node.asPrefixUnaryExpression
-        return (node.operator == .plusToken || node.operator == .minusToken) && node.operand.kind == .numericLiteral
-    }
-    return false
-}
-
-func isDeclarationStatementKind(_ kind: Kind) -> Bool {
-    switch kind {
-    case .functionDeclaration, .missingDeclaration, .classDeclaration, .interfaceDeclaration, .typeAliasDeclaration, .jsTypeAliasDeclaration, .enumDeclaration, .moduleDeclaration, .importDeclaration, .jsImportDeclaration, .importEqualsDeclaration, .exportDeclaration, .exportAssignment, .namespaceExportDeclaration:
-        return true
-    default:
-        break
+        return (node.operatorKind == .plusToken || node.operatorKind == .minusToken) && node.operand.kind == .numericLiteral
     }
     return false
 }
@@ -2456,6 +2311,16 @@ func isDeclarationStatementKind(_ kind: Kind) -> Bool {
 func isStatementKindButNotDeclarationKind(_ kind: Kind) -> Bool {
     switch kind {
     case .breakStatement, .continueStatement, .debuggerStatement, .doStatement, .expressionStatement, .emptyStatement, .forInStatement, .forOfStatement, .forStatement, .ifStatement, .labeledStatement, .returnStatement, .switchStatement, .throwStatement, .tryStatement, .variableStatement, .whileStatement, .withStatement, .notEmittedStatement:
+        return true
+    default:
+        break
+    }
+    return false
+}
+
+func isDeclarationStatementKind(_ kind: Kind) -> Bool {
+    switch kind {
+    case .functionDeclaration, .missingDeclaration, .classDeclaration, .interfaceDeclaration, .typeAliasDeclaration, .jsTypeAliasDeclaration, .enumDeclaration, .moduleDeclaration, .importDeclaration, .jsImportDeclaration, .importEqualsDeclaration, .exportDeclaration, .exportAssignment, .namespaceExportDeclaration:
         return true
     default:
         break
@@ -2473,11 +2338,6 @@ func isBlockStatement(_ node: Node) -> Bool {
         return false
     }
     return !isFunctionBlock(node)
-}
-
-func isPartOfTypeExpressionWithTypeArguments(_ node: Node) -> Bool {
-    let parent = node.parent
-    return parent.kind == .heritageClause && (!parent.parent.isClassLike || parent.asHeritageClause.token == .implementsKeyword)
 }
 
 func isPartOfTypeNodeInParent(_ node: Node) -> Bool {
@@ -2510,6 +2370,11 @@ func isPartOfTypeNodeInParent(_ node: Node) -> Bool {
         break
     }
     return false
+}
+
+func isPartOfTypeExpressionWithTypeArguments(_ node: Node) -> Bool {
+    let parent = node.parent
+    return parent.kind == .heritageClause && (!parent.parent.isClassLike || parent.asHeritageClause.token == .implementsKeyword)
 }
 
 func isExpressionKind(_ kind: Kind) -> Bool {
@@ -2609,17 +2474,6 @@ func isElementAccessEntityNameExpression(_ node: Node, _ allowJS: Bool) -> Bool 
     return node.kind == .elementAccessExpression && isStringOrNumericLiteralLike(node.asElementAccessExpression.argumentExpression) && isEntityNameExpressionEx(node.expression, allowJS)
 }
 
-// GetModuleInstanceState is used during binding as well as in transformations and tests, and therefore may be invoked
-// with a node that does not yet have its `Parent` pointer set. In this case, an `ancestors` represents a stack of
-// virtual `Parent` pointers that can be used to walk up the tree. Since `getModuleInstanceStateForAliasTarget` may
-// potentially walk up out of the provided `Node`, merely setting the parent pointers for a given `ModuleDeclaration`
-// prior to invoking `GetModuleInstanceState` is not sufficient. It is, however, necessary that the `Parent` pointers
-// for all ancestors of the `Node` provided to `GetModuleInstanceState` have been set.
-// Push a virtual parent pointer onto `ancestors` and return it.
-func pushAncestor(_ ancestors: Slice<Node>, _ parent: Node) -> Slice<Node> {
-    return ancestors.appending(parent)
-}
-
 func getModuleInstanceStateCached(_ node: Node, _ ancestors: Slice<Node>, _ visited: Map<Int, ModuleInstanceState>) -> ModuleInstanceState {
     var visited = visited
     if visited.isNone {
@@ -2636,6 +2490,25 @@ func getModuleInstanceStateCached(_ node: Node, _ ancestors: Slice<Node>, _ visi
     let result = getModuleInstanceStateWorker(node, ancestors, visited)
     visited[nodeId] = result
     return result
+}
+
+// GetModuleInstanceState is used during binding as well as in transformations and tests, and therefore may be invoked
+// with a node that does not yet have its `Parent` pointer set. In this case, an `ancestors` represents a stack of
+// virtual `Parent` pointers that can be used to walk up the tree. Since `getModuleInstanceStateForAliasTarget` may
+// potentially walk up out of the provided `Node`, merely setting the parent pointers for a given `ModuleDeclaration`
+// prior to invoking `GetModuleInstanceState` is not sufficient. It is, however, necessary that the `Parent` pointers
+// for all ancestors of the `Node` provided to `GetModuleInstanceState` have been set.
+// Push a virtual parent pointer onto `ancestors` and return it.
+func pushAncestor(_ ancestors: Slice<Node>, _ parent: Node) -> Slice<Node> {
+    return ancestors.appending(parent)
+}
+
+func getLeftmostAccessExpression(_ expr: Node) -> Node {
+    var expr = expr
+    while isAccessExpression(expr) {
+        expr = expr.expression
+    }
+    return expr
 }
 
 func nodeOrChildIsDecorated(_ useLegacyDecorators: Bool, _ node: Node, _ parent: Node, _ grandparent: Node) -> Bool {
@@ -2780,6 +2653,16 @@ func getModuleInstanceStateForAliasTarget(_ node: Node, _ ancestors: Slice<Node>
     return .instantiated
 }
 
+// If a virtual `Parent` exists on the stack, returns the previous stack entry and the virtual `Parent“.
+// Otherwise, we return `nil` and the value of `node.Parent`.
+func popAncestor(_ ancestors: Slice<Node>, _ node: Node) -> (Slice<Node>, Node) {
+    if ancestors.isEmpty {
+        return (.none, node.parent)
+    }
+    let n = ancestors.count - 1
+    return (ancestors.prefix(n), ancestors[n])
+}
+
 func nodeHasName(_ statement: Node, _ id: Node) -> Bool {
     let name = statement.name
     if name.exists {
@@ -2790,14 +2673,4 @@ func nodeHasName(_ statement: Node, _ id: Node) -> Bool {
         return declarations.some({ d in nodeHasName(d, id) })
     }
     return false
-}
-
-// If a virtual `Parent` exists on the stack, returns the previous stack entry and the virtual `Parent“.
-// Otherwise, we return `nil` and the value of `node.Parent`.
-func popAncestor(_ ancestors: Slice<Node>, _ node: Node) -> (Slice<Node>, Node) {
-    if ancestors.isEmpty {
-        return (.none, node.parent)
-    }
-    let n = ancestors.count - 1
-    return (ancestors.prefix(n), ancestors[n])
 }

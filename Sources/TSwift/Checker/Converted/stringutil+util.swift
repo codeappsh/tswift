@@ -59,12 +59,12 @@ func isHighSurrogate(_ ch: Int) -> Bool {
     return utf16_IsSurrogate(ch) && ch < surrogateLowStart
 }
 
-func surrogatePairToCodePoint(_ high: Int, _ low: Int) -> Int {
-    return utf16_DecodeRune(high, low)
-}
-
 func isLowSurrogate(_ ch: Int) -> Bool {
     return utf16_IsSurrogate(ch) && ch >= surrogateLowStart
+}
+
+func surrogatePairToCodePoint(_ high: Int, _ low: Int) -> Int {
+    return utf16_DecodeRune(high, low)
 }
 
 func isWhiteSpaceLike(_ ch: Int) -> Bool {

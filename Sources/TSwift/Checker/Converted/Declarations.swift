@@ -709,10 +709,16 @@ struct MemberInfo: Handle {
     }
 }
 
-struct TypeResolution {
+final class TypeResolution {
     var target: Entity = .none
     var propertyName: TypeSystemPropertyName = .none
     var result: Bool = false
+
+    init(target: Entity = .none, propertyName: TypeSystemPropertyName = .none, result: Bool = false) {
+        self.target = target
+        self.propertyName = propertyName
+        self.result = result
+    }
 }
 
 struct ContextualInfo {

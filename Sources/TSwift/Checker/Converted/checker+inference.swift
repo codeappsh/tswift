@@ -307,7 +307,7 @@ extension Checker {
     // between the same pair of types.
     func invokeOnce(_ n: InferenceState, _ source: Type, _ target: Type, _ action: (Checker?, InferenceState, Type, Type) -> Void) {
         let key = TypeKey()
-        if case let (status, ok) = n.visited[key], ok {
+        if case let (status, ok) = n.visited.lookup(key), ok {
             n.inferencePriority = min(n.inferencePriority, status)
             return
         }
@@ -715,7 +715,7 @@ extension Checker {
                     } else if middleLength == 1 && elementInfos[startLength].flags.has(.variadic) {
                         // Middle of target is exactly one variadic element. Infer the slice between the fixed parts in the source.
                         // If target ends in optional element(s), make a lower priority a speculative inference.
-                        let priority = elementInfos[targetArity - 1].flags.has(.optional) ? .speculativeTuple : .none
+                        let priority: InferencePriority = elementInfos[targetArity - 1].flags.has(.optional) ? .speculativeTuple : .none
                         let sourceSlice = sliceTupleType(source, startLength, endLength)
                         inferWithPriority(n, sourceSlice, elementTypes[startLength], priority)
                     } else if middleLength == 1 && elementInfos[startLength].flags.has(.rest) {
@@ -1019,7 +1019,7 @@ extension Checker {
         let indexInfo = getIndexInfoOfType(r.source, stringType)
         let modifiers = getMappedTypeModifiers(r.mappedType)
         let readonlyMask = !modifiers.has(.includeReadonly)
-        let optionalMask = modifiers.has(.includeOptional) ? .none : .optional
+        let optionalMask: SymbolFlags = modifiers.has(.includeOptional) ? .none : .optional
         var indexInfos: Slice<IndexInfo> = .none
         if indexInfo.exists {
             indexInfos = .of(newIndexInfo(stringType, inferReverseMappedType(indexInfo.valueType, r.mappedType, r.constraintType).or(unknownType), readonlyMask && indexInfo.isReadonly, .none, .none))
@@ -1041,7 +1041,7 @@ extension Checker {
                     continue
                 }
             }
-            let checkFlags = CheckFlags.reverseMapped | (readonlyMask && isReadonlySymbol(prop) ? .readonly : .none)
+            let checkFlags: CheckFlags = CheckFlags.reverseMapped | (readonlyMask && isReadonlySymbol(prop) ? .readonly : .none)
             let inferredProp = newSymbolEx(.property | prop.flags & optionalMask, prop.name, checkFlags)
             inferredProp.declarationList = prop.declarationList
             valueSymbolLinks.get(inferredProp).nameType = valueSymbolLinks.get(prop).nameType

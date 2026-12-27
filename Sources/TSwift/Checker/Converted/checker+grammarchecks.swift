@@ -43,9 +43,9 @@ extension Checker {
 
     @discardableResult
     func checkGrammarPrivateIdentifierExpression(_ privId: PrivateIdentifier) -> Bool {
-        let privIdAsNode = privId
-        if privId.containingClass.isNone {
-            return grammarErrorOnNode(privId, .private_identifiers_are_not_allowed_outside_class_bodies)
+        let privIdAsNode = privId.node
+        if privId.node.containingClass.isNone {
+            return grammarErrorOnNode(privId.node, .private_identifiers_are_not_allowed_outside_class_bodies)
         }
         if !(privId.parent.kind == .forInStatement) {
             if !isExpressionNode(privIdAsNode) {
@@ -69,7 +69,7 @@ extension Checker {
 
     @discardableResult
     func checkGrammarDecorator(_ decorator: Decorator) -> Bool {
-        let sourceFile = decorator.sourceFile
+        let sourceFile = decorator.node.sourceFile
         if !hasParseDiagnostics(sourceFile) {
             var node = decorator.expression
             // DecoratorParenthesizedExpression :
@@ -230,7 +230,7 @@ extension Checker {
                 switch modifier.kind {
                 case .constKeyword:
                     if node.kind != .enumDeclaration && node.kind != .typeParameter {
-                        return grammarErrorOnNode(node, .a_class_member_cannot_have_the_0_keyword, [.string(Text(.constKeyword.text))])
+                        return grammarErrorOnNode(node, .a_class_member_cannot_have_the_0_keyword, [.string(Text(Kind.constKeyword.text))])
                     }
                     let parent = node.parent
                     if node.kind == .typeParameter {
@@ -575,7 +575,7 @@ extension Checker {
         if typeParameters.exists && typeParameters.nodes.isEmpty {
             let start = typeParameters.pos - Text("<").count
             let end = skipTrivia(file.source, typeParameters.end) + Text(">").count
-            return grammarErrorAtPos(file, start, end - start, .type_parameter_list_cannot_be_empty)
+            return grammarErrorAtPos(file.node, start, end - start, .type_parameter_list_cannot_be_empty)
         }
         return false
     }
@@ -598,7 +598,7 @@ extension Checker {
                 if parameter.initializer.exists {
                     return grammarErrorOnNode(parameter.name, .a_rest_parameter_cannot_have_an_initializer)
                 }
-            } else if isOptionalDeclaration(parameter) {
+            } else if isOptionalDeclaration(parameter.node) {
                 seenOptionalParameter = true
                 // A reparsed '?' token indicates a bracketed name in @param tag
                 if parameter.questionToken.exists && !parameter.questionToken.flags.has(.reparsed) && parameter.initializer.exists {
@@ -621,7 +621,7 @@ extension Checker {
             if useStrictDirective.exists {
                 let nonSimpleParameters = node.parameters.nodes.filtered({ (n: Node) -> Bool in
                     let parameter = n.asParameterDeclaration
-                    return parameter.initializer.exists || isBindingPattern(parameter.name) || isRestParameter(parameter)
+                    return parameter.initializer.exists || isBindingPattern(parameter.name) || isRestParameter(parameter.node)
                 })
                 if !nonSimpleParameters.isEmpty {
                     for parameter in nonSimpleParameters {
@@ -683,7 +683,7 @@ extension Checker {
     func checkGrammarIndexSignatureParameters(_ node: IndexSignatureDeclaration) -> Bool {
         let paramNodes = node.parameters.nodes
         if paramNodes.isEmpty {
-            return grammarErrorOnNode(node, .an_index_signature_must_have_exactly_one_parameter)
+            return grammarErrorOnNode(node.node, .an_index_signature_must_have_exactly_one_parameter)
         }
         let parameter = paramNodes[0].asParameterDeclaration
         if paramNodes.count != 1 {
@@ -719,7 +719,7 @@ extension Checker {
     @discardableResult
     func checkGrammarIndexSignature(_ node: IndexSignatureDeclaration) -> Bool {
         // Prevent cascading error by short-circuit
-        return checkGrammarModifiers(node) || checkGrammarIndexSignatureParameters(node)
+        return checkGrammarModifiers(node.node) || checkGrammarIndexSignatureParameters(node)
     }
 
     func checkGrammarForAtLeastOneTypeArgument(_ node: Node, _ typeArguments: NodeList) -> Bool {
@@ -727,7 +727,7 @@ extension Checker {
             let sourceFile = node.sourceFile
             let start = typeArguments.pos - Text("<").count
             let end = skipTrivia(sourceFile.source, typeArguments.end) + Text(">").count
-            return grammarErrorAtPos(sourceFile, start, end - start, .type_argument_list_cannot_be_empty)
+            return grammarErrorAtPos(sourceFile.node, start, end - start, .type_argument_list_cannot_be_empty)
         }
         return false
     }
@@ -752,7 +752,7 @@ extension Checker {
         if types.exists && types.nodes.isEmpty {
             let listType = Text(node.token.text)
             // TODO(danielr): why not error on the token?
-            return grammarErrorAtPos(node, types.pos, 0, .x_0_list_cannot_be_empty, [.string(listType)])
+            return grammarErrorAtPos(node.node, types.pos, 0, .x_0_list_cannot_be_empty, [.string(listType)])
         }
         for node in types.nodes {
             if checkGrammarExpressionWithTypeArguments(node) {
@@ -1035,7 +1035,7 @@ extension Checker {
 
     @discardableResult
     func checkGrammarForInOrForOfStatement(_ forInOrOfStatement: ForInOrOfStatement) -> Bool {
-        let asNode = forInOrOfStatement
+        let asNode = forInOrOfStatement.node
         if checkGrammarStatementInAmbientContext(asNode) {
             return true
         }
@@ -1068,7 +1068,7 @@ extension Checker {
                     // use of 'for-await-of' in non-async function
                     if !hasParseDiagnostics(sourceFile) {
                         let diagnostic: Diagnostic! = createDiagnosticForNode(forInOrOfStatement.awaitModifier, .x_for_await_loops_are_only_allowed_within_async_functions_and_at_the_top_levels_of_modules)
-                        let containingFunc = getContainingFunction(forInOrOfStatement)
+                        let containingFunc = getContainingFunction(forInOrOfStatement.node)
                         if containingFunc.exists && containingFunc.kind != .constructor {
                             assert(!getFunctionFlags(containingFunc).has(.async))
                             let relatedInfo: Diagnostic! = createDiagnosticForNode(containingFunc, .did_you_mean_to_mark_this_function_as_async)
@@ -1124,7 +1124,7 @@ extension Checker {
                     } else {
                         diagnostic = .the_left_hand_side_of_a_for_of_statement_cannot_use_a_type_annotation
                     }
-                    return grammarErrorOnNode(firstVariableDeclaration, diagnostic)
+                    return grammarErrorOnNode(firstVariableDeclaration.node, diagnostic)
                 }
             }
         }
@@ -1191,20 +1191,20 @@ extension Checker {
 
     @discardableResult
     func checkGrammarTypeOperatorNode(_ node: TypeOperatorNode) -> Bool {
-        if node.operator == .uniqueKeyword {
+        if node.operatorKind == .uniqueKeyword {
             let innerType = node.type
             if innerType.kind != .symbolKeyword {
-                return grammarErrorOnNode(innerType, .x_0_expected, [.string(Text(.symbolKeyword.text))])
+                return grammarErrorOnNode(innerType, .x_0_expected, [.string(Text(Kind.symbolKeyword.text))])
             }
             let parent = walkUpParenthesizedTypes(node.parent)
             switch parent.kind {
             case .variableDeclaration:
                 let decl = parent.asVariableDeclaration
                 if decl.name.kind != .identifier {
-                    return grammarErrorOnNode(node, .x_unique_symbol_types_may_not_be_used_on_a_variable_declaration_with_a_binding_name)
+                    return grammarErrorOnNode(node.node, .x_unique_symbol_types_may_not_be_used_on_a_variable_declaration_with_a_binding_name)
                 }
-                if !isVariableDeclarationInVariableStatement(decl) {
-                    return grammarErrorOnNode(node, .x_unique_symbol_types_are_only_allowed_on_variables_in_a_variable_statement)
+                if !isVariableDeclarationInVariableStatement(decl.node) {
+                    return grammarErrorOnNode(node.node, .x_unique_symbol_types_are_only_allowed_on_variables_in_a_variable_statement)
                 }
                 if !decl.parent.flags.has(.const) {
                     return grammarErrorOnNode(parent.asVariableDeclaration.name, .a_variable_whose_type_is_a_unique_symbol_type_must_be_const)
@@ -1218,12 +1218,12 @@ extension Checker {
                     return grammarErrorOnNode(parent.asPropertySignatureDeclaration.name, .a_property_of_an_interface_or_type_literal_whose_type_is_a_unique_symbol_type_must_be_readonly)
                 }
             default:
-                return grammarErrorOnNode(node, .x_unique_symbol_types_are_not_allowed_here)
+                return grammarErrorOnNode(node.node, .x_unique_symbol_types_are_not_allowed_here)
             }
-        } else if node.operator == .readonlyKeyword {
+        } else if node.operatorKind == .readonlyKeyword {
             let innerType = node.type
             if innerType.kind != .arrayType && innerType.kind != .tupleType {
-                return grammarErrorOnFirstToken(node, .x_readonly_type_modifier_is_only_permitted_on_array_and_tuple_literal_types, [.string(Text(.symbolKeyword.text))])
+                return grammarErrorOnFirstToken(node.node, .x_readonly_type_modifier_is_only_permitted_on_array_and_tuple_literal_types, [.string(Text(Kind.symbolKeyword.text))])
             }
         }
         return false
@@ -1350,7 +1350,7 @@ extension Checker {
     func checkGrammarBindingElement(_ node: BindingElement) -> Bool {
         if node.dotDotDotToken.exists {
             let elements = node.parent.elements
-            if node != elements.nodes.last {
+            if node.node != elements.nodes.last {
                 return grammarErrorOnNode(node.node, .a_rest_element_must_be_last_in_a_destructuring_pattern)
             }
             checkGrammarForDisallowedTrailingComma(elements, .a_rest_parameter_or_binding_pattern_may_not_have_a_trailing_comma)
@@ -1360,39 +1360,39 @@ extension Checker {
         }
         if node.dotDotDotToken.exists && node.initializer.exists {
             // Error on equals token which immediately precedes the initializer
-            return grammarErrorAtPos(node, node.initializer.pos - 1, 1, .a_rest_element_cannot_have_an_initializer)
+            return grammarErrorAtPos(node.node, node.initializer.pos - 1, 1, .a_rest_element_cannot_have_an_initializer)
         }
         return false
     }
 
     @discardableResult
     func checkGrammarVariableDeclaration(_ node: VariableDeclaration) -> Bool {
-        let nodeFlags = getCombinedNodeFlagsCached(node)
+        let nodeFlags = getCombinedNodeFlagsCached(node.node)
         let blockScopeKind = nodeFlags & .blockScoped
         if isBindingPattern(node.name) {
             switch blockScopeKind {
             case .awaitUsing:
-                return grammarErrorOnNode(node, .x_0_declarations_may_not_have_binding_patterns, [.string(Text("await using"))])
+                return grammarErrorOnNode(node.node, .x_0_declarations_may_not_have_binding_patterns, [.string(Text("await using"))])
             case .using:
-                return grammarErrorOnNode(node, .x_0_declarations_may_not_have_binding_patterns, [.string(Text("using"))])
+                return grammarErrorOnNode(node.node, .x_0_declarations_may_not_have_binding_patterns, [.string(Text("using"))])
             default:
                 break
             }
         }
         if node.parent.parent.kind != .forInStatement && node.parent.parent.kind != .forOfStatement {
             if nodeFlags.has(.ambient) {
-                checkAmbientInitializer(node)
+                checkAmbientInitializer(node.node)
             } else if node.initializer.isNone {
                 if isBindingPattern(node.name) && !isBindingPattern(node.parent) {
-                    return grammarErrorOnNode(node, .a_destructuring_declaration_must_have_an_initializer)
+                    return grammarErrorOnNode(node.node, .a_destructuring_declaration_must_have_an_initializer)
                 }
                 switch blockScopeKind {
                 case .awaitUsing:
-                    return grammarErrorOnNode(node, .x_0_declarations_must_be_initialized, [.string(Text("await using"))])
+                    return grammarErrorOnNode(node.node, .x_0_declarations_must_be_initialized, [.string(Text("await using"))])
                 case .using:
-                    return grammarErrorOnNode(node, .x_0_declarations_must_be_initialized, [.string(Text("using"))])
+                    return grammarErrorOnNode(node.node, .x_0_declarations_must_be_initialized, [.string(Text("using"))])
                 case .const:
-                    return grammarErrorOnNode(node, .x_0_declarations_must_be_initialized, [.string(Text("const"))])
+                    return grammarErrorOnNode(node.node, .x_0_declarations_must_be_initialized, [.string(Text("const"))])
                 default:
                     break
                 }
@@ -1409,7 +1409,7 @@ extension Checker {
             }
             return grammarErrorOnNode(node.exclamationToken, message)
         }
-        if program.getEmitModuleFormatOfFile(node.sourceFile) < .system && (!node.parent.parent.flags.has(.ambient)) && hasSyntacticModifier(node.parent.parent, .export) {
+        if program.getEmitModuleFormatOfFile(node.node.sourceFile) < .system && (!node.parent.parent.flags.has(.ambient)) && hasSyntacticModifier(node.parent.parent, .export) {
             checkGrammarForEsModuleMarkerInBindingName(node.name)
         }
         // 1. LexicalDeclaration : LetOrConst BindingList ;
@@ -1462,22 +1462,22 @@ extension Checker {
             return true
         }
         if declarations.nodes.isEmpty {
-            return grammarErrorAtPos(declarationList, declarations.pos, declarations.end - declarations.pos, .variable_declaration_list_cannot_be_empty)
+            return grammarErrorAtPos(declarationList.node, declarations.pos, declarations.end - declarations.pos, .variable_declaration_list_cannot_be_empty)
         }
         let blockScopeFlags = declarationList.flags & .blockScoped
         if blockScopeFlags == .using || blockScopeFlags == .awaitUsing {
             if declarationList.parent.kind == .forInStatement {
-                return grammarErrorOnNode(declarationList, blockScopeFlags == .using ? .the_left_hand_side_of_a_for_in_statement_cannot_be_a_using_declaration : .the_left_hand_side_of_a_for_in_statement_cannot_be_an_await_using_declaration)
+                return grammarErrorOnNode(declarationList.node, blockScopeFlags == .using ? .the_left_hand_side_of_a_for_in_statement_cannot_be_a_using_declaration : .the_left_hand_side_of_a_for_in_statement_cannot_be_an_await_using_declaration)
             }
             if declarationList.flags.has(.ambient) {
-                return grammarErrorOnNode(declarationList, blockScopeFlags == .using ? .x_using_declarations_are_not_allowed_in_ambient_contexts : .x_await_using_declarations_are_not_allowed_in_ambient_contexts)
+                return grammarErrorOnNode(declarationList.node, blockScopeFlags == .using ? .x_using_declarations_are_not_allowed_in_ambient_contexts : .x_await_using_declarations_are_not_allowed_in_ambient_contexts)
             }
             if declarationList.parent.kind == .variableStatement && (declarationList.parent.parent.kind == .caseClause || declarationList.parent.parent.kind == .defaultClause) {
-                return grammarErrorOnNode(declarationList, blockScopeFlags == .using ? .x_using_declarations_are_not_allowed_in_case_or_default_clauses_unless_contained_within_a_block : .x_await_using_declarations_are_not_allowed_in_case_or_default_clauses_unless_contained_within_a_block)
+                return grammarErrorOnNode(declarationList.node, blockScopeFlags == .using ? .x_using_declarations_are_not_allowed_in_case_or_default_clauses_unless_contained_within_a_block : .x_await_using_declarations_are_not_allowed_in_case_or_default_clauses_unless_contained_within_a_block)
             }
         }
         if blockScopeFlags == .awaitUsing {
-            return checkGrammarAwaitOrAwaitUsing(declarationList)
+            return checkGrammarAwaitOrAwaitUsing(declarationList.node)
         }
         return false
     }
@@ -1607,7 +1607,7 @@ extension Checker {
                 } else {
                     fatalError("Unknown BlockScope flag")
                 }
-                error(node, .x_0_declarations_can_only_be_declared_inside_a_block, [.string(keyword)])
+                error(node.node, .x_0_declarations_can_only_be_declared_inside_a_block, [.string(keyword)])
             }
         }
         return false
@@ -1636,10 +1636,10 @@ extension Checker {
             }
         case .importKeyword:
             if nameText != "meta" {
-                let isCallee = node.parent.kind == .callExpression && node.parent.expression == node
-                if isImportPhaseMetaProperty(node) {
+                let isCallee = node.parent.kind == .callExpression && node.parent.expression == node.node
+                if isImportPhaseMetaProperty(node.node) {
                     if !isCallee {
-                        return grammarErrorAtPos(node, node.end, 0, .x_0_expected, [.string(Text("("))])
+                        return grammarErrorAtPos(node.node, node.node.end, 0, .x_0_expected, [.string(Text("("))])
                     }
                 } else {
                     if isCallee {
@@ -1661,9 +1661,9 @@ extension Checker {
             if range_.pos == range_.end {
                 pos = range_.pos
             } else {
-                pos = skipTrivia(node.sourceFile.source, range_.pos)
+                pos = skipTrivia(node.node.sourceFile.source, range_.pos)
             }
-            return grammarErrorAtPos(node, pos, range_.end - pos, .type_parameters_cannot_appear_on_a_constructor_declaration)
+            return grammarErrorAtPos(node.node, pos, range_.end - pos, .type_parameters_cannot_appear_on_a_constructor_declaration)
         }
         return false
     }
@@ -1845,7 +1845,7 @@ extension Checker {
     }
 
     func checkGrammarNumericLiteral(_ node: NumericLiteral) {
-        let nodeText = getTextOfNode(node)
+        let nodeText = getTextOfNode(node.node)
         // Realism (size) checking
         // We should test against `getTextOfNode(node)` rather than `node.text`, because `node.text` for large numeric literals can contain "."
         // e.g. `node.text` for numeric literal `1100000000000000000000` is `1.1e21`.
@@ -1865,7 +1865,7 @@ extension Checker {
         if value <= .maxSafeInteger {
             return
         }
-        addErrorOrSuggestion(false, createDiagnosticForNode(node, .numeric_literals_with_absolute_values_equal_to_2_53_or_greater_are_too_large_to_be_represented_accurately_as_integers))
+        addErrorOrSuggestion(false, createDiagnosticForNode(node.node, .numeric_literals_with_absolute_values_equal_to_2_53_or_greater_are_too_large_to_be_represented_accurately_as_integers))
     }
 
     @discardableResult
@@ -1874,7 +1874,7 @@ extension Checker {
         if !literalType {
             // Don't error on BigInt literals in ambient contexts
             if !node.flags.has(.ambient) && languageVersion < .es2020 {
-                if grammarErrorOnNode(node, .bigInt_literals_are_not_available_when_targeting_lower_than_ES2020) {
+                if grammarErrorOnNode(node.node, .bigInt_literals_are_not_available_when_targeting_lower_than_ES2020) {
                     return true
                 }
             }
@@ -2068,7 +2068,7 @@ func getIdentifierFromEntityNameExpression(_ node: Node) -> Node {
 }
 
 func isInitializerStringOrNumberLiteralExpression(_ expr: Node) -> Bool {
-    return isStringOrNumericLiteralLike(expr) || expr.kind == .prefixUnaryExpression && expr.asPrefixUnaryExpression.operator == .minusToken && expr.asPrefixUnaryExpression.operand.kind == .numericLiteral
+    return isStringOrNumericLiteralLike(expr) || expr.kind == .prefixUnaryExpression && expr.asPrefixUnaryExpression.operatorKind == .minusToken && expr.asPrefixUnaryExpression.operand.kind == .numericLiteral
 }
 
 func isInitializerBigIntLiteralExpression(_ expr: Node) -> Bool {
@@ -2077,7 +2077,7 @@ func isInitializerBigIntLiteralExpression(_ expr: Node) -> Bool {
     }
     if expr.kind == .prefixUnaryExpression {
         let unaryExpr = expr.asPrefixUnaryExpression
-        return unaryExpr.operator == .minusToken && unaryExpr.operand.kind == .bigIntLiteral
+        return unaryExpr.operatorKind == .minusToken && unaryExpr.operand.kind == .bigIntLiteral
     }
     return false
 }

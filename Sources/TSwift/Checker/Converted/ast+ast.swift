@@ -1,26 +1,4 @@
 extension Node {
-    // EagerJSDoc returns JSDoc nodes that have already been parsed and cached,
-    // without triggering lazy JSDoc parsing.
-    func eagerJSDoc(_ file: SourceFileNode) -> Slice<Node> {
-        var file = file
-        if !flags.has(.hasJSDoc) {
-            return .none
-        }
-        if file.isNone {
-            file = self.sourceFile
-            if file.isNone {
-                return .none
-            }
-        }
-        if file.hasLazyJSDoc {
-            file.jsdocMu.rLock()
-            let jsdocs = file.jsdocCache[self]
-            file.jsdocMu.rUnlock()
-            return jsdocs
-        }
-        return file.jsdocCache[self]
-    }
-
     var canHaveStatements: Bool {
         switch kind {
         case .sourceFile, .block, .moduleBlock, .caseClause, .defaultClause:
@@ -62,24 +40,6 @@ extension Node {
         }
         return modifiers.nodes.filtered({ $0.kind == .decorator })
     }
-
-    // if you provide nil for file, this code will walk to the root of the tree to find the file
-    func jsDoc(_ file: SourceFileNode) -> Slice<Node> {
-        var file = file
-        if !flags.has(.hasJSDoc) {
-            return .none
-        }
-        if file.isNone {
-            file = self.sourceFile
-            if file.isNone {
-                return .none
-            }
-        }
-        if file.hasLazyJSDoc {
-            return file.resolveJSDoc(self)
-        }
-        return file.jsdocCache[self]
-    }
 }
 
 func isTypeOrJSTypeAliasDeclaration(_ node: Node) -> Bool {
@@ -111,13 +71,13 @@ func accessKind(_ node: Node) -> Int {
     case .parenthesizedExpression:
         return accessKind(parent)
     case .prefixUnaryExpression:
-        let `operator` = parent.asPrefixUnaryExpression.operator
+        let `operator` = parent.asPrefixUnaryExpression.operatorKind
         if `operator` == .plusPlusToken || `operator` == .minusMinusToken {
             return .readWrite
         }
         return .read
     case .postfixUnaryExpression:
-        let `operator` = parent.asPostfixUnaryExpression.operator
+        let `operator` = parent.asPostfixUnaryExpression.operatorKind
         if `operator` == .plusPlusToken || `operator` == .minusMinusToken {
             return .readWrite
         }
@@ -209,43 +169,8 @@ extension ModifiersBase {
 }
 
 extension SourceFileNode {
-    // ContentMapper returns the identity of the content mapper that produced this file, or "" if the file
-    // was not produced by a content mapper (or the mapper did not identify itself).
-    var contentMapper: Text {
-        if contentMapperInfo == nil {
-            return Text.none
-        }
-        return contentMapperInfo.contentMapper
-    }
-
     @discardableResult
     func forEachChild(_ v: (Node) -> Bool) -> Bool {
         return visitNodeList(v, statements) || visit(v, endOfFileToken)
-    }
-
-    func resolveJSDoc(_ n: Node) -> Slice<Node> {
-        if parseJSDocForNode == nil {
-            fatalError("resolveJSDoc called but parseJSDocForNode is not registered; ensure the parser package is imported")
-        }
-        // Fast path: check cache under read lock
-        jsdocMu.rLock()
-        if case let (jsdocs, ok) = jsdocCache.lookup(n), ok {
-            jsdocMu.rUnlock()
-            return jsdocs
-        }
-        jsdocMu.rUnlock()
-        // Slow path: parse and cache under write lock
-        jsdocMu.lock()
-        defer { jsdocMu.unlock() }
-        // Double-check after acquiring write lock
-        if case let (jsdocs, ok) = jsdocCache.lookup(n), ok {
-            return jsdocs
-        }
-        let jsdocs = parseJSDocForNode(self, n)
-        if jsdocCache.isNone {
-            jsdocCache = Map<Node, Slice<Node>>.make()
-        }
-        jsdocCache[n] = jsdocs
-        return jsdocs
     }
 }

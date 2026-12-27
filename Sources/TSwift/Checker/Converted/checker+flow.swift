@@ -400,7 +400,7 @@ extension Checker {
         case .binaryExpression:
             return narrowTypeByBinaryExpression(f, t, expr.asBinaryExpression, assumeTrue)
         case .prefixUnaryExpression:
-            if expr.asPrefixUnaryExpression.operator == .exclamationToken {
+            if expr.asPrefixUnaryExpression.operatorKind == .exclamationToken {
                 return narrowType(f, t, expr.asPrefixUnaryExpression.operand, !assumeTrue)
             }
         default:
@@ -805,7 +805,7 @@ extension Checker {
         // has a type predicate, use the type predicate to perform narrowing. This allows normal `object` types to
         // participate in `instanceof`, as per Step 2 of https://tc39.es/ecma262/#sec-instanceofoperator.
         var predicate: TypePredicate = .none
-        if case let signature = getEffectsSignature(expr), signature.exists {
+        if case let signature = getEffectsSignature(expr.node), signature.exists {
             predicate = getTypePredicateOfSignature(signature)
         }
         if predicate.exists && predicate.kind == .identifier && predicate.parameterIndex == 0 {
@@ -1059,8 +1059,8 @@ extension Checker {
         if switchTypes.isEmpty {
             return t
         }
-        let clauseTypes = switchTypes.slice(data.clauseStart, data.clauseEnd)
-        let hasDefaultClause = data.clauseStart == data.clauseEnd || clauseTypes.contains(neverType)
+        let clauseTypes = switchTypes.slice(data.clauses.lowerBound, data.clauses.upperBound)
+        let hasDefaultClause = data.clauses.lowerBound == data.clauses.upperBound || clauseTypes.contains(neverType)
         if t.flags.has(.unknown) && !hasDefaultClause {
             var groundClauseTypes: Slice<Type> = .none
             for (i, s) in clauseTypes.enumerated() {
@@ -1122,8 +1122,8 @@ extension Checker {
         let clauses = data.node.asSwitchStatement.caseBlock.asCaseBlock.clauses.nodes
         // Equal start and end denotes implicit fallthrough; undefined marks explicit default clause.
         let defaultIndex = clauses.findIndex({ clause in clause.kind == .defaultClause })
-        let clauseStart = data.clauseStart
-        let clauseEnd = data.clauseEnd
+        let clauseStart = data.clauses.lowerBound
+        let clauseEnd = data.clauses.upperBound
         let hasDefaultClause = clauseStart == clauseEnd || (defaultIndex >= clauseStart && defaultIndex < clauseEnd)
         if hasDefaultClause {
             // In the default clause we filter constituents down to those that are not-equal to all handled cases.
@@ -1144,8 +1144,8 @@ extension Checker {
         var t = t
         let clauses = data.node.asSwitchStatement.caseBlock.asCaseBlock.clauses.nodes
         let defaultIndex = clauses.findIndex({ clause in clause.kind == .defaultClause })
-        let clauseStart = data.clauseStart
-        let clauseEnd = data.clauseEnd
+        let clauseStart = data.clauses.lowerBound
+        let clauseEnd = data.clauses.upperBound
         let hasDefaultClause = clauseStart == clauseEnd || (defaultIndex >= clauseStart && defaultIndex < clauseEnd)
         // First, narrow away all of the cases that preceded this set of cases.
         for i in 0..<clauseStart {
@@ -1176,7 +1176,7 @@ extension Checker {
     }
 
     func narrowTypeBySwitchOptionalChainContainment(_ t: Type, _ data: FlowNode, _ clauseCheck: (Type) -> Bool) -> Type {
-        let everyClauseChecks = data.clauseStart != data.clauseEnd && getSwitchClauseTypes(data.node).slice(data.clauseStart, data.clauseEnd).every(clauseCheck)
+        let everyClauseChecks = data.clauses.lowerBound != data.clauses.upperBound && getSwitchClauseTypes(data.node).slice(data.clauses.lowerBound, data.clauses.upperBound).every(clauseCheck)
         if everyClauseChecks {
             return getTypeWithFacts(t, .neUndefinedOrNull)
         }
@@ -1184,10 +1184,10 @@ extension Checker {
     }
 
     func narrowTypeBySwitchOnDiscriminantProperty(_ t: Type, _ access: Node, _ data: FlowNode) -> Type {
-        if data.clauseStart < data.clauseEnd && t.flags.has(.union) {
+        if data.clauses.lowerBound < data.clauses.upperBound && t.flags.has(.union) {
             let (accessedName, _) = getAccessedPropertyName(access)
             if !accessedName.isEmpty && getKeyPropertyName(t) == accessedName {
-                let clauseTypes = getSwitchClauseTypes(data.node).slice(data.clauseStart, data.clauseEnd)
+                let clauseTypes = getSwitchClauseTypes(data.node).slice(data.clauses.lowerBound, data.clauses.upperBound)
                 let candidate = getUnionType(clauseTypes.mapped({ (s: Type) -> Type in
                     let result = getConstituentTypeForKeyType(t, s)
                     if result.exists {
@@ -1212,7 +1212,7 @@ extension Checker {
         while list.exists {
             defer { list = list.next }
             let antecedent = list.flow
-            if bypassFlow.isNone && antecedent.flags.has(.switchClause) && antecedent.node.asFlowSwitchClauseData.isEmpty {
+            if bypassFlow.isNone && antecedent.flags.has(.switchClause) && antecedent.node.asFlowSwitchClauseData.clauses.isEmpty {
                 // The antecedent is the bypass branch of a potentially exhaustive switch statement.
                 bypassFlow = antecedent
                 continue
@@ -2500,7 +2500,7 @@ extension Checker {
                 // The control flow path representing an unmatched value in a switch statement with
                 // no default clause is unreachable if the switch statement is exhaustive.
                 let data = flow.node.asFlowSwitchClauseData
-                if data.clauseStart == data.clauseEnd && isExhaustiveSwitchStatement(data.node) {
+                if data.clauses.lowerBound == data.clauses.upperBound && isExhaustiveSwitchStatement(data.node) {
                     return false
                 }
                 flow = flow.antecedent

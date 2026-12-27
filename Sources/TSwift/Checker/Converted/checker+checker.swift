@@ -2283,8 +2283,8 @@ extension Checker {
             checkSourceElements(sourceFile.statements.nodes)
             checkDeferredNodes(sourceFile)
             if isExternalOrCommonJSModule(sourceFile) {
-                checkExternalModuleExports(sourceFile)
-                registerForUnusedIdentifiersCheck(sourceFile)
+                checkExternalModuleExports(sourceFile.node)
+                registerForUnusedIdentifiersCheck(sourceFile.node)
             }
             if !sourceFile.isDeclarationFile && !isCanceled() {
                 checkUnusedRenamedBindingElements()
@@ -4189,7 +4189,7 @@ extension Checker {
         if !hasParseDiagnostics(sourceFile) {
             let start = skipTrivia(sourceFile.source, node.pos)
             let end = node.statement.pos
-            grammarErrorAtPos(sourceFile, start, end - start, .the_with_statement_is_not_supported_All_symbols_in_a_with_block_will_have_type_any)
+            grammarErrorAtPos(sourceFile.node, start, end - start, .the_with_statement_is_not_supported_All_symbols_in_a_with_block_will_have_type_any)
         }
     }
 
@@ -5862,7 +5862,7 @@ extension Checker {
             }
             // check private/protected variable access
             let parent = node.parent.parent
-            let parentCheckMode = hasDotDotDotToken(node) ? .restBindingElement : .normal
+            let parentCheckMode: CheckMode = hasDotDotDotToken(node) ? .restBindingElement : .normal
             let parentType = getTypeForBindingElementParent(parent, parentCheckMode)
             let propNameName = node.propertyNameOrName
             if parentType.exists && !isBindingPattern(propNameName) {
@@ -6257,7 +6257,7 @@ extension Checker {
         if isTypeAny(t) {
             return IterationTypes(yieldType: anyType, returnType: anyType, nextType: anyType)
         }
-        let use = isAsyncGenerator ? .asyncGeneratorReturnType : .generatorReturnType
+        let use: IterationUse = isAsyncGenerator ? .asyncGeneratorReturnType : .generatorReturnType
         let resolver: IterationTypesResolver! = isAsyncGenerator ? asyncIterationTypesResolver : syncIterationTypesResolver
         let result = getIterationTypesOfIterable(t, use, .none)
         if result.hasTypes {
@@ -6696,7 +6696,7 @@ extension Checker {
         return errorAndMaybeSuggestAwait(errorNode, suggestAwait, message, [.string(typeToString(t))])
     }
 
-    func getIterationDiagnosticDetails(_ use: IterationUse, _ inputType: Type, _ allowsStrings: Bool) -> (Message!, Bool) {
+    func getIterationDiagnosticDetails(_ use: IterationUse, _ inputType: Type, _ allowsStrings: Bool) -> (Message?, Bool) {
         let yieldType = getIterationTypeOfIterable(use, .yield, inputType, .none)
         if yieldType.exists {
             return (.type_0_can_only_be_iterated_through_when_using_the_downlevelIteration_flag_or_with_a_target_of_es2015_or_higher, false)
@@ -6730,7 +6730,7 @@ extension Checker {
             assert(node.kind != .namespaceExport)
             if node.kind == .exportSpecifier {
                 let diag: Diagnostic! = error(errorNode, .types_cannot_appear_in_export_declarations_in_JavaScript_files)
-                if case let sourceSymbol = node.sourceFile.symbol, sourceSymbol.exists {
+                if case let sourceSymbol = node.sourceFile.node.symbol, sourceSymbol.exists {
                     if case let alreadyExportedSymbol = sourceSymbol.exports[node.propertyNameOrName.text], alreadyExportedSymbol == target {
                         if case let exportingDeclaration = alreadyExportedSymbol.declarationList.find({ $0.kind == .jsTypeAliasDeclaration }), exportingDeclaration.exists {
                             diag.addRelatedInfo(newDiagnosticForNode(exportingDeclaration, .x_0_is_automatically_exported_here, [.string(alreadyExportedSymbol.name)]))
@@ -6756,7 +6756,7 @@ extension Checker {
             }
             return
         }
-        let excludedMeanings = (symbol.flags.has(.value | .exportValue) ? .value : .none) | (symbol.flags.has(.type) ? .type : .none) | (symbol.flags.has(.namespace) ? .namespace : .none)
+        let excludedMeanings: SymbolFlags = (symbol.flags.has(.value | .exportValue) ? .value : .none) | (symbol.flags.has(.type) ? .type : .none) | (symbol.flags.has(.namespace) ? .namespace : .none)
         if targetFlags.has(excludedMeanings) {
             let message: Message! = node.kind == .exportSpecifier ? .export_declaration_conflicts_with_exported_declaration_of_0 : .import_declaration_conflicts_with_local_declaration_of_0
             error(node, message, [.string(symbolToString(symbol))])
@@ -7786,9 +7786,9 @@ extension Checker {
             // topmost container must be something that is directly nested in the class declaration\object literal expression
             if container.parent.isClassLike || container.parent.kind == .objectLiteralExpression {
                 if isStatic(container) {
-                    return nodeKindIs(container, Slice([.methodDeclaration, .methodSignature, .getAccessor, .setAccessor, .propertyDeclaration, .classStaticBlockDeclaration]))
+                    return nodeKindIs(container, Slice([.methodDeclaration, .methodSignature, .getAccessor, .setAccessor, .propertyDeclaration, .classStaticBlockDeclaration] as [Kind]))
                 }
-                return nodeKindIs(container, Slice([.methodDeclaration, .methodSignature, .getAccessor, .setAccessor, .propertyDeclaration, .propertySignature, .constructor]))
+                return nodeKindIs(container, Slice([.methodDeclaration, .methodSignature, .getAccessor, .setAccessor, .propertyDeclaration, .propertySignature, .constructor] as [Kind]))
             }
             return false
         }
@@ -8730,7 +8730,7 @@ extension Checker {
     }
 
     func resolveCall(_ node: Node, _ signatures: Slice<Signature>, _ candidatesOutArray: Out<Slice<Signature>>!, _ checkMode: CheckMode, _ callChainFlags: SignatureFlags, _ headMessage: Message!) -> Signature {
-        var headMessage = headMessage
+        var headMessage: Message! = headMessage
         let isTaggedTemplate = node.kind == .taggedTemplateExpression
         let isDecorator = node.kind == .decorator
         let isJsxOpeningOrSelfClosingElement = isJsxOpeningLikeElement(node)
@@ -8941,7 +8941,7 @@ extension Checker {
                 } else {
                     // When we are recursively resolving a call with a single candidate, we skip constraints checks during
                     // type inference to avoid circularity errors. For example, see #64192.
-                    let inferenceFlags = (s.recursiveResolution && s.candidates.count == 1 ? .noConstraintChecks : .none) | (s.node.isInJavaScriptFile ? .anyDefault : .none)
+                    let inferenceFlags: InferenceFlags = (s.recursiveResolution && s.candidates.count == 1 ? .noConstraintChecks : .none) | (s.node.isInJavaScriptFile ? .anyDefault : .none)
                     inferenceContext = newInferenceContext(candidate.typeParameters, candidate, inferenceFlags, nil)
                     typeArgumentTypes = inferTypeArguments(s.node, candidate, s.args, s.argCheckMode | .skipGenericFunctions, inferenceContext)
                     if inferenceContext.flags.has(.skippedGenericFunction) {
@@ -9265,7 +9265,7 @@ extension Checker {
     }
 
     func getEffectiveCheckNode(_ argument: Node) -> Node {
-        let flags = argument.isInJavaScriptFile ? .parentheses | .satisfies | .excludeJSDocTypeAssertion : .parentheses | .satisfies
+        let flags: OuterExpressionKinds = argument.isInJavaScriptFile ? .parentheses | .satisfies | .excludeJSDocTypeAssertion : .parentheses | .satisfies
         return skipOuterExpressions(argument, flags)
     }
 
@@ -10724,7 +10724,7 @@ extension Checker {
         }
         switch expr.operand.kind {
         case .numericLiteral:
-            switch expr.operator {
+            switch expr.operatorKind {
             case .minusToken:
                 return getFreshTypeOfLiteralType(getNumberLiteralType(-Double(javaScript: expr.operand.text)))
             case .plusToken:
@@ -10733,21 +10733,21 @@ extension Checker {
                 break
             }
         case .bigIntLiteral:
-            if expr.operator == .minusToken {
+            if expr.operatorKind == .minusToken {
                 return getFreshTypeOfLiteralType(getBigIntLiteralType(newPseudoBigInt(parsePseudoBigInt(expr.operand.text), true)))
             }
         default:
             break
         }
-        switch expr.operator {
+        switch expr.operatorKind {
         case .plusToken, .minusToken, .tildeToken:
             checkNonNullType(operandType, expr.operand)
             if maybeTypeOfKindConsideringBaseConstraint(operandType, .esSymbolLike) {
-                error(expr.operand, .the_0_operator_cannot_be_applied_to_type_symbol, [.string(Text(expr.operator.text))])
+                error(expr.operand, .the_0_operator_cannot_be_applied_to_type_symbol, [.string(Text(expr.operatorKind.text))])
             }
-            if expr.operator == .plusToken {
+            if expr.operatorKind == .plusToken {
                 if maybeTypeOfKindConsideringBaseConstraint(operandType, .bigIntLike) {
-                    error(expr.operand, .operator_0_cannot_be_applied_to_type_1, [.string(Text(expr.operator.text)), .string(typeToString(getBaseTypeOfLiteralType(operandType)))])
+                    error(expr.operand, .operator_0_cannot_be_applied_to_type_1, [.string(Text(expr.operatorKind.text)), .string(typeToString(getBaseTypeOfLiteralType(operandType)))])
                 }
                 return numberType
             }
@@ -10864,7 +10864,7 @@ extension Checker {
             checkTypeAssignableToAndOptionallyElaborate(yieldedType, signatureYieldType, node.expression.or(node), node.expression, nil, nil)
         }
         if node.asYieldExpression.asteriskToken.exists {
-            let use = isAsync ? .asyncYieldStar : .yieldStar
+            let use: IterationUse = isAsync ? .asyncYieldStar : .yieldStar
             return getIterationTypeOfIterable(use, .return, yieldExpressionType, node.expression).or(anyType)
         }
         if returnType.exists {
@@ -12488,7 +12488,7 @@ extension Checker {
                 if isArrayLikeType(sourceType) {
                     // We create a synthetic expression so that getIndexedAccessType doesn't get confused
                     // when the element is a SyntaxKind.ElementAccessExpression.
-                    let accessFlags = AccessFlags.expressionPosition | (hasDefaultValue(element) ? .allowMissing : .none)
+                    let accessFlags: AccessFlags = AccessFlags.expressionPosition | (hasDefaultValue(element) ? .allowMissing : .none)
                     let elementType = getIndexedAccessTypeOrUndefined(sourceType, indexType, accessFlags, createSyntheticExpression(element, indexType, false, .none), .none).or(errorType)
                     var assignedType = elementType
                     if hasDefaultValue(element) {
@@ -12651,7 +12651,7 @@ extension Checker {
             }
             var operatorString: Text = .none
             if `operator` == .exclamationEqualsEqualsToken || `operator` == .exclamationEqualsToken {
-                operatorString = Text(.exclamationToken.text)
+                operatorString = Text(Kind.exclamationToken.text)
             }
             var location = left
             if isLeftNaN {
@@ -12728,17 +12728,17 @@ extension Checker {
             let grandparentLeft = left.parent.parent.asBinaryExpression.left
             let grandparentOperatorToken = left.parent.parent.asBinaryExpression.operatorToken
             if grandparentLeft.kind == .binaryExpression && grandparentOperatorToken.kind == .barBarToken {
-                grammarErrorOnNode(grandparentLeft, .x_0_and_1_operations_cannot_be_mixed_without_parentheses, [.string(Text(.questionQuestionToken.text)), .string(Text(grandparentOperatorToken.kind.text))])
+                grammarErrorOnNode(grandparentLeft, .x_0_and_1_operations_cannot_be_mixed_without_parentheses, [.string(Text(Kind.questionQuestionToken.text)), .string(Text(grandparentOperatorToken.kind.text))])
             }
         } else if left.kind == .binaryExpression {
             let operatorToken = left.asBinaryExpression.operatorToken
             if operatorToken.kind == .barBarToken || operatorToken.kind == .ampersandAmpersandToken {
-                grammarErrorOnNode(left, .x_0_and_1_operations_cannot_be_mixed_without_parentheses, [.string(Text(operatorToken.kind.text)), .string(Text(.questionQuestionToken.text))])
+                grammarErrorOnNode(left, .x_0_and_1_operations_cannot_be_mixed_without_parentheses, [.string(Text(operatorToken.kind.text)), .string(Text(Kind.questionQuestionToken.text))])
             }
         } else if right.kind == .binaryExpression {
             let operatorToken = right.asBinaryExpression.operatorToken
             if operatorToken.kind == .ampersandAmpersandToken {
-                grammarErrorOnNode(right, .x_0_and_1_operations_cannot_be_mixed_without_parentheses, [.string(Text(.questionQuestionToken.text)), .string(Text(operatorToken.kind.text))])
+                grammarErrorOnNode(right, .x_0_and_1_operations_cannot_be_mixed_without_parentheses, [.string(Text(Kind.questionQuestionToken.text)), .string(Text(operatorToken.kind.text))])
             }
         }
         checkNullishCoalesceOperandLeft(left)
@@ -12827,7 +12827,7 @@ extension Checker {
         case .prefixUnaryExpression:
             // Unary operators ~, !, +, and - have no side effects.
             // The rest do.
-            switch node.asPrefixUnaryExpression.operator {
+            switch node.asPrefixUnaryExpression.operatorKind {
             case .exclamationToken, .plusToken, .minusToken, .tildeToken:
                 return true
             default:
@@ -13431,7 +13431,7 @@ extension Checker {
         case .parenthesizedExpression:
             return isValidConstAssertionArgument(node.expression)
         case .prefixUnaryExpression:
-            let op = node.asPrefixUnaryExpression.operator
+            let op = node.asPrefixUnaryExpression.operatorKind
             let arg = node.asPrefixUnaryExpression.operand
             return op == .minusToken && (arg.kind == .numericLiteral || arg.kind == .bigIntLiteral) || op == .plusToken && arg.kind == .numericLiteral
         case .propertyAccessExpression, .elementAccessExpression:
@@ -13742,7 +13742,7 @@ extension Checker {
 
     func getDiagnostics(_ ctx: Context, _ sourceFile: SourceFileNode, _ collection: DiagnosticsCollection!) -> [Diagnostic] {
         checkNotCanceled()
-        let checkUnused = compilerOptions.noUnusedLocals.isTrue || compilerOptions.noUnusedParameters.isTrue || collection == suggestionDiagnostics
+        let checkUnused = compilerOptions.noUnusedLocals.isTrue || compilerOptions.noUnusedParameters.isTrue || collection === suggestionDiagnostics
         checkSourceFile(ctx, sourceFile, checkUnused)
         if wasCanceled {
             return .none
@@ -14878,281 +14878,6 @@ extension Checker {
         return decl.asSourceFile
     }
 
-    func resolveExternalModule(_ location: Node, _ moduleReference: Text, _ moduleNotFoundError: Message!, _ errorNode: Node, _ isForAugmentation: Bool, _ importAttributesType: Type) -> Symbol {
-        var importAttributesType = importAttributesType
-        if errorNode.exists && moduleReference.hasPrefix(Text("@types/")) {
-            let withoutAtTypePrefix = moduleReference.dropFirst(Text("@types/").count)
-            error(errorNode, .cannot_import_type_declaration_files_Consider_importing_0_instead_of_1, [.string(withoutAtTypePrefix), .string(moduleReference)])
-        }
-        if importAttributesType.isNone {
-            importAttributesType = emptyObjectType
-        }
-        let ambientModule = tryFindAmbientModule(moduleReference, true)
-        if ambientModule.exists {
-            return tryResolvePatternAmbientModule(ambientModule, moduleReference, importAttributesType)
-        }
-        let importingSourceFile = location.sourceFile
-        var contextSpecifier: Node = .none
-        var mode: ModuleKind = .none
-        if location.isStringLiteralLike || location.parent.exists && location.parent.kind == .moduleDeclaration && location.parent.asModuleDeclaration.name == location {
-            contextSpecifier = location
-        } else if location.kind == .moduleDeclaration {
-            contextSpecifier = location.asModuleDeclaration.name
-        } else if isLiteralImportTypeNode(location) {
-            contextSpecifier = location.asImportTypeNode.argument.asLiteralTypeNode.literal
-        } else if isVariableDeclarationInitializedToBareOrAccessedRequire(location) {
-            contextSpecifier = getModuleSpecifierOfBareOrAccessedRequire(location)
-        } else {
-            var ancestor = findAncestor(location, isImportCall)
-            if ancestor.exists {
-                contextSpecifier = ancestor.arguments.nodes[0]
-            }
-            if ancestor.isNone {
-                ancestor = findAncestor(location, isImportDeclarationOrJSImportDeclaration)
-                if ancestor.exists {
-                    contextSpecifier = ancestor.moduleSpecifier
-                }
-            }
-            if ancestor.isNone {
-                ancestor = findAncestor(location, { $0.kind == .exportDeclaration })
-                if ancestor.exists {
-                    contextSpecifier = ancestor.moduleSpecifier
-                }
-            }
-            if ancestor.isNone {
-                ancestor = findAncestor(location, { $0.kind == .importEqualsDeclaration })
-                if ancestor.exists {
-                    if case let moduleRefrence = ancestor.asImportEqualsDeclaration.moduleReference, moduleRefrence.kind == .externalModuleReference {
-                        contextSpecifier = moduleRefrence.expression
-                    }
-                }
-            }
-        }
-        if contextSpecifier.exists && contextSpecifier.isStringLiteralLike {
-            mode = program.getModeForUsageLocation(importingSourceFile, contextSpecifier)
-        } else {
-            mode = program.getDefaultResolutionModeForFile(importingSourceFile)
-        }
-        let resolvedModule: ResolvedModule! = program.getResolvedModule(importingSourceFile, moduleReference, mode)
-        var resolutionDiagnostic: Message!
-        if errorNode.exists && resolvedModule.isResolved() {
-            resolutionDiagnostic = getResolutionDiagnostic(compilerOptions, resolvedModule, importingSourceFile)
-        }
-        var sourceFile: SourceFileNode = .none
-        if resolvedModule.isResolved() && (resolutionDiagnostic == nil || resolutionDiagnostic == .module_0_was_resolved_to_1_but_jsx_is_not_set) {
-            sourceFile = program.getSourceFileForResolvedModule(resolvedModule)
-        }
-        if sourceFile.exists {
-            // If there's a resolutionDiagnostic we need to report it even if a sourceFile is found.
-            if resolutionDiagnostic != nil {
-                error(errorNode, resolutionDiagnostic, [.string(moduleReference), .string(resolvedModule.resolvedFileName)])
-            }
-            if errorNode.exists && !resolvedModule.isCustomResolution {
-                let allRewrites = program.contentMapperExtensionRewrites()
-                let caseSensitivity = program.caseSensitivity()
-                let specifier = toModuleSpecifier(moduleReference)
-                let rewrites = contentmapper_RewritesForImport(allRewrites, importingSourceFile.fileName, specifier, program.contentMapperExtensionForFileName, caseSensitivity)
-                let (_, mappedSpecifier) = specifier.rewriteExtension(rewrites, caseSensitivity)
-                let resolvedRewrites = contentmapper_FilterExtensionRewrites(allRewrites, program.contentMapperExtensionForFileName(sourceFile.fileName), caseSensitivity)
-                var mappedSource = false
-                if !sourceFile.contentMapper.isEmpty {
-                    (_, mappedSource) = sourceFile.fileName.rewriteExtension(resolvedRewrites, caseSensitivity)
-                }
-                let checkDeclarationRewrite = compilerOptions.getEmitDeclarations() && (mappedSpecifier || mappedSource) && pathIsRelative(moduleReference) && !importingSourceFile.isDeclarationFile
-                if resolvedModule.resolvedUsingTsExtension && isDeclarationFileName(moduleReference) {
-                    if findAncestor(location, isEmittableImport).exists {
-                        let tsExtension = tryExtractTSExtension(moduleReference)
-                        if tsExtension.isEmpty {
-                            fatalError("should be able to extract TS extension from string that passes IsDeclarationFileName")
-                        }
-                        error(errorNode, .a_declaration_file_cannot_be_imported_without_import_type_Did_you_mean_to_import_an_implementation_file_0_instead, [.string(getSuggestedImportSource(moduleReference, tsExtension, mode))])
-                    }
-                } else if resolvedModule.resolvedUsingTsExtension && !compilerOptions.allowImportingTsExtensionsFrom(importingSourceFile.fileName) {
-                    if findAncestor(location, isEmittableImport).exists {
-                        var tsExtension = tryExtractTSExtension(moduleReference)
-                        if tsExtension.isEmpty {
-                            // Fallback: do a best-effort extraction using strings.Contains.
-                            // This handles cases where a wildcard pattern matches a TS extension that's
-                            // not at the end of the module specifier, e.g., "#/foo.ts.omg" through "#/*.omg": "./src/*"
-                            for ext in supportedTSExtensionsFlat {
-                                if moduleReference.contains(ext) {
-                                    tsExtension = ext
-                                    break
-                                }
-                            }
-                        }
-                        if tsExtension.isEmpty {
-                            fatalError("should be able to extract TS extension from string when resolvedUsingTsExtension is true")
-                        }
-                        error(errorNode, .an_import_path_can_only_end_with_a_0_extension_when_allowImportingTsExtensions_is_enabled, [.string(tsExtension)])
-                    }
-                } else if compilerOptions.rewriteRelativeImportExtensions.isTrue && (!location.flags.has(.ambient) || checkDeclarationRewrite) && !isDeclarationFileName(moduleReference) && (!isLiteralImportTypeNode(location) && !isPartOfTypeOnlyImportOrExportDeclaration(location) || checkDeclarationRewrite) {
-                    let shouldRewrite = specifier.shouldRewriteExtension(rewrites, caseSensitivity)
-                    let (predictedSpecifier, _) = specifier.rewriteExtension(rewrites, caseSensitivity)
-                    let (resolvedSpecifier, resolvedSpecifierRewritten) = specifier.rewriteExtension(resolvedRewrites, caseSensitivity)
-                    let resolvedUsingRewritableExtension = resolvedModule.resolvedUsingTsExtension || resolvedModule.resolvedUsingExtraExtensions && !sourceFile.contentMapper.isEmpty && mappedSource
-                    if specifier.isRelative && !sourceFile.contentMapper.isEmpty && (caseSensitivity.canonicalize(predictedSpecifier.asString) != caseSensitivity.canonicalize(resolvedSpecifier.asString) || mappedSource && !resolvedSpecifierRewritten && resolvedModule.resolvedUsingExtraExtensions) {
-                        let hasRootDirs = !compilerOptions.rootDirs.isEmpty
-                        let hasModuleSuffixes = !compilerOptions.moduleSuffixes.isEmpty
-                        if (hasRootDirs || hasModuleSuffixes) && mappedSpecifier != mappedSource {
-                            var message: Message!
-                            if hasRootDirs && hasModuleSuffixes {
-                                message = .this_relative_import_path_is_unsafe_to_rewrite_because_it_appears_not_to_match_the_content_mapper_s_include_but_does_after_resolution_with_rootDirs_and_moduleSuffixes
-                                if mappedSpecifier {
-                                    message = .this_relative_import_path_is_unsafe_to_rewrite_because_it_appears_to_match_the_content_mapper_s_include_but_does_not_after_resolution_with_rootDirs_and_moduleSuffixes
-                                }
-                            } else if hasRootDirs {
-                                message = .this_relative_import_path_is_unsafe_to_rewrite_because_it_appears_not_to_match_the_content_mapper_s_include_but_does_after_resolution_with_rootDirs
-                                if mappedSpecifier {
-                                    message = .this_relative_import_path_is_unsafe_to_rewrite_because_it_appears_to_match_the_content_mapper_s_include_but_does_not_after_resolution_with_rootDirs
-                                }
-                            } else {
-                                message = .this_relative_import_path_is_unsafe_to_rewrite_because_it_appears_not_to_match_the_content_mapper_s_include_but_does_after_resolution_with_moduleSuffixes
-                                if mappedSpecifier {
-                                    message = .this_relative_import_path_is_unsafe_to_rewrite_because_it_appears_to_match_the_content_mapper_s_include_but_does_not_after_resolution_with_moduleSuffixes
-                                }
-                            }
-                            error(errorNode, message)
-                        } else {
-                            error(errorNode, .this_relative_import_path_is_unsafe_to_rewrite_because_the_content_mapper_s_outputExtensions_mapping_depends_on_module_resolution)
-                        }
-                    } else if !resolvedUsingRewritableExtension && shouldRewrite {
-                        var relativeToSourceFile = resolvedModule.resolvedFileName.asString
-                        if case let (relativePath, ok) = program.caseSensitivity().relativePathFromFile(importingSourceFile.fileName, resolvedModule.resolvedFileName), ok {
-                            relativeToSourceFile = relativePath.asModuleSpecifier.asString
-                        }
-                        error(errorNode, .this_relative_import_path_is_unsafe_to_rewrite_because_it_looks_like_a_file_name_but_actually_resolves_to_0, [.string(relativeToSourceFile)])
-                    } else if resolvedUsingRewritableExtension && !shouldRewrite && (mappedSource || program.sourceFileMayBeEmitted(sourceFile, false)) {
-                        var `extension` = getAnyExtensionFromPath(moduleReference, .none, .caseSensitive)
-                        if mappedSource {
-                            let (rewrite, _) = sourceFile.fileName.getExtensionRewrite(resolvedRewrites, caseSensitivity)
-                            `extension` = rewrite.source
-                        }
-                        error(errorNode, .this_import_uses_a_0_extension_to_resolve_to_an_input_TypeScript_file_but_will_not_be_rewritten_during_emit_because_it_is_not_a_relative_path, [.string(`extension`)])
-                    } else if resolvedUsingRewritableExtension && shouldRewrite {
-                        if case let redirect: ParsedCommandLine! = program.getRedirectForResolution(sourceFile), redirect != nil {
-                            let ownRootDir = program.commonSourceDirectory()
-                            let otherRootDir = redirect.commonSourceDirectory()
-                            let caseSensitivity = program.caseSensitivity()
-                            let (rootDirPath, rootsCompatible) = caseSensitivity.relativePathFromDirectory(ownRootDir, rootedFilePathFromPath(otherRootDir.asPath))
-                            // Get outDir paths, defaulting to root directories if not specified
-                            var ownOutDir = ownRootDir
-                            if !compilerOptions.outDir.isEmpty {
-                                ownOutDir = compilerOptions.outDir
-                            }
-                            var otherOutDir = otherRootDir
-                            if !redirect.compilerOptions().outDir.isEmpty {
-                                otherOutDir = redirect.compilerOptions().outDir
-                            }
-                            let (outDirPath, outDirsCompatible) = caseSensitivity.relativePathFromDirectory(ownOutDir, rootedFilePathFromPath(otherOutDir.asPath))
-                            if !rootsCompatible || !outDirsCompatible || rootDirPath != outDirPath {
-                                error(errorNode, .this_import_path_is_unsafe_to_rewrite_because_it_resolves_to_another_project_and_the_relative_path_between_the_projects_output_files_is_not_the_same_as_the_relative_path_between_its_input_files)
-                            }
-                        }
-                    }
-                }
-            }
-            if sourceFile.symbol.exists {
-                if errorNode.exists {
-                    if resolvedModule.isExternalLibraryImport && !resolutionExtensionIsTSOrJson(resolvedModule.extension) {
-                        errorOnImplicitAnyModule(false, errorNode, mode, resolvedModule, moduleReference)
-                    }
-                    if moduleKind == .node16 || moduleKind == .node18 {
-                        let isSyncImport = program.getDefaultResolutionModeForFile(importingSourceFile) == .commonJS && findAncestor(location, isImportCall).isNone || findAncestor(location, { $0.kind == .importEqualsDeclaration }).exists
-                        let overrideHost = findAncestor(location, isResolutionModeOverrideHost)
-                        if isSyncImport && program.getDefaultResolutionModeForFile(sourceFile) == .esNext && !hasResolutionModeOverride(overrideHost) {
-                            if findAncestorKind(location, .importEqualsDeclaration).exists {
-                                // ImportEquals in an ESM file resolving to another ESM file
-                                error(errorNode, .module_0_cannot_be_imported_using_this_construct_The_specifier_only_resolves_to_an_ES_module_which_cannot_be_imported_with_require_Use_an_ECMAScript_import_instead, [.string(moduleReference)])
-                            } else {
-                                // CJS file resolving to an ESM file
-                                var diagnosticDetails: Diagnostic!
-                                let ext = importingSourceFile.fileName.extension
-                                if ext == extensionTs || ext == extensionJs || ext == extensionTsx || ext == extensionJsx {
-                                    diagnosticDetails = createModeMismatchDetails(importingSourceFile, errorNode)
-                                }
-                                var message: Message!
-                                if overrideHost.exists && overrideHost.kind == .importDeclaration && overrideHost.importClause.exists && overrideHost.importClause.isTypeOnly {
-                                    message = .type_only_import_of_an_ECMAScript_module_from_a_CommonJS_module_must_have_a_resolution_mode_attribute
-                                } else if overrideHost.exists && overrideHost.kind == .importType {
-                                    message = .type_import_of_an_ECMAScript_module_from_a_CommonJS_module_must_have_a_resolution_mode_attribute
-                                } else {
-                                    message = .the_current_file_is_a_CommonJS_module_whose_imports_will_produce_require_calls_however_the_referenced_file_is_an_ECMAScript_module_and_cannot_be_imported_with_require_Consider_writing_a_dynamic_import_0_call_instead
-                                }
-                                addDiagnostic(newDiagnosticChainForNode(diagnosticDetails, errorNode, message, [.string(moduleReference)]))
-                            }
-                        }
-                    }
-                }
-                return tryResolvePatternAmbientModule(getMergedSymbol(sourceFile.symbol), moduleReference, importAttributesType)
-            }
-            if !isEmptyObjectType(importAttributesType) {
-                let patternAmbientModule = tryResolvePatternAmbientModule(.none, moduleReference, importAttributesType)
-                if patternAmbientModule.exists {
-                    return patternAmbientModule
-                }
-            }
-            if errorNode.exists && moduleNotFoundError != nil && !isSideEffectImport(errorNode) {
-                error(errorNode, .file_0_is_not_a_module, [.string(resolvedModule.resolvedFileName)])
-            }
-            return .none
-        }
-        let patternAmbientModule = tryResolvePatternAmbientModule(.none, moduleReference, importAttributesType)
-        if patternAmbientModule.exists {
-            return patternAmbientModule
-        }
-        if errorNode.isNone {
-            return .none
-        }
-        // Content-mapped sources have non-TS extensions but are typed through their mapper, so an
-        // unbuilt project reference output takes precedence over the untyped-module error.
-        if moduleNotFoundError != nil && resolvedModule.isResolved() && resolvedModule.resolvedUsingExtraExtensions && reportUnbuiltProjectReferenceOutput(errorNode, resolvedModule) {
-            return .none
-        }
-        if resolvedModule.isResolved() && !resolutionExtensionIsTSOrJson(resolvedModule.extension) && resolutionDiagnostic == nil || resolutionDiagnostic == .could_not_find_a_declaration_file_for_module_0_1_implicitly_has_an_any_type {
-            if isForAugmentation {
-                error(errorNode, .invalid_module_name_in_augmentation_Module_0_resolves_to_an_untyped_module_at_1_which_cannot_be_augmented, [.string(moduleReference), .string(resolvedModule.resolvedFileName)])
-            } else {
-                errorOnImplicitAnyModule(noImplicitAny && moduleNotFoundError != nil, errorNode, mode, resolvedModule, moduleReference)
-            }
-            return .none
-        }
-        if moduleNotFoundError != nil {
-            // See if this was possibly a projectReference redirect
-            if resolvedModule.isResolved() && reportUnbuiltProjectReferenceOutput(errorNode, resolvedModule) {
-                return .none
-            }
-            if resolutionDiagnostic != nil {
-                error(errorNode, resolutionDiagnostic, [.string(moduleReference), .string(resolvedModule.resolvedFileName)])
-            } else if resolvedModule != nil && !resolvedModule.unclaimedContentMapperFile.isEmpty {
-                error(errorNode, .file_0_has_a_registered_content_mapper_extension_but_does_not_match_any_content_mapper_s_include, [.string(resolvedModule.unclaimedContentMapperFile)])
-            } else {
-                let isExtensionlessRelativePathImport = pathIsRelative(moduleReference) && !hasExtension(moduleReference)
-                let resolutionIsNode16OrNext = moduleResolutionKind == .node16 || moduleResolutionKind == .nodeNext
-                if !compilerOptions.getResolveJsonModule() && fileExtensionIs(moduleReference, extensionJson) {
-                    error(errorNode, .cannot_find_module_0_Consider_using_resolveJsonModule_to_import_module_with_json_extension, [.string(moduleReference)])
-                } else if mode == .resolutionModeESM && resolutionIsNode16OrNext && isExtensionlessRelativePathImport {
-                    var suggestedExt: Text = .none
-                    if !hasTrailingDirectorySeparator(moduleReference) {
-                        let absoluteRef = importingSourceFile.fileName.directory.resolveFile(moduleReference)
-                        suggestedExt = getSuggestedImportExtension(absoluteRef)
-                    }
-                    if !suggestedExt.isEmpty {
-                        error(errorNode, .relative_import_paths_need_explicit_file_extensions_in_ECMAScript_imports_when_moduleResolution_is_node16_or_nodenext_Did_you_mean_0, [.string(moduleReference + suggestedExt)])
-                    } else {
-                        error(errorNode, .relative_import_paths_need_explicit_file_extensions_in_ECMAScript_imports_when_moduleResolution_is_node16_or_nodenext_Consider_adding_an_extension_to_the_import_path)
-                    }
-                } else if resolvedModule != nil && !resolvedModule.alternateResult.isEmpty {
-                    let errorInfo: Diagnostic! = createModuleNotFoundChain(resolvedModule, errorNode, moduleReference, mode, moduleReference)
-                    addDiagnostic(newDiagnosticChainForNode(errorInfo, errorNode, moduleNotFoundError, [.string(moduleReference)]))
-                } else {
-                    error(errorNode, moduleNotFoundError, [.string(moduleReference)])
-                }
-            }
-        }
-        return .none
-    }
-
     // Resolves the module reference to a pattern ambient module, if one exists.
     // If a resolved symbol from regular module resolution exists and we have an empty import attributes type,
     // we prefer the resolved symbol.
@@ -15202,90 +14927,6 @@ extension Checker {
             }
         }
         return resolvedSymbol
-    }
-
-    func reportUnbuiltProjectReferenceOutput(_ errorNode: Node, _ resolvedModule: ResolvedModule!) -> Bool {
-        let redirect: SourceOutputAndProjectReference! = program.getProjectReferenceFromSource(resolvedModule.resolvedPath)
-        if redirect == nil || redirect.outputDts.isEmpty {
-            return false
-        }
-        error(errorNode, .output_file_0_has_not_been_built_from_source_file_1, [.string(redirect.outputDts), .string(resolvedModule.resolvedFileName)])
-        return true
-    }
-
-    func getSuggestedImportSource(_ moduleReference: Text, _ tsExtension: Text, _ mode: ModuleKind) -> Text {
-        let importSourceWithoutExtension = removeExtension(moduleReference, tsExtension)
-        // Direct users to import source with .js extension if outputting an ES module.
-        // @see https://github.com/microsoft/TypeScript/issues/42151
-        if moduleKind.isNonNodeESM || mode == .esNext {
-            let preferTs = isDeclarationFileName(moduleReference) && compilerOptions.getAllowImportingTsExtensions()
-            var ext: Text = .none
-            if tsExtension == extensionMts || tsExtension == extensionDmts {
-                ext = preferTs ? Text(".mts") : Text(".mjs")
-            } else if tsExtension == extensionCts || tsExtension == extensionDcts {
-                ext = preferTs ? Text(".cts") : Text(".cjs")
-            } else {
-                ext = preferTs ? Text(".ts") : Text(".js")
-            }
-            return importSourceWithoutExtension + ext
-        }
-        return importSourceWithoutExtension
-    }
-
-    func getSuggestedImportExtension(_ extensionlessImportPath: Text) -> Text {
-        switch true {
-        case program.fileExists(extensionlessImportPath.appendSuffix(Text(".mts"))):
-            return Text(".mjs")
-        case program.fileExists(extensionlessImportPath.appendSuffix(Text(".ts"))):
-            return Text(".js")
-        case program.fileExists(extensionlessImportPath.appendSuffix(Text(".cts"))):
-            return Text(".cjs")
-        case program.fileExists(extensionlessImportPath.appendSuffix(Text(".mjs"))):
-            return Text(".mjs")
-        case program.fileExists(extensionlessImportPath.appendSuffix(Text(".js"))):
-            return Text(".js")
-        case program.fileExists(extensionlessImportPath.appendSuffix(Text(".cjs"))):
-            return Text(".cjs")
-        case program.fileExists(extensionlessImportPath.appendSuffix(Text(".tsx"))):
-            return compilerOptions.jsx == .preserve ? Text(".jsx") : Text(".js")
-        case program.fileExists(extensionlessImportPath.appendSuffix(Text(".jsx"))):
-            return Text(".jsx")
-        case program.fileExists(extensionlessImportPath.appendSuffix(Text(".json"))):
-            return Text(".json")
-        default:
-            break
-        }
-        return Text.none
-    }
-
-    func errorOnImplicitAnyModule(_ isError: Bool, _ errorNode: Node, _ mode: ModuleKind, _ resolvedModule: ResolvedModule!, _ moduleReference: Text) {
-        if isSideEffectImport(errorNode) {
-            return
-        }
-        var errorInfo: Diagnostic!
-        if !isExternalModuleNameRelative(moduleReference) && !resolvedModule.packageId.name.isEmpty {
-            errorInfo = createModuleNotFoundChain(resolvedModule, errorNode, moduleReference, mode, resolvedModule.packageId.name)
-        }
-        addErrorOrSuggestion(isError, newDiagnosticChainForNode(errorInfo, errorNode, .could_not_find_a_declaration_file_for_module_0_1_implicitly_has_an_any_type, [.string(moduleReference), .string(resolvedModule.resolvedFileName)]))
-    }
-
-    func createModuleNotFoundChain(_ resolvedModule: ResolvedModule!, _ errorNode: Node, _ moduleReference: Text, _ mode: ModuleKind, _ packageName: Text) -> Diagnostic! {
-        // Store the original packageName for repopulateInfo before any modifications
-        var storedPackageName = packageName
-        if storedPackageName == moduleReference {
-            storedPackageName = Text.none
-        }
-        let details = TSwift.createModuleNotFoundChain(program, errorNode.sourceFile, moduleReference, mode, packageName)
-        let result: Diagnostic! = newDiagnosticForNode(errorNode, details.message, details.args)
-        result.setRepopulateInfo(RepopulateDiagnosticInfo.make(kind: .repopulateModuleNotFound, moduleReference: moduleReference, mode: mode, packageName: storedPackageName))
-        return result
-    }
-
-    func createModeMismatchDetails(_ sourceFile: SourceFileNode, _ errorNode: Node) -> Diagnostic! {
-        let details = TSwift.createModeMismatchDetails(program, sourceFile)
-        let result: Diagnostic! = newDiagnosticForNode(errorNode, details.message, details.args)
-        result.setRepopulateInfo(RepopulateDiagnosticInfo.make(kind: .repopulateModeMismatch))
-        return result
     }
 
     func tryFindAmbientModule(_ moduleName: Text, _ withAugmentations: Bool) -> Symbol {
@@ -17048,7 +16689,7 @@ extension Checker {
     func getDeclaredTypeOfClassOrInterface(_ symbol: Symbol) -> Type {
         let links = declaredTypeLinks.get(symbol)
         if links.declaredType.isNone {
-            let kind = symbol.flags.has(.class) ? .class : .interface
+            let kind: ObjectFlags = symbol.flags.has(.class) ? .class : .interface
             let t = newObjectType(kind, symbol)
             links.declaredType = t
             let outerTypeParameters = getOuterTypeParametersOfClassOrInterface(symbol)
@@ -17117,13 +16758,13 @@ extension Checker {
     }
 
     func checkRightHandSideOfForOf(_ statement: Node) -> Type {
-        let use = statement.asForInOrOfStatement.awaitModifier.exists ? .forAwaitOf : .forOf
+        let use: IterationUse = statement.asForInOrOfStatement.awaitModifier.exists ? .forAwaitOf : .forOf
         return checkIteratedTypeOrElementType(use, checkNonNullExpression(statement.expression), undefinedType, statement.expression)
     }
 
     // Return the inferred type for a binding element
     func getTypeForBindingElement(_ declaration: Node) -> Type {
-        let checkMode = hasDotDotDotToken(declaration) ? .restBindingElement : .normal
+        let checkMode: CheckMode = hasDotDotDotToken(declaration) ? .restBindingElement : .normal
         let parentType = getTypeForBindingElementParent(declaration.parent.parent, checkMode)
         if parentType.exists {
             return getBindingElementTypeFromParentType(declaration, parentType, false)
@@ -17158,7 +16799,7 @@ extension Checker {
         } else if strictNullChecks && pattern.parent.initializer.exists && !hasTypeFacts(getTypeOfInitializer(pattern.parent.initializer), .eqUndefined) {
             parentType = getTypeWithFacts(parentType, .neUndefined)
         }
-        let accessFlags = AccessFlags.expressionPosition | (noTupleBoundsCheck || hasDefaultValue(declaration) ? .allowMissing : .none)
+        let accessFlags: AccessFlags = AccessFlags.expressionPosition | (noTupleBoundsCheck || hasDefaultValue(declaration) ? .allowMissing : .none)
         var t: Type = .none
         switch pattern.kind {
         case .objectBindingPattern:
@@ -17376,7 +17017,7 @@ extension Checker {
                 continue
             }
             let text = getPropertyNameFromType(exprType)
-            let flags = SymbolFlags.property | (e.initializer.exists ? .optional : .none)
+            let flags: SymbolFlags = SymbolFlags.property | (e.initializer.exists ? .optional : .none)
             let symbol = newSymbol(flags, text)
             valueSymbolLinks.get(symbol).resolvedType = getTypeFromBindingElement(e, includePatternInType, reportErrors)
             members.set(symbol.name, symbol)
@@ -18194,10 +17835,11 @@ extension Checker {
     func findResolutionCycleStartIndex(_ target: Entity, _ propertyName: TypeSystemPropertyName) -> Int {
         var i = typeResolutions.count - 1
         while i >= resolutionStart {
-            if typeResolutionHasProperty(typeResolutions[i]) {
+            let resolution: TypeResolution! = typeResolutions[i]
+            if typeResolutionHasProperty(resolution) {
                 return -1
             }
-            if typeResolutions[i].target == target && typeResolutions[i].propertyName == propertyName {
+            if resolution.target == target && resolution.propertyName == propertyName {
                 return i
             }
             i -= 1
@@ -18205,7 +17847,7 @@ extension Checker {
         return -1
     }
 
-    func typeResolutionHasProperty(_ r: Out<TypeResolution>!) -> Bool {
+    func typeResolutionHasProperty(_ r: TypeResolution!) -> Bool {
         switch r.propertyName {
         case .type:
             return valueSymbolLinks.get((r.target as! Symbol)).resolvedType.exists
@@ -18653,7 +18295,7 @@ extension Checker {
             indexInfos = indexInfos.concatenated(with: inheritedIndexInfos.filtered({ info in TSwift.findIndexInfo(indexInfos, info.keyType).isNone }))
         }
         setStructuredTypeMembers(t, .none, callSignatures, constructSignatures, indexInfos)
-        let lazyState = lazyStateArena.new
+        let lazyState = LazyState.make()
         lazyState.layout = layout
         lazyState.mapper = mapper
         lazyState.baseTypes = instantiatedBaseTypes
@@ -18749,7 +18391,7 @@ extension Checker {
                 }
             }
         }
-        let layout = memberLayoutArena.new
+        let layout = MemberLayout.make()
         layout.id = memberLayoutCount
         layout.members = layoutMembers.cloned()
         layout.baseIndices = layoutBaseIndices.cloned()
@@ -19449,7 +19091,7 @@ extension Checker {
         }
         // If only one accessor includes a this-type annotation, the other behaves as if it had the same type annotation
         if (declaration.kind == .getAccessor || declaration.kind == .setAccessor) && hasBindableName(declaration) && (!hasThisParameter || thisParameter.isNone) {
-            let otherKind = declaration.kind == .getAccessor ? .setAccessor : .getAccessor
+            let otherKind: Kind = declaration.kind == .getAccessor ? .setAccessor : .getAccessor
             let other = getDeclarationOfKind(getSymbolOfDeclaration(declaration), otherKind)
             if other.exists {
                 thisParameter = getAnnotatedAccessorThisParameter(other)
@@ -20339,7 +19981,7 @@ extension Checker {
         let declaration = getClassLikeDeclarationOfSymbol(classType.symbol)
         let isAbstract = declaration.exists && hasSyntacticModifier(declaration, .abstract)
         if baseSignatures.isEmpty {
-            let flags = isAbstract ? .construct | .abstract : .construct
+            let flags: SignatureFlags = isAbstract ? .construct | .abstract : .construct
             return .of(newSignature(flags, .none, classType.localTypeParameters, .none, .none, classType, .none, 0))
         }
         let baseTypeNode = getBaseTypeNodeOfClass(classType)
@@ -21640,7 +21282,7 @@ extension Checker {
             pushActiveMapper(m)
         } else {
             key = getActiveMapperCacheKey(t, alias)
-            if case let (cachedType, ok) = activeTypeMappersCaches[index][key], ok {
+            if case let (cachedType, ok) = activeTypeMappersCaches[index].lookup(key), ok {
                 return cachedType
             }
         }
@@ -22237,7 +21879,7 @@ extension Checker {
 
     func isMappedTypeWithKeyofConstraintDeclaration(_ t: Type) -> Bool {
         let constraintDeclaration = getConstraintDeclarationForMappedType(t)
-        return constraintDeclaration.kind == .typeOperator && constraintDeclaration.asTypeOperatorNode.operator == .keyOfKeyword
+        return constraintDeclaration.kind == .typeOperator && constraintDeclaration.asTypeOperatorNode.operatorKind == .keyOfKeyword
     }
 
     func getConstraintDeclarationForMappedType(_ t: Type) -> Node {
@@ -22500,7 +22142,7 @@ extension Checker {
         let links = typeNodeLinks.get(node)
         if links.resolvedType.isNone {
             let argType = node.type
-            switch node.asTypeOperatorNode.operator {
+            switch node.asTypeOperatorNode.operatorKind {
             case .keyOfKeyword:
                 links.resolvedType = getIndexType(getTypeFromTypeNode(argType))
             case .uniqueKeyword:
@@ -22870,7 +22512,7 @@ extension Checker {
         case .typeQuery:
             return true
         case .typeOperator:
-            return node.asTypeOperatorNode.operator != .uniqueKeyword && mayResolveTypeAlias(node.type)
+            return node.asTypeOperatorNode.operatorKind != .uniqueKeyword && mayResolveTypeAlias(node.type)
         case .parenthesizedType, .optionalType, .namedTupleMember:
             return mayResolveTypeAlias(node.type)
         case .restType:
@@ -23160,7 +22802,7 @@ extension Checker {
 
     func getAliasSymbolForTypeNode(_ node: Node) -> Symbol {
         var host = node.parent
-        while host.kind == .parenthesizedType || host.kind == .typeOperator && host.asTypeOperatorNode.operator == .readonlyKeyword {
+        while host.kind == .parenthesizedType || host.kind == .typeOperator && host.asTypeOperatorNode.operatorKind == .readonlyKeyword {
             host = host.parent
         }
         if isTypeAlias(host) {
@@ -23611,7 +23253,7 @@ extension Checker {
     }
 
     func isReadonlyTypeOperator(_ node: Node) -> Bool {
-        return node.kind == .typeOperator && node.asTypeOperatorNode.operator == .readonlyKeyword
+        return node.kind == .typeOperator && node.asTypeOperatorNode.operatorKind == .readonlyKeyword
     }
 
     func getTypeFromNamedTupleTypeNode(_ node: Node) -> Type {
@@ -23843,7 +23485,7 @@ extension Checker {
                     let falseType = getTypeFromTypeNode(root.node.falseType)
                     if falseType.flags.has(.conditional) {
                         var newRoot = falseType.root
-                        if newRoot.node.parent == root.node && (!newRoot.isDistributive || newRoot.checkType == root.checkType) {
+                        if newRoot.node.parent == root.node.node && (!newRoot.isDistributive || newRoot.checkType == root.checkType) {
                             root = newRoot
                             continue
                         }
@@ -24033,7 +23675,7 @@ extension Checker {
                 links.resolvedType = errorType
                 return links.resolvedType
             }
-            let targetMeaning = n.isTypeOf ? .value : .type
+            let targetMeaning: SymbolFlags = n.isTypeOf ? .value : .type
             // TODO: Future work: support unions/generics/whatever via a deferred import-type
             let innerModuleSymbol = resolveExternalModuleName(node, n.argument.asLiteralTypeNode.literal, false, getTypeFromImportAttributes(getImportAttributes(node)))
             if innerModuleSymbol.isNone {
@@ -24533,7 +24175,7 @@ extension Checker {
 
     func newSignature(_ flags: SignatureFlags, _ declaration: Node, _ typeParameters: Slice<Type>, _ thisParameter: Symbol, _ parameters: Slice<Symbol>, _ resolvedReturnType: Type, _ resolvedTypePredicate: TypePredicate, _ minArgumentCount: Int) -> Signature {
         signatureCount += 1
-        let sig = signatureArena.new
+        let sig = Signature.make()
         sig.id = Int(signatureCount)
         sig.flags = flags
         sig.declaration = declaration
@@ -24548,7 +24190,7 @@ extension Checker {
     }
 
     func newIndexInfo(_ keyType: Type, _ valueType: Type, _ isReadonly: Bool, _ declaration: Node, _ components: Slice<Node>) -> IndexInfo {
-        let info = indexInfoArena.new
+        let info = IndexInfo.make()
         info.keyType = keyType
         info.valueType = valueType
         info.isReadonly = isReadonly
@@ -24952,7 +24594,7 @@ extension Checker {
                 origin = newUnionType(.none, reducedTypes)
             }
         }
-        let objectFlags = (includes.has(.notPrimitiveUnion) ? .none : .primitiveUnion) | (includes.has(.intersection) ? .containsIntersections : .none)
+        let objectFlags: ObjectFlags = (includes.has(.notPrimitiveUnion) ? .none : .primitiveUnion) | (includes.has(.intersection) ? .containsIntersections : .none)
         return getUnionTypeFromSortedList(typeSet, objectFlags, alias, origin)
     }
 
@@ -25820,7 +25462,7 @@ extension Checker {
         } else if t.flags.has(.any | .never) {
             return stringNumberSymbolType
         }
-        let include = (indexFlags.has(.noIndexSignatures) ? .stringLiteral : .stringLike) | (indexFlags.has(.stringsOnly) ? .none : .numberLike | .esSymbolLike)
+        let include: TypeFlags = (indexFlags.has(.noIndexSignatures) ? .stringLiteral : .stringLike) | (indexFlags.has(.stringsOnly) ? .none : .numberLike | .esSymbolLike)
         return getLiteralTypeFromProperties(t, include, indexFlags == .none)
     }
 
@@ -27167,7 +26809,7 @@ extension Checker {
                 // Otherwise, get the declared constraint type, and if the constraint type is a type parameter,
                 // get the constraint of that type parameter. If the resulting type is an indexed type 'keyof T',
                 // the modifiers type is T. Otherwise, the modifiers type is unknown.
-                let declaredType = getTypeFromMappedTypeNode(m.declaration)
+                let declaredType = getTypeFromMappedTypeNode(m.declaration.node)
                 let constraint = getConstraintTypeFromMappedType(declaredType)
                 var extendedConstraint = constraint
                 if constraint.exists && constraint.flags.has(.typeParameter) {
@@ -27257,7 +26899,7 @@ extension Checker {
                 if case let parent = location.parent, parent.kind == .shorthandPropertyAssignment, parent.name == location, parent.asShorthandPropertyAssignment.objectAssignmentInitializer.exists, !isAssignmentTarget(parent.parent) {
                     return
                 }
-                let res = findManyAncestors(location, Slice([{ $0.kind == .metaProperty }, { $0.kind == .decorator }, isForInOrOfStatement, { $0.kind == .computedPropertyName }, { $0.kind == .heritageClause }]))
+                let res = findManyAncestors(location, Slice([{ $0.kind == .metaProperty }, { $0.kind == .decorator }, isForInOrOfStatement, { $0.kind == .computedPropertyName }, { $0.kind == .heritageClause }] as [(Node) -> Bool]))
                 let metaProperty = res[0]
                 let decorator = res[1]
                 let forNode = res[2]
@@ -27494,7 +27136,7 @@ extension Checker {
         // if JsxFragment, additionally mark jsx pragma as referenced, since `getJsxNamespace` above would have resolved to only the fragment factory if they are distinct
         if node.kind == .jsxOpeningFragment {
             let file = node.sourceFile
-            let entity = getJsxFactoryEntity(file)
+            let entity = getJsxFactoryEntity(file.node)
             if entity.exists {
                 let localJsxNamespace = getFirstIdentifier(entity).text
                 var flags = SymbolFlags.value
@@ -27824,7 +27466,7 @@ extension Checker {
             return
         }
         let rootName = getFirstIdentifier(typeName)
-        let meaning = (typeName.kind == .identifier ? .type : .namespace) | .alias
+        let meaning: SymbolFlags = (typeName.kind == .identifier ? .type : .namespace) | .alias
         let rootSymbol = resolveName(rootName, rootName.text, meaning, nil, true, false)
         if rootSymbol.exists && rootSymbol.flags.has(.alias) {
             if canCollectSymbolAliasAccessibilityData && symbolIsValue(rootSymbol) && !resolveAlias(rootSymbol).isConstEnumOrConstEnumOnlyModule && getTypeOnlyAliasDeclaration(rootSymbol).isNone {
@@ -28709,14 +28351,14 @@ extension Checker {
             // the left operand. When an || expression has no contextual type, the right operand is contextually typed
             // by the type of the left operand, except for the special case of Javascript declarations of the form
             // `namespace.prop = namespace.prop || {}`.
-            let t = getContextualType(binary, contextFlags)
+            let t = getContextualType(binary.node, contextFlags)
             if node == binary.right && (t.isNone || patternForType[t].exists) {
                 return getTypeOfExpression(binary.left)
             }
             return t
         case .ampersandAmpersandToken, .commaToken:
             if node == binary.right {
-                return getContextualType(binary, contextFlags)
+                return getContextualType(binary.node, contextFlags)
             }
         default:
             break
@@ -29315,7 +28957,7 @@ extension Checker {
     // Gets a type like `{ name: "foo", private: false, static: true }` that is used to provided member-specific
     // details that will be intersected with a decorator context type.
     func getClassMemberDecoratorContextOverrideType(_ nameType: Type, _ isPrivate: Bool, _ isStatic: Bool) -> Type {
-        let kind = isPrivate ? (isStatic ? .decoratorContextPrivateStatic : .decoratorContextPrivate) : isStatic ? .decoratorContextStatic : .decoratorContext
+        let kind: CachedTypeKind = isPrivate ? (isStatic ? .decoratorContextPrivateStatic : .decoratorContextPrivate) : isStatic ? .decoratorContextStatic : .decoratorContext
         let key = CachedTypeKey(kind: kind, typeId: nameType.id)
         if case let overrideType = cachedTypes[key], overrideType.exists {
             return overrideType
@@ -30657,7 +30299,7 @@ extension Checker {
                     let symbol = getIntrinsicTagSymbol(name.parent)
                     return symbol == unknownSymbol ? .none : symbol
                 }
-                let meaning = isJSDoc ? .value | .type | .namespace : .value
+                let meaning: SymbolFlags = isJSDoc ? .value | .type | .namespace : .value
                 var location: Node = .none
                 if isJSDoc {
                     location = getHostSignatureFromJSDoc(name)
@@ -30695,7 +30337,7 @@ extension Checker {
                 return links.resolvedSymbol
             }
         } else if isEntityName(name) && isTypeReferenceIdentifier(name) {
-            let meaning = name.parent.kind == .typeReference ? .type : .namespace
+            let meaning: SymbolFlags = name.parent.kind == .typeReference ? .type : .namespace
             let symbol = resolveEntityName(name, meaning, true, true, .none)
             if symbol.exists && symbol != unknownSymbol {
                 return symbol
