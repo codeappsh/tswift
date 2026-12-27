@@ -32,7 +32,7 @@ extension Checker {
 
     private func needsExtension(_ reference: ModuleReference) -> Bool {
         reference.mode == .esNext && (moduleResolutionKind == .node16 || moduleResolutionKind == .nodeNext)
-            && reference.name.isRelativePath && !reference.name.lastPathPart.contains(UInt8(ascii: "."))
+            && reference.name.isRelativePath && !reference.name.trimmingSuffix(Text("/")).lastPathPart.contains(UInt8(ascii: "."))
     }
 
     private func reportMissingExtension(_ reference: ModuleReference) {

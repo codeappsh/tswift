@@ -88,7 +88,7 @@ final class LoadingJob: @unchecked Sendable {
     }
 
     private func read(_ reference: ProgramFile.Reference) {
-        let isCached = reference.library != nil && loader.libraryCache?[reference.path] != nil
+        let isCached = reference.library != nil && !reference.isReplaced && loader.libraryCache?[reference.path] != nil
         let text = isCached ? SourceText("") : loader.fileSystem.read(reference.path)
         pthread_mutex_lock(&mutex)
         if let text { unparsed.append((reference, text)) }
@@ -109,8 +109,8 @@ final class LoadingJob: @unchecked Sendable {
     private func load(_ reference: ProgramFile.Reference, _ text: SourceText, _ cache: TextCache) -> ProgramFile {
         let isLibrary = reference.library != nil
         // Library files are all scripts.
-        let metaData = isLibrary ? SourceFileMetaData(impliedNodeFormat: .commonJS) : metaData(of: reference.path)
-        let source = isLibrary ? library(reference.path, text, cache) : parse(reference.path, text, metaData, cache)
+        let metaData = isLibrary && !reference.isReplaced ? SourceFileMetaData(impliedNodeFormat: .commonJS) : metaData(of: reference.path)
+        let source = isLibrary && !reference.isReplaced ? library(reference.path, text, cache) : parse(reference.path, text, metaData, cache)
         let file = ProgramFile(source, metaData: metaData, isLibrary: isLibrary)
         var finder = ReferenceFinder(file: file, loader: loader, resolver: resolver, memory: memory)
         finder.find()

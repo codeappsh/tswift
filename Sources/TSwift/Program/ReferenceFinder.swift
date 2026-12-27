@@ -44,7 +44,7 @@ struct ReferenceFinder {
         let resolved = resolver.resolveTypeReference(reference.fileName, from: path, mode: mode)
         file.typeReferences[ProgramFile.ResolutionKey(name: Text(reference.fileName), mode: mode)] = resolved
         if resolved.isResolved {
-            file.references.append(ProgramFile.Reference(path: resolved.fileName.string))
+            file.references.append(ProgramFile.Reference(path: resolved.fileName.string, package: resolved.package))
         } else {
             report(.cannot_find_type_definition_file_for_0, reference.range, [reference.fileName])
         }
@@ -52,7 +52,7 @@ struct ReferenceFinder {
 
     private func addLibrary(_ reference: FileReference) {
         if let name = StandardLibrary.fileName(for: reference.fileName) {
-            file.references.append(loader.library(name))
+            file.references.append(loader.library(name, resolver))
         } else {
             report(.cannot_find_lib_definition_for_0, reference.range, [reference.fileName])
         }
@@ -94,12 +94,13 @@ struct ReferenceFinder {
         guard module.isResolved, !options.noResolve.isTrue, isLoaded(module) else { return }
         // An import in a comment of a TypeScript file does not bring anything in.
         if !isUnwritten, !isAugmentation, !source.scriptKind.isJavaScript, specifier.flags.has(.jsDoc) { return }
-        file.references.append(ProgramFile.Reference(path: module.fileName.string))
+        file.references.append(ProgramFile.Reference(path: module.fileName.string, package: module.package))
     }
 
     /// Whether the program is to have the file of a module, rather than an error about it.
     private func isLoaded(_ module: ResolvedModule) -> Bool {
-        let isScript = !FileExtension.isTypeScript(module.fileExtension) && module.fileExtension != FileExtension.json
+        let scripts = [FileExtension.js, FileExtension.jsx, FileExtension.mjs, FileExtension.cjs]
+        let isScript = scripts.contains(module.fileExtension)
         if isScript, !options.getAllowJS() { return false }
         // Packages are seldom written with checking in mind, so their JavaScript is not followed.
         if isScript, module.isExternalLibrary, options.maxNodeModuleJsDepth == 0, module.fileName.string.contains("/node_modules/") { return false }

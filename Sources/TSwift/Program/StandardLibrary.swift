@@ -51,6 +51,13 @@ enum StandardLibrary {
         }
     }
 
+    /// The package that can take the place of a file: `@typescript/lib-dom/iterable` for `lib.dom.iterable.d.ts`.
+    static func replacement(for fileName: String) -> String {
+        let parts = fileName.split(separator: ".").dropFirst().prefix { $0 != "d" }
+        let rest = parts.dropFirst().joined(separator: "-")
+        return "@typescript/lib-\(parts.first ?? "")" + (rest.isEmpty ? "" : "/" + rest)
+    }
+
     static func priority(of fileName: String) -> Int {
         if fileName == "lib.d.ts" || fileName == "lib.es6.d.ts" { return 0 }
         return priorities[String(fileName.dropFirst(4).dropLast(5))] ?? names.count + 2

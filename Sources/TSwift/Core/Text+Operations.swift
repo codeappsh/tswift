@@ -8,6 +8,10 @@ extension Text {
     init(number: Int) { self.init(String(number)) }
 
     init(copying bytes: UnsafeRawBufferPointer) {
+        if bytes.isEmpty {
+            self = .none
+            return
+        }
         // Hashing reads whole blocks, so the bytes need room behind them.
         self = withUnsafeTemporaryAllocation(byteCount: bytes.count + 32, alignment: 16) { room in
             room.initializeMemory(as: UInt8.self, repeating: 0)

@@ -28,7 +28,7 @@ extension Checker {
         if !resolved.usesTSExtension, isRewritten {
             error(reference.errorNode, .this_relative_import_path_is_unsafe_to_rewrite_because_it_looks_like_a_file_name_but_actually_resolves_to_0,
                   [.string(resolved.fileName.relative(toDirectory: reference.file.fileName.directory))])
-        } else if resolved.usesTSExtension, !isRewritten, !target.isDeclarationFile {
+        } else if resolved.usesTSExtension, !isRewritten, !target.isDeclarationFile, !resolved.isExternalLibrary {
             error(reference.errorNode, .this_import_uses_a_0_extension_to_resolve_to_an_input_TypeScript_file_but_will_not_be_rewritten_during_emit_because_it_is_not_a_relative_path,
                   [.string(typeScriptExtension(in: name))])
         }

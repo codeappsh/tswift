@@ -11,7 +11,7 @@ final class Program: @unchecked Sendable {
     /// Holds the nodes that no file has, and the list of files.
     private let memory: ProgramMemory
 
-    init(options: CompilerOptions, files: [ProgramFile], diagnostics: [Diagnostic], memory: ProgramMemory) {
+    init(options: CompilerOptions, files: [ProgramFile], copies: [String: ProgramFile], diagnostics: [Diagnostic], memory: ProgramMemory) {
         self.options = options
         self.files = files
         self.diagnostics = diagnostics
@@ -19,7 +19,8 @@ final class Program: @unchecked Sendable {
         let nodes = files.map { $0.source.node.asSourceFile }
         sourceFiles = memory.use { Slice(nodes) }
         byNode = Dictionary(uniqueKeysWithValues: zip(nodes, files))
-        byName = Dictionary(nodes.map { ($0.fileName, $0) }, uniquingKeysWith: { first, _ in first })
+        let copies = copies.map { (Text($0), $1.source.node.asSourceFile) }
+        byName = Dictionary(nodes.map { ($0.fileName, $0) } + copies, uniquingKeysWith: { first, _ in first })
     }
 
     subscript(_ file: SourceFileNode) -> ProgramFile { byNode[file].unsafelyUnwrapped }

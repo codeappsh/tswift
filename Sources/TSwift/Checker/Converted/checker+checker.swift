@@ -11473,7 +11473,7 @@ extension Checker {
     }
 
     func containerSeemsToBeEmptyDomElement(_ containingType: Type) -> Bool {
-        return !compilerOptions.lib.contains(Text("lib.dom.d.ts")) && everyContainedType(containingType, hasCommonDomTypeName) && isEmptyObjectType(containingType)
+        return !compilerOptions.lib.contains { StandardLibrary.fileName(for: $0.string) == "lib.dom.d.ts" } && everyContainedType(containingType, hasCommonDomTypeName) && isEmptyObjectType(containingType)
     }
 
     func checkAndReportErrorForExtendingInterface(_ errorLocation: Node) -> Bool {

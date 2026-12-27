@@ -84,7 +84,7 @@ struct ConfigurationReader {
     }
 
     private mutating func checkRoot(_ file: ConfigurationFile) {
-        let node = file.root
+        let node = file.rootObject
         if node.exists, node.kind != .objectLiteralExpression {
             let name = Path.fileName(of: file.path) == "jsconfig.json" ? "jsconfig.json" : "tsconfig.json"
             diagnostics.append(file.diagnostic(.the_root_value_of_a_0_file_must_be_an_object, [name], at: node))

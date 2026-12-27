@@ -26,6 +26,9 @@ struct SourceFileLookup {
 
     /// `name` is how the path was written.
     func find(_ path: String, named name: String) -> Result<String, Problem> {
+        if Path.isOnNetwork(Path.isAbsolute(name) || name.hasPrefix("\\") ? name : path) {
+            return .failure(Problem(message: .network_path_0_is_not_supported, arguments: [name.replacing("\\", with: "/")]))
+        }
         if Path.hasExtension(path) {
             if options.allowNonTsExtensions.isTrue || isSupported(path) {
                 return fileSystem.fileExists(path) ? .success(path) : .failure(Problem(message: .file_0_not_found, arguments: [name]))

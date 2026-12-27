@@ -2,6 +2,12 @@
 enum Path {
     static func isAbsolute(_ path: String) -> Bool { path.utf8.first == UInt8(ascii: "/") }
 
+    /// Paths to other computers, which start with two slashes or `/??/`.
+    static func isOnNetwork(_ path: String) -> Bool {
+        let start = path.prefix(4).replacing("\\", with: "/")
+        return start.hasPrefix("//") || start == "/??" || start == "/??/"
+    }
+
     /// A path as seen from a directory, without any `.` and `..`.
     static func join(_ directory: String, _ path: String) -> String {
         normalize(isAbsolute(path) ? path : "\(directory)/\(path)")

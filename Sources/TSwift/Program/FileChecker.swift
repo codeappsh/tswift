@@ -9,8 +9,12 @@ struct FileChecker {
 
     var diagnostics: [Diagnostic] {
         if isSkipped { return [] }
-        var all = source.bindDiagnostics + checker.getDiagnostics(source.node.asSourceFile, checker.diagnostics)
-        if isPlainJS { return all.filter { PlainJavaScript.errorCodes.contains($0.code) } }
+        var all = file.diagnostics + source.bindDiagnostics + checker.getDiagnostics(source.node.asSourceFile, checker.diagnostics)
+        if isPlainJS {
+            // The parser reports the other decorators that are in the wrong place.
+            let isParameterDecorator = { (code: Int32) in code == 1206 && !options.experimentalDecorators.isTrue }
+            return all.filter { PlainJavaScript.errorCodes.contains($0.code) || isParameterDecorator($0.code) }
+        }
         if source.scriptKind.isJavaScript { all += source.jsDocDiagnostics }
         if options.noEmit.isTrue { all.removeAll(where: \.isSkippedWithoutEmit) }
         return source.directives.isEmpty ? all : applyDirectives(to: all)

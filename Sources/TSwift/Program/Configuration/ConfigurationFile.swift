@@ -27,7 +27,7 @@ final class ConfigurationFile: @unchecked Sendable {
     var rootObject: Node {
         let root = root
         if root.exists, root.kind == .arrayLiteralExpression {
-            return root.asArrayLiteralExpression.elements.first { $0.kind == .objectLiteralExpression } ?? .none
+            return root.asArrayLiteralExpression.elements.first { $0.kind == .objectLiteralExpression } ?? root
         }
         return root
     }

@@ -25,10 +25,29 @@ extension SourceFile {
             let end = node.statements.isEmpty ? node.end : node.statements[0].pos
             return TextRange(Trivia.skip(source, node.pos), end)
         case .returnStatement, .yieldExpression: return tokenRange(at: Trivia.skip(source, node.pos), cache: cache)
-        case .satisfiesExpression: return tokenRange(at: Trivia.skip(source, node.expression.end), cache: cache)
+        case .satisfiesExpression:
+            let start = satisfiesTag(for: node)?.tagName.pos ?? node.expression.end
+            return tokenRange(at: Trivia.skip(source, start), cache: cache)
         case .constructor where !node.flags.has(.reparsed): return constructorRange(node, cache)
         default: return range(of: node, in: node, cache)
         }
+    }
+
+    /// The `@satisfies` tag that an expression in a JavaScript file comes from.
+    private func satisfiesTag(for expression: Node) -> Node? {
+        guard expression.type.flags.has(.reparsed) else { return nil }
+        var node = expression.parent
+        while node.exists {
+            let tags = jsDocInfos.last { $0.parent == node }?.comments.flatMap { $0.asJSDoc.tags.nodes }
+            let candidates = tags?.filter { $0.kind == .jsDocSatisfiesTag } ?? []
+            let exact = candidates.first { tag in
+                let type = tag.typeExpression.exists ? tag.typeExpression.type : .none
+                return type.exists && type.pos == expression.type.pos && type.end == expression.type.end
+            }
+            if let tag = exact ?? candidates.first { return tag }
+            node = node.parent
+        }
+        return nil
     }
 
     /// The whole of `part`, without the space before it. The first token of `node` if there is no such part.

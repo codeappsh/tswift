@@ -10,6 +10,10 @@ final class ProgramFile {
         let path: String
         /// The name of the library file, if it is one.
         var library: String?
+        /// Whether a package takes the place of the library file.
+        var isReplaced = false
+        /// The package that the file is the entry of, if it was found that way.
+        var package = PackageID()
     }
 
     let source: SourceFile
