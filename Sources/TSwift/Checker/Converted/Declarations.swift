@@ -2385,6 +2385,8 @@ final class Checker {
     var skipDirectInferenceNodes: HandleSet<Node> = .none
     var packagesMap: Map<Text, Bool> = .none
     var activeMappers: Slice<Mapper> = .none
+    /// The types that instantiated mapped types are recognized by when they nest.
+    var recursionTargets: Map<Type, Type> = .none
     var activeTypeMappersCaches: Slice<Map<TypeKey, Type>> = .none
     /// Empty ones to use again.
     var spareTypeMapperCaches: Slice<Map<TypeKey, Type>> = .none

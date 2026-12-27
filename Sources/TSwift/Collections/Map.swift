@@ -55,10 +55,17 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
 
     /// Keeps the room for what comes next.
     func removeAll() {
+        let used = used
         if used == 0 { return }
         Heap.store(raw, 0, 0)
         Heap.store(raw, 1, 0)
-        if index != 0 { Heap.pointer(index).initializeMemory(as: UInt32.self, repeating: 0, count: indexSize) }
+        if index == 0 { return }
+        // A map that was large once and is used for little is better cleared entry by entry.
+        if used &* 16 < indexSize {
+            for position in (0..<used).reversed() { removeFromIndex(position) }
+        } else {
+            Heap.pointer(index).initializeMemory(as: UInt32.self, repeating: 0, count: indexSize)
+        }
     }
 
     // MARK: Entries
@@ -128,6 +135,20 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
         var slot = Self.hash(key) & mask
         while Heap.load(index, slot) != 0 { slot = (slot &+ 1) & mask }
         Heap.store(index, slot, UInt32(truncatingIfNeeded: position &+ 1))
+    }
+
+    /// Only for the entry that was added last, as those after it may have been put further along because of it.
+    private func removeFromIndex(_ position: Int) {
+        let (index, mask) = (index, indexSize &- 1)
+        var slot = Self.hash(UInt64(Heap.load(entries, position &* 3)) | UInt64(Heap.load(entries, position &* 3 &+ 1)) << 32) & mask
+        // An entry that was taken out has lost its key, so look through all of them.
+        for _ in 0...mask {
+            if Heap.load(index, slot) == UInt32(truncatingIfNeeded: position &+ 1) {
+                Heap.store(index, slot, 0)
+                return
+            }
+            slot = (slot &+ 1) & mask
+        }
     }
 
     private func findInIndex(_ key: UInt64) -> Int {

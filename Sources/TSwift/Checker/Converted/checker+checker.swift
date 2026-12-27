@@ -1320,6 +1320,7 @@ extension Checker {
         flowLoopCache = Map<FlowLoopKey, Type>.make()
         flowNodeReachable = Map<FlowNode, Bool>.make()
         flowNodePostSuper = Map<FlowNode, Bool>.make()
+        recursionTargets = .make()
         subtypeRelation = Relation()
         strictSubtypeRelation = Relation()
         assignableRelation = Relation()

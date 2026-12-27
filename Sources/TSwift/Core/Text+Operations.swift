@@ -74,7 +74,7 @@ extension Slice<Text> {
 }
 
 /// Text as a pattern in a `switch`.
-func ~= (pattern: String, text: Text) -> Bool { text.string == pattern }
+func ~= (pattern: StaticString, text: Text) -> Bool { text == pattern }
 
 extension Text {
     func equalsIgnoringCase(_ other: Text) -> Bool { string.lowercased() == other.string.lowercased() }
