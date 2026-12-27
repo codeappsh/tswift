@@ -4,7 +4,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeArrayLiteralExpression(elements: NodeList, multiLine: Bool) -> Node {
         let node = allocate(.arrayLiteralExpression, slots: 7, packed: (multiLine ? 1 << 15 : 0))
-        node.setChildren(5, elements)
+        setChildren(of: node, 5, elements)
         node.setSlot(6, 0)
         return node
     }
@@ -12,20 +12,20 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeArrayTypeNode(elementType: Node) -> Node {
         let node = allocate(.arrayType, slots: 6, packed: 0)
-        node.setChild(5, elementType)
+        setChild(of: node, 5, elementType)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeArrowFunction(modifiers: NodeList, typeParameters: NodeList, parameters: NodeList, type: Node, fullSignature: Node, equalsGreaterThanToken: Node, body: Node) -> Node {
         let node = allocate(.arrowFunction, slots: 18, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChildren(6, typeParameters)
-        node.setChildren(7, parameters)
-        node.setChild(8, type)
-        node.setChild(9, fullSignature)
-        node.setChild(10, equalsGreaterThanToken)
-        node.setChild(11, body)
+        setChildren(of: node, 5, modifiers)
+        setChildren(of: node, 6, typeParameters)
+        setChildren(of: node, 7, parameters)
+        setChild(of: node, 8, type)
+        setChild(of: node, 9, fullSignature)
+        setChild(of: node, 10, equalsGreaterThanToken)
+        setChild(of: node, 11, body)
         node.setSlot(12, 0)
         node.setSlot(13, 0)
         node.setSlot(14, 0)
@@ -38,15 +38,15 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeAsExpression(expression: Node, type: Node) -> Node {
         let node = allocate(.asExpression, slots: 7, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, type)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeAwaitExpression(expression: Node) -> Node {
         let node = allocate(.awaitExpression, slots: 6, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         return node
     }
 
@@ -61,11 +61,11 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeBinaryExpression(modifiers: NodeList, left: Node, type: Node, operatorToken: Node, right: Node) -> Node {
         let node = allocate(.binaryExpression, slots: 12, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, left)
-        node.setChild(7, type)
-        node.setChild(8, operatorToken)
-        node.setChild(9, right)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, left)
+        setChild(of: node, 7, type)
+        setChild(of: node, 8, operatorToken)
+        setChild(of: node, 9, right)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
         return node
@@ -74,10 +74,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeBindingElement(dotDotDotToken: Node, propertyName: Node, name: Node, initializer: Node) -> Node {
         let node = allocate(.bindingElement, slots: 13, packed: 0)
-        node.setChild(5, dotDotDotToken)
-        node.setChild(6, propertyName)
-        node.setChild(7, name)
-        node.setChild(8, initializer)
+        setChild(of: node, 5, dotDotDotToken)
+        setChild(of: node, 6, propertyName)
+        setChild(of: node, 7, name)
+        setChild(of: node, 8, initializer)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
@@ -88,7 +88,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeBindingPattern(_ kind: Kind, elements: NodeList) -> Node {
         let node = allocate(kind, slots: 7, packed: 0)
-        node.setChildren(5, elements)
+        setChildren(of: node, 5, elements)
         node.setSlot(6, 0)
         return node
     }
@@ -96,7 +96,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeBlock(statements: NodeList, multiLine: Bool) -> Node {
         let node = allocate(.block, slots: 10, packed: (multiLine ? 1 << 15 : 0))
-        node.setChildren(5, statements)
+        setChildren(of: node, 5, statements)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
@@ -107,7 +107,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeBreakStatement(label: Node) -> Node {
         let node = allocate(.breakStatement, slots: 7, packed: 0)
-        node.setChild(5, label)
+        setChild(of: node, 5, label)
         node.setSlot(6, 0)
         return node
     }
@@ -115,10 +115,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeCallExpression(expression: Node, questionDotToken: Node, typeArguments: NodeList, arguments: NodeList) -> Node {
         let node = allocate(.callExpression, slots: 11, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, questionDotToken)
-        node.setChildren(7, typeArguments)
-        node.setChildren(8, arguments)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, questionDotToken)
+        setChildren(of: node, 7, typeArguments)
+        setChildren(of: node, 8, arguments)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         return node
@@ -127,9 +127,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeCallSignatureDeclaration(typeParameters: NodeList, parameters: NodeList, type: Node) -> Node {
         let node = allocate(.callSignature, slots: 11, packed: 0)
-        node.setChildren(5, typeParameters)
-        node.setChildren(6, parameters)
-        node.setChild(7, type)
+        setChildren(of: node, 5, typeParameters)
+        setChildren(of: node, 6, parameters)
+        setChild(of: node, 7, type)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
@@ -139,7 +139,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeCaseBlock(clauses: NodeList) -> Node {
         let node = allocate(.caseBlock, slots: 9, packed: 0)
-        node.setChildren(5, clauses)
+        setChildren(of: node, 5, clauses)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
@@ -149,8 +149,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeCaseClause(expression: Node, statements: NodeList) -> Node {
         let node = allocate(.caseClause, slots: 9, packed: 0)
-        node.setChild(5, expression)
-        node.setChildren(6, statements)
+        setChild(of: node, 5, expression)
+        setChildren(of: node, 6, statements)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -159,8 +159,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeCatchClause(variableDeclaration: Node, block: Node) -> Node {
         let node = allocate(.catchClause, slots: 10, packed: 0)
-        node.setChild(5, variableDeclaration)
-        node.setChild(6, block)
+        setChild(of: node, 5, variableDeclaration)
+        setChild(of: node, 6, block)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
@@ -170,11 +170,11 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeClassDeclaration(modifiers: NodeList, name: Node, typeParameters: NodeList, heritageClauses: NodeList, members: NodeList) -> Node {
         let node = allocate(.classDeclaration, slots: 16, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChildren(7, typeParameters)
-        node.setChildren(8, heritageClauses)
-        node.setChildren(9, members)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChildren(of: node, 7, typeParameters)
+        setChildren(of: node, 8, heritageClauses)
+        setChildren(of: node, 9, members)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
         node.setSlot(12, 0)
@@ -187,11 +187,11 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeClassExpression(modifiers: NodeList, name: Node, typeParameters: NodeList, heritageClauses: NodeList, members: NodeList) -> Node {
         let node = allocate(.classExpression, slots: 15, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChildren(7, typeParameters)
-        node.setChildren(8, heritageClauses)
-        node.setChildren(9, members)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChildren(of: node, 7, typeParameters)
+        setChildren(of: node, 8, heritageClauses)
+        setChildren(of: node, 9, members)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
         node.setSlot(12, 0)
@@ -203,8 +203,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeClassStaticBlockDeclaration(modifiers: NodeList, body: Node) -> Node {
         let node = allocate(.classStaticBlockDeclaration, slots: 12, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, body)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, body)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
@@ -216,7 +216,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeComputedPropertyName(expression: Node) -> Node {
         let node = allocate(.computedPropertyName, slots: 7, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         node.setSlot(6, 0)
         return node
     }
@@ -224,11 +224,11 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeConditionalExpression(condition: Node, questionToken: Node, whenTrue: Node, colonToken: Node, whenFalse: Node) -> Node {
         let node = allocate(.conditionalExpression, slots: 11, packed: 0)
-        node.setChild(5, condition)
-        node.setChild(6, questionToken)
-        node.setChild(7, whenTrue)
-        node.setChild(8, colonToken)
-        node.setChild(9, whenFalse)
+        setChild(of: node, 5, condition)
+        setChild(of: node, 6, questionToken)
+        setChild(of: node, 7, whenTrue)
+        setChild(of: node, 8, colonToken)
+        setChild(of: node, 9, whenFalse)
         node.setSlot(10, 0)
         return node
     }
@@ -236,10 +236,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeConditionalTypeNode(checkType: Node, extendsType: Node, trueType: Node, falseType: Node) -> Node {
         let node = allocate(.conditionalType, slots: 11, packed: 0)
-        node.setChild(5, checkType)
-        node.setChild(6, extendsType)
-        node.setChild(7, trueType)
-        node.setChild(8, falseType)
+        setChild(of: node, 5, checkType)
+        setChild(of: node, 6, extendsType)
+        setChild(of: node, 7, trueType)
+        setChild(of: node, 8, falseType)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         return node
@@ -248,9 +248,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeConstructSignatureDeclaration(typeParameters: NodeList, parameters: NodeList, type: Node) -> Node {
         let node = allocate(.constructSignature, slots: 11, packed: 0)
-        node.setChildren(5, typeParameters)
-        node.setChildren(6, parameters)
-        node.setChild(7, type)
+        setChildren(of: node, 5, typeParameters)
+        setChildren(of: node, 6, parameters)
+        setChild(of: node, 7, type)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
@@ -260,12 +260,12 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeConstructorDeclaration(modifiers: NodeList, typeParameters: NodeList, parameters: NodeList, type: Node, fullSignature: Node, body: Node) -> Node {
         let node = allocate(.constructor, slots: 17, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChildren(6, typeParameters)
-        node.setChildren(7, parameters)
-        node.setChild(8, type)
-        node.setChild(9, fullSignature)
-        node.setChild(10, body)
+        setChildren(of: node, 5, modifiers)
+        setChildren(of: node, 6, typeParameters)
+        setChildren(of: node, 7, parameters)
+        setChild(of: node, 8, type)
+        setChild(of: node, 9, fullSignature)
+        setChild(of: node, 10, body)
         node.setSlot(11, 0)
         node.setSlot(12, 0)
         node.setSlot(13, 0)
@@ -278,10 +278,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeConstructorTypeNode(modifiers: NodeList, typeParameters: NodeList, parameters: NodeList, type: Node) -> Node {
         let node = allocate(.constructorType, slots: 12, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChildren(6, typeParameters)
-        node.setChildren(7, parameters)
-        node.setChild(8, type)
+        setChildren(of: node, 5, modifiers)
+        setChildren(of: node, 6, typeParameters)
+        setChildren(of: node, 7, parameters)
+        setChild(of: node, 8, type)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
@@ -291,7 +291,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeContinueStatement(label: Node) -> Node {
         let node = allocate(.continueStatement, slots: 7, packed: 0)
-        node.setChild(5, label)
+        setChild(of: node, 5, label)
         node.setSlot(6, 0)
         return node
     }
@@ -306,7 +306,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeDecorator(expression: Node) -> Node {
         let node = allocate(.decorator, slots: 7, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         node.setSlot(6, 0)
         return node
     }
@@ -314,7 +314,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeDefaultClause(statements: NodeList) -> Node {
         let node = allocate(.defaultClause, slots: 8, packed: 0)
-        node.setChildren(5, statements)
+        setChildren(of: node, 5, statements)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         return node
@@ -323,15 +323,15 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeDeleteExpression(expression: Node) -> Node {
         let node = allocate(.deleteExpression, slots: 6, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeDoStatement(statement: Node, expression: Node) -> Node {
         let node = allocate(.doStatement, slots: 9, packed: 0)
-        node.setChild(5, statement)
-        node.setChild(6, expression)
+        setChild(of: node, 5, statement)
+        setChild(of: node, 6, expression)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -340,9 +340,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeElementAccessExpression(expression: Node, questionDotToken: Node, argumentExpression: Node) -> Node {
         let node = allocate(.elementAccessExpression, slots: 10, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, questionDotToken)
-        node.setChild(7, argumentExpression)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, questionDotToken)
+        setChild(of: node, 7, argumentExpression)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         return node
@@ -358,9 +358,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeEnumDeclaration(modifiers: NodeList, name: Node, members: NodeList) -> Node {
         let node = allocate(.enumDeclaration, slots: 12, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChildren(7, members)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChildren(of: node, 7, members)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
@@ -371,8 +371,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeEnumMember(name: Node, initializer: Node) -> Node {
         let node = allocate(.enumMember, slots: 9, packed: 0)
-        node.setChild(5, name)
-        node.setChild(6, initializer)
+        setChild(of: node, 5, name)
+        setChild(of: node, 6, initializer)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -381,9 +381,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeExportAssignment(modifiers: NodeList, isExportEquals: Bool, type: Node, expression: Node) -> Node {
         let node = allocate(.exportAssignment, slots: 11, packed: (isExportEquals ? 1 << 15 : 0))
-        node.setChildren(5, modifiers)
-        node.setChild(6, type)
-        node.setChild(7, expression)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, type)
+        setChild(of: node, 7, expression)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
@@ -393,10 +393,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeExportDeclaration(modifiers: NodeList, isTypeOnly: Bool, exportClause: Node, moduleSpecifier: Node, attributes: Node) -> Node {
         let node = allocate(.exportDeclaration, slots: 12, packed: (isTypeOnly ? 1 << 15 : 0))
-        node.setChildren(5, modifiers)
-        node.setChild(6, exportClause)
-        node.setChild(7, moduleSpecifier)
-        node.setChild(8, attributes)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, exportClause)
+        setChild(of: node, 7, moduleSpecifier)
+        setChild(of: node, 8, attributes)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
@@ -406,8 +406,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeExportSpecifier(isTypeOnly: Bool, propertyName: Node, name: Node) -> Node {
         let node = allocate(.exportSpecifier, slots: 10, packed: (isTypeOnly ? 1 << 15 : 0))
-        node.setChild(5, propertyName)
-        node.setChild(6, name)
+        setChild(of: node, 5, propertyName)
+        setChild(of: node, 6, name)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
@@ -417,7 +417,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeExpressionStatement(expression: Node) -> Node {
         let node = allocate(.expressionStatement, slots: 7, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         node.setSlot(6, 0)
         return node
     }
@@ -425,8 +425,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeExpressionWithTypeArguments(expression: Node, typeArguments: NodeList) -> Node {
         let node = allocate(.expressionWithTypeArguments, slots: 8, packed: 0)
-        node.setChild(5, expression)
-        node.setChildren(6, typeArguments)
+        setChild(of: node, 5, expression)
+        setChildren(of: node, 6, typeArguments)
         node.setSlot(7, 0)
         return node
     }
@@ -434,17 +434,17 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeExternalModuleReference(expression: Node) -> Node {
         let node = allocate(.externalModuleReference, slots: 6, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeForInOrOfStatement(_ kind: Kind, awaitModifier: Node, initializer: Node, expression: Node, statement: Node) -> Node {
         let node = allocate(kind, slots: 13, packed: 0)
-        node.setChild(5, awaitModifier)
-        node.setChild(6, initializer)
-        node.setChild(7, expression)
-        node.setChild(8, statement)
+        setChild(of: node, 5, awaitModifier)
+        setChild(of: node, 6, initializer)
+        setChild(of: node, 7, expression)
+        setChild(of: node, 8, statement)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
@@ -455,10 +455,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeForStatement(initializer: Node, condition: Node, incrementor: Node, statement: Node) -> Node {
         let node = allocate(.forStatement, slots: 13, packed: 0)
-        node.setChild(5, initializer)
-        node.setChild(6, condition)
-        node.setChild(7, incrementor)
-        node.setChild(8, statement)
+        setChild(of: node, 5, initializer)
+        setChild(of: node, 6, condition)
+        setChild(of: node, 7, incrementor)
+        setChild(of: node, 8, statement)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
@@ -469,14 +469,14 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeFunctionDeclaration(modifiers: NodeList, asteriskToken: Node, name: Node, typeParameters: NodeList, parameters: NodeList, type: Node, fullSignature: Node, body: Node) -> Node {
         let node = allocate(.functionDeclaration, slots: 21, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, asteriskToken)
-        node.setChild(7, name)
-        node.setChildren(8, typeParameters)
-        node.setChildren(9, parameters)
-        node.setChild(10, type)
-        node.setChild(11, fullSignature)
-        node.setChild(12, body)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, asteriskToken)
+        setChild(of: node, 7, name)
+        setChildren(of: node, 8, typeParameters)
+        setChildren(of: node, 9, parameters)
+        setChild(of: node, 10, type)
+        setChild(of: node, 11, fullSignature)
+        setChild(of: node, 12, body)
         node.setSlot(13, 0)
         node.setSlot(14, 0)
         node.setSlot(15, 0)
@@ -491,14 +491,14 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeFunctionExpression(modifiers: NodeList, asteriskToken: Node, name: Node, typeParameters: NodeList, parameters: NodeList, type: Node, fullSignature: Node, body: Node) -> Node {
         let node = allocate(.functionExpression, slots: 20, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, asteriskToken)
-        node.setChild(7, name)
-        node.setChildren(8, typeParameters)
-        node.setChildren(9, parameters)
-        node.setChild(10, type)
-        node.setChild(11, fullSignature)
-        node.setChild(12, body)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, asteriskToken)
+        setChild(of: node, 7, name)
+        setChildren(of: node, 8, typeParameters)
+        setChildren(of: node, 9, parameters)
+        setChild(of: node, 10, type)
+        setChild(of: node, 11, fullSignature)
+        setChild(of: node, 12, body)
         node.setSlot(13, 0)
         node.setSlot(14, 0)
         node.setSlot(15, 0)
@@ -512,9 +512,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeFunctionTypeNode(typeParameters: NodeList, parameters: NodeList, type: Node) -> Node {
         let node = allocate(.functionType, slots: 11, packed: 0)
-        node.setChildren(5, typeParameters)
-        node.setChildren(6, parameters)
-        node.setChild(7, type)
+        setChildren(of: node, 5, typeParameters)
+        setChildren(of: node, 6, parameters)
+        setChild(of: node, 7, type)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
@@ -524,13 +524,13 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeGetAccessorDeclaration(modifiers: NodeList, name: Node, typeParameters: NodeList, parameters: NodeList, type: Node, fullSignature: Node, body: Node) -> Node {
         let node = allocate(.getAccessor, slots: 18, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChildren(7, typeParameters)
-        node.setChildren(8, parameters)
-        node.setChild(9, type)
-        node.setChild(10, fullSignature)
-        node.setChild(11, body)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChildren(of: node, 7, typeParameters)
+        setChildren(of: node, 8, parameters)
+        setChild(of: node, 9, type)
+        setChild(of: node, 10, fullSignature)
+        setChild(of: node, 11, body)
         node.setSlot(12, 0)
         node.setSlot(13, 0)
         node.setSlot(14, 0)
@@ -543,7 +543,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeHeritageClause(token: Kind, types: NodeList) -> Node {
         let node = allocate(.heritageClause, slots: 7, packed: token.raw)
-        node.setChildren(5, types)
+        setChildren(of: node, 5, types)
         node.setSlot(6, 0)
         return node
     }
@@ -559,9 +559,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeIfStatement(expression: Node, thenStatement: Node, elseStatement: Node) -> Node {
         let node = allocate(.ifStatement, slots: 10, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, thenStatement)
-        node.setChild(7, elseStatement)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, thenStatement)
+        setChild(of: node, 7, elseStatement)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         return node
@@ -570,8 +570,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeImportAttribute(name: Node, value: Node) -> Node {
         let node = allocate(.importAttribute, slots: 8, packed: 0)
-        node.setChild(5, name)
-        node.setChild(6, value)
+        setChild(of: node, 5, name)
+        setChild(of: node, 6, value)
         node.setSlot(7, 0)
         return node
     }
@@ -579,7 +579,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeImportAttributes(token: Kind, attributes: NodeList, multiLine: Bool) -> Node {
         let node = allocate(.importAttributes, slots: 7, packed: token.raw | (multiLine ? 1 << 15 : 0))
-        node.setChildren(5, attributes)
+        setChildren(of: node, 5, attributes)
         node.setSlot(6, 0)
         return node
     }
@@ -587,8 +587,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeImportClause(phaseModifier: Kind, name: Node, namedBindings: Node) -> Node {
         let node = allocate(.importClause, slots: 10, packed: phaseModifier.raw)
-        node.setChild(5, name)
-        node.setChild(6, namedBindings)
+        setChild(of: node, 5, name)
+        setChild(of: node, 6, namedBindings)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
@@ -598,10 +598,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeImportDeclaration(_ kind: Kind, modifiers: NodeList, importClause: Node, moduleSpecifier: Node, attributes: Node) -> Node {
         let node = allocate(kind, slots: 12, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, importClause)
-        node.setChild(7, moduleSpecifier)
-        node.setChild(8, attributes)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, importClause)
+        setChild(of: node, 7, moduleSpecifier)
+        setChild(of: node, 8, attributes)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
@@ -611,9 +611,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeImportEqualsDeclaration(modifiers: NodeList, isTypeOnly: Bool, name: Node, moduleReference: Node) -> Node {
         let node = allocate(.importEqualsDeclaration, slots: 12, packed: (isTypeOnly ? 1 << 15 : 0))
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChild(7, moduleReference)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, moduleReference)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
@@ -624,8 +624,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeImportSpecifier(isTypeOnly: Bool, propertyName: Node, name: Node) -> Node {
         let node = allocate(.importSpecifier, slots: 10, packed: (isTypeOnly ? 1 << 15 : 0))
-        node.setChild(5, propertyName)
-        node.setChild(6, name)
+        setChild(of: node, 5, propertyName)
+        setChild(of: node, 6, name)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
@@ -635,19 +635,19 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeImportTypeNode(isTypeOf: Bool, argument: Node, attributes: Node, qualifier: Node, typeArguments: NodeList) -> Node {
         let node = allocate(.importType, slots: 9, packed: (isTypeOf ? 1 << 15 : 0))
-        node.setChild(5, argument)
-        node.setChild(6, attributes)
-        node.setChild(7, qualifier)
-        node.setChildren(8, typeArguments)
+        setChild(of: node, 5, argument)
+        setChild(of: node, 6, attributes)
+        setChild(of: node, 7, qualifier)
+        setChildren(of: node, 8, typeArguments)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeIndexSignatureDeclaration(modifiers: NodeList, parameters: NodeList, type: Node) -> Node {
         let node = allocate(.indexSignature, slots: 11, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChildren(6, parameters)
-        node.setChild(7, type)
+        setChildren(of: node, 5, modifiers)
+        setChildren(of: node, 6, parameters)
+        setChild(of: node, 7, type)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
@@ -657,26 +657,26 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeIndexedAccessTypeNode(objectType: Node, indexType: Node) -> Node {
         let node = allocate(.indexedAccessType, slots: 7, packed: 0)
-        node.setChild(5, objectType)
-        node.setChild(6, indexType)
+        setChild(of: node, 5, objectType)
+        setChild(of: node, 6, indexType)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeInferTypeNode(typeParameter: Node) -> Node {
         let node = allocate(.inferType, slots: 6, packed: 0)
-        node.setChild(5, typeParameter)
+        setChild(of: node, 5, typeParameter)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeInterfaceDeclaration(modifiers: NodeList, name: Node, typeParameters: NodeList, heritageClauses: NodeList, members: NodeList) -> Node {
         let node = allocate(.interfaceDeclaration, slots: 13, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChildren(7, typeParameters)
-        node.setChildren(8, heritageClauses)
-        node.setChildren(9, members)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChildren(of: node, 7, typeParameters)
+        setChildren(of: node, 8, heritageClauses)
+        setChildren(of: node, 9, members)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
         node.setSlot(12, 0)
@@ -686,15 +686,15 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeIntersectionTypeNode(types: NodeList) -> Node {
         let node = allocate(.intersectionType, slots: 6, packed: 0)
-        node.setChildren(5, types)
+        setChildren(of: node, 5, types)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDoc(comment: NodeList, tags: NodeList) -> Node {
         let node = allocate(.jsDoc, slots: 7, packed: 0)
-        node.setChildren(5, comment)
-        node.setChildren(6, tags)
+        setChildren(of: node, 5, comment)
+        setChildren(of: node, 6, tags)
         return node
     }
 
@@ -707,54 +707,54 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJSDocAugmentsTag(tagName: Node, className: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocAugmentsTag, slots: 8, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, className)
-        node.setChildren(7, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, className)
+        setChildren(of: node, 7, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocCallbackTag(tagName: Node, typeExpression: Node, name: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocCallbackTag, slots: 9, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, typeExpression)
-        node.setChild(7, name)
-        node.setChildren(8, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, typeExpression)
+        setChild(of: node, 7, name)
+        setChildren(of: node, 8, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocDeprecatedTag(tagName: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocDeprecatedTag, slots: 7, packed: 0)
-        node.setChild(5, tagName)
-        node.setChildren(6, comment)
+        setChild(of: node, 5, tagName)
+        setChildren(of: node, 6, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocImplementsTag(tagName: Node, className: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocImplementsTag, slots: 8, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, className)
-        node.setChildren(7, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, className)
+        setChildren(of: node, 7, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocImportTag(tagName: Node, importClause: Node, moduleSpecifier: Node, attributes: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocImportTag, slots: 10, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, importClause)
-        node.setChild(7, moduleSpecifier)
-        node.setChild(8, attributes)
-        node.setChildren(9, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, importClause)
+        setChild(of: node, 7, moduleSpecifier)
+        setChild(of: node, 8, attributes)
+        setChildren(of: node, 9, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocLink(name: Node, text: Text) -> Node {
         let node = allocate(.jsDocLink, slots: 7, packed: 0)
-        node.setChild(5, name)
+        setChild(of: node, 5, name)
         node.setSlot(6, text.raw)
         return node
     }
@@ -762,7 +762,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJSDocLinkCode(name: Node, text: Text) -> Node {
         let node = allocate(.jsDocLinkCode, slots: 7, packed: 0)
-        node.setChild(5, name)
+        setChild(of: node, 5, name)
         node.setSlot(6, text.raw)
         return node
     }
@@ -770,7 +770,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJSDocLinkPlain(name: Node, text: Text) -> Node {
         let node = allocate(.jsDocLinkPlain, slots: 7, packed: 0)
-        node.setChild(5, name)
+        setChild(of: node, 5, name)
         node.setSlot(6, text.raw)
         return node
     }
@@ -778,123 +778,123 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJSDocNameReference(name: Node) -> Node {
         let node = allocate(.jsDocNameReference, slots: 6, packed: 0)
-        node.setChild(5, name)
+        setChild(of: node, 5, name)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocNonNullableType(type: Node) -> Node {
         let node = allocate(.jsDocNonNullableType, slots: 6, packed: 0)
-        node.setChild(5, type)
+        setChild(of: node, 5, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocNullableType(type: Node) -> Node {
         let node = allocate(.jsDocNullableType, slots: 6, packed: 0)
-        node.setChild(5, type)
+        setChild(of: node, 5, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocOptionalType(type: Node) -> Node {
         let node = allocate(.jsDocOptionalType, slots: 6, packed: 0)
-        node.setChild(5, type)
+        setChild(of: node, 5, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocOverloadTag(tagName: Node, typeExpression: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocOverloadTag, slots: 8, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, typeExpression)
-        node.setChildren(7, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, typeExpression)
+        setChildren(of: node, 7, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocOverrideTag(tagName: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocOverrideTag, slots: 7, packed: 0)
-        node.setChild(5, tagName)
-        node.setChildren(6, comment)
+        setChild(of: node, 5, tagName)
+        setChildren(of: node, 6, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocParameterOrPropertyTag(_ kind: Kind, tagName: Node, name: Node, isBracketed: Bool, typeExpression: Node, isNameFirst: Bool, comment: NodeList) -> Node {
         let node = allocate(kind, slots: 9, packed: (isBracketed ? 1 << 15 : 0) | (isNameFirst ? 1 << 14 : 0))
-        node.setChild(5, tagName)
-        node.setChild(6, name)
-        node.setChild(7, typeExpression)
-        node.setChildren(8, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, typeExpression)
+        setChildren(of: node, 8, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocPrivateTag(tagName: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocPrivateTag, slots: 7, packed: 0)
-        node.setChild(5, tagName)
-        node.setChildren(6, comment)
+        setChild(of: node, 5, tagName)
+        setChildren(of: node, 6, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocProtectedTag(tagName: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocProtectedTag, slots: 7, packed: 0)
-        node.setChild(5, tagName)
-        node.setChildren(6, comment)
+        setChild(of: node, 5, tagName)
+        setChildren(of: node, 6, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocPublicTag(tagName: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocPublicTag, slots: 7, packed: 0)
-        node.setChild(5, tagName)
-        node.setChildren(6, comment)
+        setChild(of: node, 5, tagName)
+        setChildren(of: node, 6, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocReadonlyTag(tagName: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocReadonlyTag, slots: 7, packed: 0)
-        node.setChild(5, tagName)
-        node.setChildren(6, comment)
+        setChild(of: node, 5, tagName)
+        setChildren(of: node, 6, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocReturnTag(tagName: Node, typeExpression: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocReturnTag, slots: 8, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, typeExpression)
-        node.setChildren(7, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, typeExpression)
+        setChildren(of: node, 7, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocSatisfiesTag(tagName: Node, typeExpression: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocSatisfiesTag, slots: 8, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, typeExpression)
-        node.setChildren(7, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, typeExpression)
+        setChildren(of: node, 7, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocSeeTag(tagName: Node, nameExpression: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocSeeTag, slots: 8, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, nameExpression)
-        node.setChildren(7, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, nameExpression)
+        setChildren(of: node, 7, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocSignature(typeParameters: NodeList, parameters: NodeList, type: Node) -> Node {
         let node = allocate(.jsDocSignature, slots: 9, packed: 0)
-        node.setChildren(5, typeParameters)
-        node.setChildren(6, parameters)
-        node.setChild(7, type)
+        setChildren(of: node, 5, typeParameters)
+        setChildren(of: node, 6, parameters)
+        setChild(of: node, 7, type)
         node.setSlot(8, 0)
         return node
     }
@@ -902,10 +902,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJSDocTemplateTag(tagName: Node, constraint: Node, typeParameters: NodeList, comment: NodeList) -> Node {
         let node = allocate(.jsDocTemplateTag, slots: 9, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, constraint)
-        node.setChildren(7, typeParameters)
-        node.setChildren(8, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, constraint)
+        setChildren(of: node, 7, typeParameters)
+        setChildren(of: node, 8, comment)
         return node
     }
 
@@ -919,32 +919,32 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJSDocThisTag(tagName: Node, typeExpression: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocThisTag, slots: 8, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, typeExpression)
-        node.setChildren(7, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, typeExpression)
+        setChildren(of: node, 7, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocThrowsTag(tagName: Node, typeExpression: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocThrowsTag, slots: 8, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, typeExpression)
-        node.setChildren(7, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, typeExpression)
+        setChildren(of: node, 7, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocTypeExpression(type: Node) -> Node {
         let node = allocate(.jsDocTypeExpression, slots: 6, packed: 0)
-        node.setChild(5, type)
+        setChild(of: node, 5, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocTypeLiteral(jsDocPropertyTags: NodeList, isArrayType: Bool) -> Node {
         let node = allocate(.jsDocTypeLiteral, slots: 7, packed: (isArrayType ? 1 << 15 : 0))
-        node.setChildren(5, jsDocPropertyTags)
+        setChildren(of: node, 5, jsDocPropertyTags)
         node.setSlot(6, 0)
         return node
     }
@@ -952,42 +952,42 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJSDocTypeTag(tagName: Node, typeExpression: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocTypeTag, slots: 8, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, typeExpression)
-        node.setChildren(7, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, typeExpression)
+        setChildren(of: node, 7, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocTypedefTag(tagName: Node, typeExpression: Node, name: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocTypedefTag, slots: 9, packed: 0)
-        node.setChild(5, tagName)
-        node.setChild(6, typeExpression)
-        node.setChild(7, name)
-        node.setChildren(8, comment)
+        setChild(of: node, 5, tagName)
+        setChild(of: node, 6, typeExpression)
+        setChild(of: node, 7, name)
+        setChildren(of: node, 8, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocUnknownTag(tagName: Node, comment: NodeList) -> Node {
         let node = allocate(.jsDocUnknownTag, slots: 7, packed: 0)
-        node.setChild(5, tagName)
-        node.setChildren(6, comment)
+        setChild(of: node, 5, tagName)
+        setChildren(of: node, 6, comment)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJSDocVariadicType(type: Node) -> Node {
         let node = allocate(.jsDocVariadicType, slots: 6, packed: 0)
-        node.setChild(5, type)
+        setChild(of: node, 5, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJsxAttribute(name: Node, initializer: Node) -> Node {
         let node = allocate(.jsxAttribute, slots: 9, packed: 0)
-        node.setChild(5, name)
-        node.setChild(6, initializer)
+        setChild(of: node, 5, name)
+        setChild(of: node, 6, initializer)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -996,7 +996,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJsxAttributes(properties: NodeList) -> Node {
         let node = allocate(.jsxAttributes, slots: 8, packed: 0)
-        node.setChildren(5, properties)
+        setChildren(of: node, 5, properties)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         return node
@@ -1005,7 +1005,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJsxClosingElement(tagName: Node) -> Node {
         let node = allocate(.jsxClosingElement, slots: 6, packed: 0)
-        node.setChild(5, tagName)
+        setChild(of: node, 5, tagName)
         return node
     }
 
@@ -1018,9 +1018,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJsxElement(openingElement: Node, children: NodeList, closingElement: Node) -> Node {
         let node = allocate(.jsxElement, slots: 9, packed: 0)
-        node.setChild(5, openingElement)
-        node.setChildren(6, children)
-        node.setChild(7, closingElement)
+        setChild(of: node, 5, openingElement)
+        setChildren(of: node, 6, children)
+        setChild(of: node, 7, closingElement)
         node.setSlot(8, 0)
         return node
     }
@@ -1028,17 +1028,17 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJsxExpression(dotDotDotToken: Node, expression: Node) -> Node {
         let node = allocate(.jsxExpression, slots: 7, packed: 0)
-        node.setChild(5, dotDotDotToken)
-        node.setChild(6, expression)
+        setChild(of: node, 5, dotDotDotToken)
+        setChild(of: node, 6, expression)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeJsxFragment(openingFragment: Node, children: NodeList, closingFragment: Node) -> Node {
         let node = allocate(.jsxFragment, slots: 9, packed: 0)
-        node.setChild(5, openingFragment)
-        node.setChildren(6, children)
-        node.setChild(7, closingFragment)
+        setChild(of: node, 5, openingFragment)
+        setChildren(of: node, 6, children)
+        setChild(of: node, 7, closingFragment)
         node.setSlot(8, 0)
         return node
     }
@@ -1046,8 +1046,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJsxNamespacedName(namespace: Node, name: Node) -> Node {
         let node = allocate(.jsxNamespacedName, slots: 8, packed: 0)
-        node.setChild(5, namespace)
-        node.setChild(6, name)
+        setChild(of: node, 5, namespace)
+        setChild(of: node, 6, name)
         node.setSlot(7, 0)
         return node
     }
@@ -1055,9 +1055,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJsxOpeningElement(tagName: Node, typeArguments: NodeList, attributes: Node) -> Node {
         let node = allocate(.jsxOpeningElement, slots: 9, packed: 0)
-        node.setChild(5, tagName)
-        node.setChildren(6, typeArguments)
-        node.setChild(7, attributes)
+        setChild(of: node, 5, tagName)
+        setChildren(of: node, 6, typeArguments)
+        setChild(of: node, 7, attributes)
         node.setSlot(8, 0)
         return node
     }
@@ -1071,9 +1071,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJsxSelfClosingElement(tagName: Node, typeArguments: NodeList, attributes: Node) -> Node {
         let node = allocate(.jsxSelfClosingElement, slots: 9, packed: 0)
-        node.setChild(5, tagName)
-        node.setChildren(6, typeArguments)
-        node.setChild(7, attributes)
+        setChild(of: node, 5, tagName)
+        setChildren(of: node, 6, typeArguments)
+        setChild(of: node, 7, attributes)
         node.setSlot(8, 0)
         return node
     }
@@ -1081,7 +1081,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeJsxSpreadAttribute(expression: Node) -> Node {
         let node = allocate(.jsxSpreadAttribute, slots: 7, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         node.setSlot(6, 0)
         return node
     }
@@ -1109,8 +1109,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeLabeledStatement(label: Node, statement: Node) -> Node {
         let node = allocate(.labeledStatement, slots: 8, packed: 0)
-        node.setChild(5, label)
-        node.setChild(6, statement)
+        setChild(of: node, 5, label)
+        setChild(of: node, 6, statement)
         node.setSlot(7, 0)
         return node
     }
@@ -1118,19 +1118,19 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeLiteralTypeNode(literal: Node) -> Node {
         let node = allocate(.literalType, slots: 6, packed: 0)
-        node.setChild(5, literal)
+        setChild(of: node, 5, literal)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeMappedTypeNode(readonlyToken: Node, typeParameter: Node, nameType: Node, questionToken: Node, type: Node, members: NodeList) -> Node {
         let node = allocate(.mappedType, slots: 14, packed: 0)
-        node.setChild(5, readonlyToken)
-        node.setChild(6, typeParameter)
-        node.setChild(7, nameType)
-        node.setChild(8, questionToken)
-        node.setChild(9, type)
-        node.setChildren(10, members)
+        setChild(of: node, 5, readonlyToken)
+        setChild(of: node, 6, typeParameter)
+        setChild(of: node, 7, nameType)
+        setChild(of: node, 8, questionToken)
+        setChild(of: node, 9, type)
+        setChildren(of: node, 10, members)
         node.setSlot(11, 0)
         node.setSlot(12, 0)
         node.setSlot(13, 0)
@@ -1140,7 +1140,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeMetaProperty(keywordToken: Kind, name: Node) -> Node {
         let node = allocate(.metaProperty, slots: 8, packed: keywordToken.raw)
-        node.setChild(5, name)
+        setChild(of: node, 5, name)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         return node
@@ -1149,15 +1149,15 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeMethodDeclaration(modifiers: NodeList, asteriskToken: Node, name: Node, postfixToken: Node, typeParameters: NodeList, parameters: NodeList, type: Node, fullSignature: Node, body: Node) -> Node {
         let node = allocate(.methodDeclaration, slots: 20, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, asteriskToken)
-        node.setChild(7, name)
-        node.setChild(8, postfixToken)
-        node.setChildren(9, typeParameters)
-        node.setChildren(10, parameters)
-        node.setChild(11, type)
-        node.setChild(12, fullSignature)
-        node.setChild(13, body)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, asteriskToken)
+        setChild(of: node, 7, name)
+        setChild(of: node, 8, postfixToken)
+        setChildren(of: node, 9, typeParameters)
+        setChildren(of: node, 10, parameters)
+        setChild(of: node, 11, type)
+        setChild(of: node, 12, fullSignature)
+        setChild(of: node, 13, body)
         node.setSlot(14, 0)
         node.setSlot(15, 0)
         node.setSlot(16, 0)
@@ -1170,12 +1170,12 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeMethodSignatureDeclaration(modifiers: NodeList, name: Node, postfixToken: Node, typeParameters: NodeList, parameters: NodeList, type: Node) -> Node {
         let node = allocate(.methodSignature, slots: 14, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChild(7, postfixToken)
-        node.setChildren(8, typeParameters)
-        node.setChildren(9, parameters)
-        node.setChild(10, type)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, postfixToken)
+        setChildren(of: node, 8, typeParameters)
+        setChildren(of: node, 9, parameters)
+        setChild(of: node, 10, type)
         node.setSlot(11, 0)
         node.setSlot(12, 0)
         node.setSlot(13, 0)
@@ -1185,7 +1185,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeMissingDeclaration(modifiers: NodeList) -> Node {
         let node = allocate(.missingDeclaration, slots: 8, packed: 0)
-        node.setChildren(5, modifiers)
+        setChildren(of: node, 5, modifiers)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         return node
@@ -1194,7 +1194,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeModuleBlock(statements: NodeList) -> Node {
         let node = allocate(.moduleBlock, slots: 8, packed: 0)
-        node.setChildren(5, statements)
+        setChildren(of: node, 5, statements)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         return node
@@ -1203,10 +1203,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeModuleDeclaration(modifiers: NodeList, keyword: Kind, name: Node, attributes: Node, body: Node) -> Node {
         let node = allocate(.moduleDeclaration, slots: 16, packed: keyword.raw)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChild(7, attributes)
-        node.setChild(8, body)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, attributes)
+        setChild(of: node, 8, body)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
@@ -1220,7 +1220,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeNamedExports(elements: NodeList) -> Node {
         let node = allocate(.namedExports, slots: 7, packed: 0)
-        node.setChildren(5, elements)
+        setChildren(of: node, 5, elements)
         node.setSlot(6, 0)
         return node
     }
@@ -1228,7 +1228,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeNamedImports(elements: NodeList) -> Node {
         let node = allocate(.namedImports, slots: 7, packed: 0)
-        node.setChildren(5, elements)
+        setChildren(of: node, 5, elements)
         node.setSlot(6, 0)
         return node
     }
@@ -1236,10 +1236,10 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeNamedTupleMember(dotDotDotToken: Node, name: Node, questionToken: Node, type: Node) -> Node {
         let node = allocate(.namedTupleMember, slots: 10, packed: 0)
-        node.setChild(5, dotDotDotToken)
-        node.setChild(6, name)
-        node.setChild(7, questionToken)
-        node.setChild(8, type)
+        setChild(of: node, 5, dotDotDotToken)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, questionToken)
+        setChild(of: node, 8, type)
         node.setSlot(9, 0)
         return node
     }
@@ -1247,7 +1247,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeNamespaceExport(name: Node) -> Node {
         let node = allocate(.namespaceExport, slots: 7, packed: 0)
-        node.setChild(5, name)
+        setChild(of: node, 5, name)
         node.setSlot(6, 0)
         return node
     }
@@ -1255,8 +1255,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeNamespaceExportDeclaration(modifiers: NodeList, name: Node) -> Node {
         let node = allocate(.namespaceExportDeclaration, slots: 9, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -1265,7 +1265,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeNamespaceImport(name: Node) -> Node {
         let node = allocate(.namespaceImport, slots: 8, packed: 0)
-        node.setChild(5, name)
+        setChild(of: node, 5, name)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         return node
@@ -1274,9 +1274,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeNewExpression(expression: Node, typeArguments: NodeList, arguments: NodeList) -> Node {
         let node = allocate(.newExpression, slots: 9, packed: 0)
-        node.setChild(5, expression)
-        node.setChildren(6, typeArguments)
-        node.setChildren(7, arguments)
+        setChild(of: node, 5, expression)
+        setChildren(of: node, 6, typeArguments)
+        setChildren(of: node, 7, arguments)
         node.setSlot(8, 0)
         return node
     }
@@ -1293,7 +1293,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeNonNullExpression(expression: Node) -> Node {
         let node = allocate(.nonNullExpression, slots: 6, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         return node
     }
 
@@ -1322,7 +1322,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeObjectLiteralExpression(properties: NodeList, multiLine: Bool) -> Node {
         let node = allocate(.objectLiteralExpression, slots: 8, packed: (multiLine ? 1 << 15 : 0))
-        node.setChildren(5, properties)
+        setChildren(of: node, 5, properties)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         return node
@@ -1337,19 +1337,19 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeOptionalTypeNode(type: Node) -> Node {
         let node = allocate(.optionalType, slots: 6, packed: 0)
-        node.setChild(5, type)
+        setChild(of: node, 5, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeParameterDeclaration(modifiers: NodeList, dotDotDotToken: Node, name: Node, questionToken: Node, type: Node, initializer: Node) -> Node {
         let node = allocate(.parameter, slots: 13, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, dotDotDotToken)
-        node.setChild(7, name)
-        node.setChild(8, questionToken)
-        node.setChild(9, type)
-        node.setChild(10, initializer)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, dotDotDotToken)
+        setChild(of: node, 7, name)
+        setChild(of: node, 8, questionToken)
+        setChild(of: node, 9, type)
+        setChild(of: node, 10, initializer)
         node.setSlot(11, 0)
         node.setSlot(12, 0)
         return node
@@ -1358,35 +1358,35 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeParenthesizedExpression(expression: Node) -> Node {
         let node = allocate(.parenthesizedExpression, slots: 6, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeParenthesizedTypeNode(type: Node) -> Node {
         let node = allocate(.parenthesizedType, slots: 6, packed: 0)
-        node.setChild(5, type)
+        setChild(of: node, 5, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makePartiallyEmittedExpression(expression: Node) -> Node {
         let node = allocate(.partiallyEmittedExpression, slots: 6, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makePostfixUnaryExpression(operand: Node, operatorKind: Kind) -> Node {
         let node = allocate(.postfixUnaryExpression, slots: 6, packed: operatorKind.raw)
-        node.setChild(5, operand)
+        setChild(of: node, 5, operand)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makePrefixUnaryExpression(operatorKind: Kind, operand: Node) -> Node {
         let node = allocate(.prefixUnaryExpression, slots: 6, packed: operatorKind.raw)
-        node.setChild(5, operand)
+        setChild(of: node, 5, operand)
         return node
     }
 
@@ -1400,9 +1400,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makePropertyAccessExpression(expression: Node, questionDotToken: Node, name: Node) -> Node {
         let node = allocate(.propertyAccessExpression, slots: 10, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, questionDotToken)
-        node.setChild(7, name)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, questionDotToken)
+        setChild(of: node, 7, name)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         return node
@@ -1411,11 +1411,11 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makePropertyAssignment(modifiers: NodeList, name: Node, postfixToken: Node, type: Node, initializer: Node) -> Node {
         let node = allocate(.propertyAssignment, slots: 12, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChild(7, postfixToken)
-        node.setChild(8, type)
-        node.setChild(9, initializer)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, postfixToken)
+        setChild(of: node, 8, type)
+        setChild(of: node, 9, initializer)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
         return node
@@ -1424,11 +1424,11 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makePropertyDeclaration(modifiers: NodeList, name: Node, postfixToken: Node, type: Node, initializer: Node) -> Node {
         let node = allocate(.propertyDeclaration, slots: 12, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChild(7, postfixToken)
-        node.setChild(8, type)
-        node.setChild(9, initializer)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, postfixToken)
+        setChild(of: node, 8, type)
+        setChild(of: node, 9, initializer)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
         return node
@@ -1437,11 +1437,11 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makePropertySignatureDeclaration(modifiers: NodeList, name: Node, postfixToken: Node, type: Node, initializer: Node) -> Node {
         let node = allocate(.propertySignature, slots: 11, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChild(7, postfixToken)
-        node.setChild(8, type)
-        node.setChild(9, initializer)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, postfixToken)
+        setChild(of: node, 8, type)
+        setChild(of: node, 9, initializer)
         node.setSlot(10, 0)
         return node
     }
@@ -1449,8 +1449,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeQualifiedName(left: Node, right: Node) -> Node {
         let node = allocate(.qualifiedName, slots: 9, packed: 0)
-        node.setChild(5, left)
-        node.setChild(6, right)
+        setChild(of: node, 5, left)
+        setChild(of: node, 6, right)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -1467,14 +1467,14 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeRestTypeNode(type: Node) -> Node {
         let node = allocate(.restType, slots: 6, packed: 0)
-        node.setChild(5, type)
+        setChild(of: node, 5, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeReturnStatement(expression: Node) -> Node {
         let node = allocate(.returnStatement, slots: 8, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         return node
@@ -1483,8 +1483,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeSatisfiesExpression(expression: Node, type: Node) -> Node {
         let node = allocate(.satisfiesExpression, slots: 7, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, type)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, type)
         return node
     }
 
@@ -1498,13 +1498,13 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeSetAccessorDeclaration(modifiers: NodeList, name: Node, typeParameters: NodeList, parameters: NodeList, type: Node, fullSignature: Node, body: Node) -> Node {
         let node = allocate(.setAccessor, slots: 18, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChildren(7, typeParameters)
-        node.setChildren(8, parameters)
-        node.setChild(9, type)
-        node.setChild(10, fullSignature)
-        node.setChild(11, body)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChildren(of: node, 7, typeParameters)
+        setChildren(of: node, 8, parameters)
+        setChild(of: node, 9, type)
+        setChild(of: node, 10, fullSignature)
+        setChild(of: node, 11, body)
         node.setSlot(12, 0)
         node.setSlot(13, 0)
         node.setSlot(14, 0)
@@ -1517,12 +1517,12 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeShorthandPropertyAssignment(modifiers: NodeList, name: Node, postfixToken: Node, type: Node, equalsToken: Node, objectAssignmentInitializer: Node) -> Node {
         let node = allocate(.shorthandPropertyAssignment, slots: 13, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChild(7, postfixToken)
-        node.setChild(8, type)
-        node.setChild(9, equalsToken)
-        node.setChild(10, objectAssignmentInitializer)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, postfixToken)
+        setChild(of: node, 8, type)
+        setChild(of: node, 9, equalsToken)
+        setChild(of: node, 10, objectAssignmentInitializer)
         node.setSlot(11, 0)
         node.setSlot(12, 0)
         return node
@@ -1531,8 +1531,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeSourceFile(statements: NodeList, endOfFileToken: Node) -> Node {
         let node = allocate(.sourceFile, slots: 12, packed: 0)
-        node.setChildren(5, statements)
-        node.setChild(6, endOfFileToken)
+        setChildren(of: node, 5, statements)
+        setChild(of: node, 6, endOfFileToken)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
@@ -1544,7 +1544,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeSpreadAssignment(expression: Node) -> Node {
         let node = allocate(.spreadAssignment, slots: 7, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         node.setSlot(6, 0)
         return node
     }
@@ -1552,7 +1552,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeSpreadElement(expression: Node) -> Node {
         let node = allocate(.spreadElement, slots: 6, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         return node
     }
 
@@ -1567,8 +1567,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeSwitchStatement(expression: Node, caseBlock: Node) -> Node {
         let node = allocate(.switchStatement, slots: 9, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, caseBlock)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, caseBlock)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -1577,14 +1577,14 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeSyntaxList(children: NodeList) -> Node {
         let node = allocate(.syntaxList, slots: 6, packed: 0)
-        node.setChildren(5, children)
+        setChildren(of: node, 5, children)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeSyntheticExpression(type: UInt32, isSpread: Bool, tupleNameSource: Node) -> Node {
         let node = allocate(.syntheticExpression, slots: 7, packed: (isSpread ? 1 << 15 : 0))
-        node.setChild(5, tupleNameSource)
+        setChild(of: node, 5, tupleNameSource)
         node.setSlot(6, type)
         return node
     }
@@ -1592,18 +1592,18 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeSyntheticReferenceExpression(expression: Node, thisArg: Node) -> Node {
         let node = allocate(.syntheticReferenceExpression, slots: 7, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, thisArg)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, thisArg)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeTaggedTemplateExpression(tag: Node, questionDotToken: Node, typeArguments: NodeList, template: Node) -> Node {
         let node = allocate(.taggedTemplateExpression, slots: 10, packed: 0)
-        node.setChild(5, tag)
-        node.setChild(6, questionDotToken)
-        node.setChildren(7, typeArguments)
-        node.setChild(8, template)
+        setChild(of: node, 5, tag)
+        setChild(of: node, 6, questionDotToken)
+        setChildren(of: node, 7, typeArguments)
+        setChild(of: node, 8, template)
         node.setSlot(9, 0)
         return node
     }
@@ -1611,8 +1611,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeTemplateExpression(head: Node, templateSpans: NodeList) -> Node {
         let node = allocate(.templateExpression, slots: 8, packed: 0)
-        node.setChild(5, head)
-        node.setChildren(6, templateSpans)
+        setChild(of: node, 5, head)
+        setChildren(of: node, 6, templateSpans)
         node.setSlot(7, 0)
         return node
     }
@@ -1629,16 +1629,16 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeTemplateLiteralTypeNode(head: Node, templateSpans: NodeList) -> Node {
         let node = allocate(.templateLiteralType, slots: 7, packed: 0)
-        node.setChild(5, head)
-        node.setChildren(6, templateSpans)
+        setChild(of: node, 5, head)
+        setChildren(of: node, 6, templateSpans)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeTemplateLiteralTypeSpan(type: Node, literal: Node) -> Node {
         let node = allocate(.templateLiteralTypeSpan, slots: 7, packed: 0)
-        node.setChild(5, type)
-        node.setChild(6, literal)
+        setChild(of: node, 5, type)
+        setChild(of: node, 6, literal)
         return node
     }
 
@@ -1654,8 +1654,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeTemplateSpan(expression: Node, literal: Node) -> Node {
         let node = allocate(.templateSpan, slots: 7, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, literal)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, literal)
         return node
     }
 
@@ -1677,7 +1677,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeThrowStatement(expression: Node) -> Node {
         let node = allocate(.throwStatement, slots: 8, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         node.setSlot(6, 0)
         node.setSlot(7, 0)
         return node
@@ -1692,9 +1692,9 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeTryStatement(tryBlock: Node, catchClause: Node, finallyBlock: Node) -> Node {
         let node = allocate(.tryStatement, slots: 10, packed: 0)
-        node.setChild(5, tryBlock)
-        node.setChild(6, catchClause)
-        node.setChild(7, finallyBlock)
+        setChild(of: node, 5, tryBlock)
+        setChild(of: node, 6, catchClause)
+        setChild(of: node, 7, finallyBlock)
         node.setSlot(8, 0)
         node.setSlot(9, 0)
         return node
@@ -1703,17 +1703,17 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeTupleTypeNode(elements: NodeList) -> Node {
         let node = allocate(.tupleType, slots: 6, packed: 0)
-        node.setChildren(5, elements)
+        setChildren(of: node, 5, elements)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeTypeAliasDeclaration(_ kind: Kind, modifiers: NodeList, name: Node, typeParameters: NodeList, type: Node) -> Node {
         let node = allocate(kind, slots: 14, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChildren(7, typeParameters)
-        node.setChild(8, type)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChildren(of: node, 7, typeParameters)
+        setChild(of: node, 8, type)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
@@ -1725,15 +1725,15 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeTypeAssertion(type: Node, expression: Node) -> Node {
         let node = allocate(.typeAssertionExpression, slots: 7, packed: 0)
-        node.setChild(5, type)
-        node.setChild(6, expression)
+        setChild(of: node, 5, type)
+        setChild(of: node, 6, expression)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeTypeLiteralNode(members: NodeList) -> Node {
         let node = allocate(.typeLiteral, slots: 7, packed: 0)
-        node.setChildren(5, members)
+        setChildren(of: node, 5, members)
         node.setSlot(6, 0)
         return node
     }
@@ -1741,25 +1741,25 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeTypeOfExpression(expression: Node) -> Node {
         let node = allocate(.typeOfExpression, slots: 6, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeTypeOperatorNode(operatorKind: Kind, type: Node) -> Node {
         let node = allocate(.typeOperator, slots: 6, packed: operatorKind.raw)
-        node.setChild(5, type)
+        setChild(of: node, 5, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeTypeParameterDeclaration(modifiers: NodeList, name: Node, constraint: Node, expression: Node, defaultType: Node) -> Node {
         let node = allocate(.typeParameter, slots: 11, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, name)
-        node.setChild(7, constraint)
-        node.setChild(8, expression)
-        node.setChild(9, defaultType)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, name)
+        setChild(of: node, 7, constraint)
+        setChild(of: node, 8, expression)
+        setChild(of: node, 9, defaultType)
         node.setSlot(10, 0)
         return node
     }
@@ -1767,42 +1767,42 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeTypePredicateNode(assertsModifier: Node, parameterName: Node, type: Node) -> Node {
         let node = allocate(.typePredicate, slots: 8, packed: 0)
-        node.setChild(5, assertsModifier)
-        node.setChild(6, parameterName)
-        node.setChild(7, type)
+        setChild(of: node, 5, assertsModifier)
+        setChild(of: node, 6, parameterName)
+        setChild(of: node, 7, type)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeTypeQueryNode(exprName: Node, typeArguments: NodeList) -> Node {
         let node = allocate(.typeQuery, slots: 7, packed: 0)
-        node.setChild(5, exprName)
-        node.setChildren(6, typeArguments)
+        setChild(of: node, 5, exprName)
+        setChildren(of: node, 6, typeArguments)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeTypeReferenceNode(typeName: Node, typeArguments: NodeList) -> Node {
         let node = allocate(.typeReference, slots: 7, packed: 0)
-        node.setChild(5, typeName)
-        node.setChildren(6, typeArguments)
+        setChild(of: node, 5, typeName)
+        setChildren(of: node, 6, typeArguments)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeUnionTypeNode(types: NodeList) -> Node {
         let node = allocate(.unionType, slots: 6, packed: 0)
-        node.setChildren(5, types)
+        setChildren(of: node, 5, types)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeVariableDeclaration(name: Node, exclamationToken: Node, type: Node, initializer: Node) -> Node {
         let node = allocate(.variableDeclaration, slots: 12, packed: 0)
-        node.setChild(5, name)
-        node.setChild(6, exclamationToken)
-        node.setChild(7, type)
-        node.setChild(8, initializer)
+        setChild(of: node, 5, name)
+        setChild(of: node, 6, exclamationToken)
+        setChild(of: node, 7, type)
+        setChild(of: node, 8, initializer)
         node.setSlot(9, 0)
         node.setSlot(10, 0)
         node.setSlot(11, 0)
@@ -1812,7 +1812,7 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeVariableDeclarationList(declarations: NodeList) -> Node {
         let node = allocate(.variableDeclarationList, slots: 7, packed: 0)
-        node.setChildren(5, declarations)
+        setChildren(of: node, 5, declarations)
         node.setSlot(6, 0)
         return node
     }
@@ -1820,8 +1820,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeVariableStatement(modifiers: NodeList, declarationList: Node) -> Node {
         let node = allocate(.variableStatement, slots: 9, packed: 0)
-        node.setChildren(5, modifiers)
-        node.setChild(6, declarationList)
+        setChildren(of: node, 5, modifiers)
+        setChild(of: node, 6, declarationList)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -1830,15 +1830,15 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeVoidExpression(expression: Node) -> Node {
         let node = allocate(.voidExpression, slots: 6, packed: 0)
-        node.setChild(5, expression)
+        setChild(of: node, 5, expression)
         return node
     }
 
     @inline(__always) @discardableResult
     mutating func makeWhileStatement(expression: Node, statement: Node) -> Node {
         let node = allocate(.whileStatement, slots: 9, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, statement)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, statement)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -1847,8 +1847,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeWithStatement(expression: Node, statement: Node) -> Node {
         let node = allocate(.withStatement, slots: 9, packed: 0)
-        node.setChild(5, expression)
-        node.setChild(6, statement)
+        setChild(of: node, 5, expression)
+        setChild(of: node, 6, statement)
         node.setSlot(7, 0)
         node.setSlot(8, 0)
         return node
@@ -1857,8 +1857,8 @@ extension NodeFactory {
     @inline(__always) @discardableResult
     mutating func makeYieldExpression(asteriskToken: Node, expression: Node) -> Node {
         let node = allocate(.yieldExpression, slots: 7, packed: 0)
-        node.setChild(5, asteriskToken)
-        node.setChild(6, expression)
+        setChild(of: node, 5, asteriskToken)
+        setChild(of: node, 6, expression)
         return node
     }
 

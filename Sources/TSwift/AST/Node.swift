@@ -116,6 +116,8 @@ struct NodeShape {
     let packed: UInt32
     @inline(__always) var slotCount: Int { Int(packed & 0xFF) }
     @inline(__always) var childCount: Int { Int(packed >> 8 & 0xFF) }
+    /// The last slots are for the binder.
+    @inline(__always) var binderSlotCount: Int { Int(packed >> 28) }
     @inline(__always) func isList(_ index: Int) -> Bool { packed >> 16 & (1 << UInt32(truncatingIfNeeded: index)) != 0 }
 }
 

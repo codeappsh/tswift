@@ -7,7 +7,7 @@ extension Checker {
         LinkStore(results, index: index, moreSlot: 4, moreCount: 10)
     }
     private func symbolRecord<Links: LinkRecord>(_ index: Int) -> LinkStore<Symbol, Links> {
-        LinkStore(results, index: index, moreSlot: 9, moreCount: 14)
+        LinkStore(results, index: index, moreSlot: 9, moreCount: 15)
     }
 
     var nodeLinks: PlacedStore<Node, NodeLinks> { PlacedStore(results) }
@@ -23,6 +23,7 @@ extension Checker {
     var jsxElementLinks: LinkStore<Node, JsxElementLinks> { nodeRecord(5) }
     var computedNameLinks: LinkStore<Node, ComputedNameNodeLinks> { nodeRecord(6) }
     var sourceFileLinks: LinkStore<SourceFileNode, SourceFileLinks> { LinkStore(results, index: 7, moreSlot: 4, moreCount: 10) }
+    var declarationVisibility: LinkStore<Node, DeclarationVisibility> { nodeRecord(9) }
     var rareSignatureLinks: LinkStore<Node, RareSignatureLinks> { nodeRecord(8) }
 
     var mergedSymbols: PlacedStore<Symbol, MergedSymbolLinks> { PlacedStore(results) }
@@ -42,4 +43,5 @@ extension Checker {
     var varianceLinks: LinkStore<Symbol, VarianceLinks> { symbolRecord(11) }
     var reverseMappedSymbolLinks: LinkStore<Symbol, ReverseMappedSymbolLinks> { symbolRecord(12) }
     var markedAssignmentSymbolLinks: LinkStore<Symbol, MarkedAssignmentSymbolLinks> { symbolRecord(13) }
+    var symbolContainerLinks: LinkStore<Symbol, ContainingSymbolLinks> { symbolRecord(14) }
 }

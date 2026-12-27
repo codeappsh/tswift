@@ -1,16 +1,38 @@
-/// Creates nodes in one file's arena. Children get their parent set as the parent is made.
+/// Creates nodes in one arena.
+///
+/// In a file, children get their parent set as the parent is made. A checker builds nodes around those of
+/// files, which other threads are reading and which have to keep their parents: it sets none.
 struct NodeFactory: ~Copyable {
     var arena: Arena
     var nodeCount = 0
     var textCount = 0
+    private let isForFile: Bool
+    /// What new nodes start with.
+    private let flags: NodeFlags
 
-    init(in chunk: Chunk) { arena = Arena(in: chunk) }
+    init(in chunk: Chunk, isForFile: Bool = true, flags: NodeFlags = .none) {
+        arena = Arena(in: chunk)
+        self.isForFile = isForFile
+        self.flags = flags
+    }
+
+    @inline(__always)
+    func setChild(of node: Node, _ index: Int, _ child: Node) {
+        node.setSlot(index, child.raw)
+        if child.exists && isForFile { child.parent = node }
+    }
+
+    @inline(__always)
+    func setChildren(of node: Node, _ index: Int, _ list: NodeList) {
+        node.setSlot(index, list.raw)
+        if isForFile { for child in list { child.parent = node } }
+    }
 
     @inline(__always)
     mutating func allocate(_ kind: Kind, slots: Int, packed: UInt16) -> Node {
         let address = arena.allocate(slots &* 4)
         let header = UnsafeMutableRawPointer(bitPattern: address).unsafelyUnwrapped
-        header.storeBytes(of: UInt64(kind.raw) | UInt64(packed) << 16, as: UInt64.self)
+        header.storeBytes(of: UInt64(kind.raw) | UInt64(packed) << 16 | UInt64(flags.raw) << 32, as: UInt64.self)
         header.storeBytes(of: .max, toByteOffset: 8, as: UInt64.self)
         header.storeBytes(of: 0, toByteOffset: 16, as: UInt32.self)
         nodeCount &+= 1

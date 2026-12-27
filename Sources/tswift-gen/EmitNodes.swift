@@ -15,6 +15,7 @@ struct Layout {
     }
 
     var slotCount: Int { Layout.headerSlots + slots.count }
+    var binderSlotCount: Int { slots.filter(\.isBinderField).count }
     var listMask: Int {
         children.enumerated().reduce(0) { $1.element.storage == .list ? $0 | 1 << $1.offset : $0 }
     }
@@ -83,7 +84,8 @@ private func emitShapes(_ layouts: [Layout], _ out: inout Output) {
     out.line("switch self {", indent: 2)
     var groups: [Int: [String]] = [:]
     for layout in layouts where !(layout.children.isEmpty && layout.slots.isEmpty) {
-        let packed = layout.slotCount | layout.children.count << 8 | layout.listMask << 16
+        let packed = layout.slotCount | layout.children.count << 8 | layout.listMask << 16 | layout.binderSlotCount << 28
+        precondition(layout.children.count <= 12 && layout.binderSlotCount < 16, "NodeShape has no room for \(layout.type.name)")
         groups[packed, default: []] += layout.type.kinds
     }
     for packed in groups.keys.sorted() { out.line("case \(caseList(groups[packed]!)): \(packed)", indent: 2) }
@@ -170,7 +172,7 @@ private func emitMaker(_ layout: Layout, _ out: inout Output) {
     let takesKind = layout.type.takesKind || layout.type.kinds.isEmpty
     if takesKind { parameters.insert("_ kind: Kind", at: 0) }
     let kind = takesKind ? "kind" : "." + lowerCamel(layout.type.kinds[0])
-    let binderSlots = layout.slots.filter(\.isBinderField).count
+    let binderSlots = layout.binderSlotCount
     let made = "mutating func make\(layout.type.name)(\(parameters.joined(separator: ", "))) -> Node {"
     out.line("@inline(__always) @discardableResult", indent: 1)
     out.line(made, indent: 1)
@@ -178,8 +180,8 @@ private func emitMaker(_ layout: Layout, _ out: inout Output) {
     for (index, field) in layout.slots.enumerated() where !field.isBinderField {
         let slot = index + Layout.headerSlots
         switch field.storage {
-        case .child: out.line("node.setChild(\(slot), \(field.name))", indent: 2)
-        case .list: out.line("node.setChildren(\(slot), \(field.name))", indent: 2)
+        case .child: out.line("setChild(of: node, \(slot), \(field.name))", indent: 2)
+        case .list: out.line("setChildren(of: node, \(slot), \(field.name))", indent: 2)
         case .raw: out.line("node.setSlot(\(slot), \(field.name))", indent: 2)
         case .flags where field.mask != nil:
             out.line("node.setSlot(\(slot), \(field.name).raw & TokenFlags.\(maskName(field.mask!)).raw)", indent: 2)

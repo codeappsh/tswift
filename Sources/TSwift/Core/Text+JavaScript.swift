@@ -74,15 +74,20 @@ extension Text {
     // MARK: As source text
 
     /// How the value is written between quotes, with what cannot be there escaped.
-    func escaped(quote: UInt8) -> Text {
+    func escaped(quote: UInt8, keepsUnicode: Bool = true) -> Text {
         var result = TextBuilder()
         var index = 0
         while index < count {
             let current = decodedValue(at: index)
             let next = index + current.size
             let nextIsDigit = next < count && (0x30...0x39).contains(self[next])
-            if let escape = current.char.escape(quote: quote, nextIsDigit: nextIsDigit) {
+            if quote == UInt8(ascii: "`") && (current.char == "\n" || current.char == "$") {
+                let needsEscape = current.char == "$" && next < count && self[next] == UInt8(ascii: "{")
+                result.append(needsEscape ? "\\$" : slice(index, next).string)
+            } else if let escape = current.char.escape(quote: quote, nextIsDigit: nextIsDigit) {
                 result.append(escape)
+            } else if !keepsUnicode, current.char.value > 0x7F, let scalar = current.scalar {
+                for unit in String(scalar).utf16 { result.append(Char.unicodeEscape(Int32(unit))) }
             } else {
                 result.append(slice(index, next))
             }
@@ -97,6 +102,11 @@ extension Decoded {
 }
 
 extension Char {
+    fileprivate static func unicodeEscape(_ value: Int32) -> String {
+        let digits = String(value, radix: 16, uppercase: true)
+        return "\\u" + String(repeating: "0", count: 4 - digits.count) + digits
+    }
+
     fileprivate func escape(quote: UInt8, nextIsDigit: Bool) -> String? {
         if value == Int32(quote) { return "\\" + String(Unicode.Scalar(quote)) }
         switch value {
@@ -109,8 +119,7 @@ extension Char {
         case 0x0D: return "\\r"
         case 0x5C: return "\\\\"
         case ..<0x20, 0x85, 0x2028, 0x2029, 0xD800...0xDFFF:
-            let digits = String(value, radix: 16, uppercase: true)
-            return "\\u" + String(repeating: "0", count: 4 - digits.count) + digits
+            return Self.unicodeEscape(value)
         default: return nil
         }
     }

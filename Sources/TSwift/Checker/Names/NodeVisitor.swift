@@ -1,0 +1,40 @@
+/// Rebuilds trees: `visit` gives what to put in the place of a node, or nothing to leave it out.
+///
+/// Only what changed is made anew, and the nodes around it.
+final class NodeVisitor {
+    private let context: EmitContext
+    private let visit: (Node) -> Node
+    /// Steps in when a child is visited, or a list of children, as part of visiting their parent.
+    private let visitChild: ((Node, NodeVisitor) -> Node)?
+    private let visitChildren: ((NodeList, NodeVisitor) -> NodeList)?
+
+    init(
+        _ context: EmitContext, visitChild: ((Node, NodeVisitor) -> Node)? = nil,
+        visitChildren: ((NodeList, NodeVisitor) -> NodeList)? = nil, _ visit: @escaping (Node) -> Node
+    ) {
+        self.context = context
+        self.visitChild = visitChild
+        self.visitChildren = visitChildren
+        self.visit = visit
+    }
+
+    func visitNode(_ node: Node) -> Node { node.isNone ? .none : visit(node) }
+
+    func visitNodes(_ list: NodeList) -> NodeList {
+        if list.isNone { return .none }
+        let visited = list.map(visit)
+        if visited.elementsEqual(list) { return list }
+        return context.factory.makeList(visited.filter(\.exists), pos: list.pos, end: list.end, flags: list.flags)
+    }
+
+    func visitModifiers(_ list: NodeList) -> NodeList { visitNodes(list) }
+
+    func visitEachChild(_ node: Node) -> Node {
+        if node.isNone { return .none }
+        let copy = context.factory.clone(node)
+        copy.mapChildren(
+            node: { visitChild?($0, self) ?? visitNode($0) },
+            list: { visitChildren?($0, self) ?? visitNodes($0) })
+        return context.keep(copy, insteadOf: node)
+    }
+}

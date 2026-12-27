@@ -13,6 +13,7 @@ struct NodeList: Hashable, Sendable, Sequence {
     @inline(__always) var count: Int { Int(Heap.load(raw, 2)) }
     @inline(__always) var isEmpty: Bool { count == 0 }
     @inline(__always) var isMissing: Bool { Heap.load(raw, 3) & Self.missingBit != 0 }
+    @inline(__always) var flags: UInt32 { Heap.load(raw, 3) }
     @inline(__always) var modifierFlags: ModifierFlags { ModifierFlags(raw: Heap.load(raw, 3) & ~Self.missingBit) }
 
     @inline(__always) var pos: Int {

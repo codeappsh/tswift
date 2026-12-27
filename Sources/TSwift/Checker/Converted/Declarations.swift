@@ -2142,7 +2142,7 @@ final class Checker {
 
     init() {
         arena.initialize(to: Arena())
-        factory = NodeFactory(in: .none)
+        factory = NodeFactory(in: .none, isForFile: false)
     }
 
     deinit {
@@ -2163,6 +2163,9 @@ final class Checker {
     var conditionalConstraintDepth: UInt32 = 0
     var inlineLevel: Int = 0
     var serializationLevel: Int = 0
+    /// Made when the first type has to be written.
+    var nodeBuilder: NodeBuilder?
+    var externalModuleContainers: ExternalModuleContainerIndex?
     var currentNode: Node = .none
     var varianceTypeParameter: Type = .none
     var languageVersion: ScriptTarget = .none

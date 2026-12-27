@@ -1,0 +1,78 @@
+/// Makes nodes that are not in any file, and keeps what the printer has to know about them.
+final class EmitContext {
+    var factory = NodeFactory(in: .none, isForFile: false, flags: .synthesized)
+    private var originals: [Node: Node] = [:]
+    private var hints: [Node: Hints] = [:]
+    /// Type arguments to show in a name that cannot hold any.
+    private(set) var displayTypeArguments: [Node: NodeList] = [:]
+
+    /// How to print a node.
+    struct Hints {
+        var flags = EmitFlags.none
+        var leadingComments: [SyntheticComment] = []
+        var trailingComments: [SyntheticComment] = []
+    }
+
+    deinit { ChunkPool.shared.give(factory.arena.finish().used) }
+
+    // MARK: Where nodes come from
+
+    func original(_ node: Node) -> Node { originals[node] ?? .none }
+
+    /// Follows a node back to the one it was made from.
+    func mostOriginal(_ node: Node) -> Node {
+        var node = node
+        while let original = originals[node] { node = original }
+        return node
+    }
+
+    func setOriginal(_ node: Node, _ original: Node) { setOriginalEx(node, original, false) }
+
+    func setOriginalEx(_ node: Node, _ original: Node, _ allowOverwrite: Bool) {
+        if let existing = originals[node] {
+            precondition(allowOverwrite || existing == original, "Original node already set.")
+            originals[node] = original
+            return
+        }
+        originals[node] = original
+        if let inherited = hints[original] { hints[node] = inherited }
+        if let arguments = displayTypeArguments[original] { displayTypeArguments[node] = arguments }
+    }
+
+    // MARK: How to print them
+
+    func hints(for node: Node) -> Hints? { hints[node] }
+    func setEmitFlags(_ node: Node, _ flags: EmitFlags) { hints[node, default: Hints()].flags = flags }
+    func addEmitFlags(_ node: Node, _ flags: EmitFlags) { hints[node, default: Hints()].flags |= flags }
+    func setDisplayTypeArguments(_ node: Node, _ arguments: NodeList) { displayTypeArguments[node] = arguments }
+    func clearDisplayTypeArguments() { displayTypeArguments.removeAll() }
+
+    @discardableResult
+    func addSyntheticLeadingComment(_ node: Node, _ kind: Kind, _ text: Text, _ hasTrailingNewLine: Bool) -> Node {
+        hints[node, default: Hints()].leadingComments
+            .append(SyntheticComment(kind: kind, text: text, hasTrailingNewLine: hasTrailingNewLine))
+        return node
+    }
+
+    @discardableResult
+    func addSyntheticTrailingComment(_ node: Node, _ kind: Kind, _ text: Text, _ hasTrailingNewLine: Bool) -> Node {
+        hints[node, default: Hints()].trailingComments
+            .append(SyntheticComment(kind: kind, text: text, hasTrailingNewLine: hasTrailingNewLine))
+        return node
+    }
+}
+
+struct SyntheticComment {
+    let kind: Kind
+    let text: Text
+    let hasTrailingNewLine: Bool
+}
+
+struct EmitFlags: FlagSet {
+    var raw: UInt32
+    @inline(__always) init(raw: UInt32) { self.raw = raw }
+    static var none: Self { Self(raw: 0) }
+    static var singleLine: Self { .bit(0) }
+    static var noAsciiEscaping: Self { .bit(1) }
+    static var noIndentation: Self { .bit(2) }
+}

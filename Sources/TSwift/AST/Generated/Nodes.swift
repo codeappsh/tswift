@@ -8,65 +8,69 @@ extension Kind {
 
     private var packedShape: UInt32 {
         switch self {
-        case .debuggerStatement, .emptyStatement, .jsDocText, .jsxText, .nullKeyword, .trueKeyword, .falseKeyword, .thisKeyword, .superKeyword, .importKeyword, .notEmittedStatement, .notEmittedTypeElement, .privateIdentifier, .semicolonClassElement: 6
-        case .bigIntLiteral, .identifier, .numericLiteral, .regularExpressionLiteral, .stringLiteral: 7
-        case .noSubstitutionTemplateLiteral, .templateHead, .templateMiddle, .templateTail: 8
+        case .jsDocText, .jsxText, .privateIdentifier: 6
+        case .bigIntLiteral, .numericLiteral, .regularExpressionLiteral, .stringLiteral: 7
+        case .templateHead, .templateMiddle, .templateTail: 8
         case .arrayType, .awaitExpression, .deleteExpression, .externalModuleReference, .inferType, .jsDocNameReference, .jsDocNonNullableType, .jsDocNullableType, .jsDocOptionalType, .jsDocTypeExpression, .jsDocVariadicType, .jsxClosingElement, .literalType, .nonNullExpression, .optionalType, .parenthesizedExpression, .parenthesizedType, .partiallyEmittedExpression, .postfixUnaryExpression, .prefixUnaryExpression, .restType, .spreadElement, .typeOfExpression, .typeOperator, .voidExpression: 262
-        case .breakStatement, .computedPropertyName, .continueStatement, .decorator, .expressionStatement, .jsDocLink, .jsDocLinkCode, .jsDocLinkPlain, .jsxSpreadAttribute, .namespaceExport, .spreadAssignment, .syntheticExpression: 263
-        case .metaProperty, .namespaceImport, .returnStatement, .throwStatement: 264
+        case .jsDocLink, .jsDocLinkCode, .jsDocLinkPlain, .syntheticExpression: 263
         case .asExpression, .indexedAccessType, .jsxExpression, .satisfiesExpression, .syntheticReferenceExpression, .templateLiteralTypeSpan, .templateSpan, .typeAssertionExpression, .yieldExpression: 519
-        case .importAttribute, .jsxNamespacedName, .labeledStatement: 520
-        case .doStatement, .enumMember, .jsxAttribute, .qualifiedName, .switchStatement, .whileStatement, .withStatement: 521
-        case .catchClause, .exportSpecifier, .importClause, .importSpecifier: 522
         case .typePredicate: 776
-        case .elementAccessExpression, .ifStatement, .propertyAccessExpression, .tryStatement: 778
-        case .namedTupleMember: 1034
-        case .conditionalType: 1035
-        case .variableDeclaration: 1036
-        case .bindingElement, .forInStatement, .forOfStatement, .forStatement: 1037
-        case .conditionalExpression: 1291
         case .intersectionType, .syntaxList, .tupleType, .unionType: 65798
-        case .arrayLiteralExpression, .objectBindingPattern, .arrayBindingPattern, .heritageClause, .importAttributes, .jsDocTypeLiteral, .namedExports, .namedImports, .typeLiteral, .variableDeclarationList: 65799
-        case .defaultClause, .jsxAttributes, .missingDeclaration, .moduleBlock, .objectLiteralExpression: 65800
-        case .caseBlock: 65801
-        case .block: 65802
-        case .namespaceExportDeclaration, .variableStatement: 66057
-        case .classStaticBlockDeclaration, .sourceFile: 66060
-        case .exportAssignment: 66315
-        case .importEqualsDeclaration: 66316
-        case .exportDeclaration, .importDeclaration, .jsImportDeclaration: 66572
-        case .moduleDeclaration: 66576
-        case .propertySignature, .typeParameter: 66827
-        case .binaryExpression, .propertyAssignment, .propertyDeclaration: 66828
-        case .parameter, .shorthandPropertyAssignment: 67085
         case .jsDocDeprecatedTag, .jsDocOverrideTag, .jsDocPrivateTag, .jsDocProtectedTag, .jsDocPublicTag, .jsDocReadonlyTag, .jsDocUnknownTag, .templateLiteralType, .typeQuery, .typeReference: 131591
-        case .expressionWithTypeArguments, .templateExpression: 131592
-        case .caseClause: 131593
-        case .jsxElement, .jsxFragment, .jsxOpeningElement, .jsxSelfClosingElement: 131849
         case .jsDoc: 197127
-        case .jsDocSignature: 197385
-        case .callSignature, .constructSignature, .functionType, .indexSignature: 197387
         case .jsDocAugmentsTag, .jsDocImplementsTag, .jsDocOverloadTag, .jsDocReturnTag, .jsDocSatisfiesTag, .jsDocSeeTag, .jsDocThisTag, .jsDocThrowsTag, .jsDocTypeTag: 262920
-        case .taggedTemplateExpression: 263178
-        case .enumDeclaration: 328460
-        case .typeAliasDeclaration, .jsTypeAliasDeclaration: 328718
-        case .newExpression: 393993
-        case .constructorType: 459788
-        case .constructor: 460305
-        case .arrowFunction: 460562
         case .importType, .jsDocCallbackTag, .jsDocParameterTag, .jsDocPropertyTag, .jsDocTypedefTag: 525321
         case .jsDocTemplateTag: 787465
-        case .callExpression: 787467
-        case .getAccessor, .setAccessor: 853778
         case .jsDocImportTag: 1049866
-        case .methodSignature: 1639950
-        case .functionExpression: 1640468
-        case .functionDeclaration: 1640469
-        case .interfaceDeclaration: 1901837
-        case .classExpression: 1901839
-        case .classDeclaration: 1901840
-        case .mappedType: 2098702
-        case .methodDeclaration: 3213588
+        case .debuggerStatement, .emptyStatement, .nullKeyword, .trueKeyword, .falseKeyword, .thisKeyword, .superKeyword, .importKeyword, .notEmittedStatement, .notEmittedTypeElement, .semicolonClassElement: 268435462
+        case .identifier: 268435463
+        case .noSubstitutionTemplateLiteral: 268435464
+        case .breakStatement, .computedPropertyName, .continueStatement, .decorator, .expressionStatement, .jsxSpreadAttribute, .namespaceExport, .spreadAssignment: 268435719
+        case .importAttribute, .jsxNamespacedName, .labeledStatement: 268435976
+        case .namedTupleMember: 268436490
+        case .conditionalExpression: 268436747
+        case .arrayLiteralExpression, .objectBindingPattern, .arrayBindingPattern, .heritageClause, .importAttributes, .jsDocTypeLiteral, .namedExports, .namedImports, .typeLiteral, .variableDeclarationList: 268501255
+        case .propertySignature, .typeParameter: 268502283
+        case .expressionWithTypeArguments, .templateExpression: 268567048
+        case .jsxElement, .jsxFragment, .jsxOpeningElement, .jsxSelfClosingElement: 268567305
+        case .jsDocSignature: 268632841
+        case .taggedTemplateExpression: 268698634
+        case .newExpression: 268829449
+        case .metaProperty, .namespaceImport, .returnStatement, .throwStatement: 536871176
+        case .doStatement, .enumMember, .jsxAttribute, .qualifiedName, .switchStatement, .whileStatement, .withStatement: 536871433
+        case .elementAccessExpression, .ifStatement, .propertyAccessExpression, .tryStatement: 536871690
+        case .conditionalType: 536871947
+        case .defaultClause, .jsxAttributes, .missingDeclaration, .moduleBlock, .objectLiteralExpression: 536936712
+        case .namespaceExportDeclaration, .variableStatement: 536936969
+        case .binaryExpression, .propertyAssignment, .propertyDeclaration: 536937740
+        case .parameter, .shorthandPropertyAssignment: 536937997
+        case .caseClause: 537002505
+        case .callExpression: 537658379
+        case .catchClause, .exportSpecifier, .importClause, .importSpecifier: 805306890
+        case .variableDeclaration: 805307404
+        case .caseBlock: 805372169
+        case .exportAssignment: 805372683
+        case .exportDeclaration, .importDeclaration, .jsImportDeclaration: 805372940
+        case .callSignature, .constructSignature, .functionType, .indexSignature: 805503755
+        case .constructorType: 805766156
+        case .methodSignature: 806946318
+        case .interfaceDeclaration: 807208205
+        case .mappedType: 807405070
+        case .bindingElement, .forInStatement, .forOfStatement, .forStatement: 1073742861
+        case .block: 1073807626
+        case .importEqualsDeclaration: 1073808140
+        case .enumDeclaration: 1074070284
+        case .classStaticBlockDeclaration, .sourceFile: 1342243340
+        case .typeAliasDeclaration, .jsTypeAliasDeclaration: 1342505998
+        case .classExpression: 1344079119
+        case .constructor: 1611073041
+        case .arrowFunction: 1611073298
+        case .getAccessor, .setAccessor: 1611466514
+        case .classDeclaration: 1612514576
+        case .methodDeclaration: 1613826324
+        case .moduleDeclaration: 1879114768
+        case .functionExpression: 1880688660
+        case .functionDeclaration: 2149124117
         default: 5
         }
     }
