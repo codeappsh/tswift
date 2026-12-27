@@ -2,7 +2,8 @@ extension Checker {
     /// A type whose other fields are all empty.
     func newType(_ flags: TypeFlags, _ objectFlags: ObjectFlags, _ kind: TypeKind) -> Type {
         typeCount += 1
-        let type = Type(raw: CurrentArena.allocateZeroed(slots: kind.slotCount))
+        // The slot in front is for the identity in `Checker+RecursionIdentity`.
+        let type = Type(raw: CurrentArena.allocateZeroed(slots: kind.slotCount + 1) &+ 1)
         type.flags = flags
         type.objectFlags = objectFlags & ~(.couldContainTypeVariablesComputed | .couldContainTypeVariables | .membersResolved)
         type.id = typeCount

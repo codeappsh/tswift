@@ -1486,14 +1486,6 @@ final class ErrorOutputContainer {
     }
 }
 
-final class Relation {
-    var results: Map<TypeKey, RelationComparisonResult> = .none
-
-    init(results: Map<TypeKey, RelationComparisonResult> = .none) {
-        self.results = results
-    }
-}
-
 final class TypeDiscriminator {
     var c: Checker!
     var props: Slice<Symbol> = .none
@@ -1524,8 +1516,9 @@ final class ErrorChain {
 }
 
 final class Relater {
-    var c: Checker!
-    var relation: Relation!
+    /// Outlives this. Counting references to it on every step would cost more than some of the steps.
+    unowned(unsafe) let c: Checker
+    var relation: Relation = .none
     var errorNode: Node = .none
     var errorChain: ErrorChain!
     var relatedInfo: [Diagnostic] = .none
@@ -1541,28 +1534,11 @@ final class Relater {
     var relationCount: Int = 0
     var next: Relater!
 
-    init(c: Checker! = nil, relation: Relation! = nil, errorNode: Node = .none, errorChain: ErrorChain! = nil, relatedInfo: [Diagnostic] = .none, maybeKeys: [TypeKey] = .none, maybeKeysSet: HandleSet<TypeKey> = .none, sourceStack: Slice<Type> = .none, targetStack: Slice<Type> = .none, maybeCount: Int = 0, sourceDepth: Int = 0, targetDepth: Int = 0, expandingFlags: ExpandingFlags = .none, overflow: Bool = false, relationCount: Int = 0, next: Relater! = nil) {
-        self.c = c
-        self.relation = relation
-        self.errorNode = errorNode
-        self.errorChain = errorChain
-        self.relatedInfo = relatedInfo
-        self.maybeKeys = maybeKeys
-        self.maybeKeysSet = maybeKeysSet
-        self.sourceStack = sourceStack
-        self.targetStack = targetStack
-        self.maybeCount = maybeCount
-        self.sourceDepth = sourceDepth
-        self.targetDepth = targetDepth
-        self.expandingFlags = expandingFlags
-        self.overflow = overflow
-        self.relationCount = relationCount
-        self.next = next
-    }
+    init(c: Checker) { self.c = c }
 
     /// Ready to be used again. The lists keep their room.
     func reset(next: Relater?) {
-        (relation, errorNode, errorChain, relatedInfo) = (nil, .none, nil, [])
+        (relation, errorNode, errorChain, relatedInfo) = (.none, .none, nil, [])
         maybeKeys.removeAll(keepingCapacity: true)
         (sourceStack, targetStack) = (sourceStack.emptied, targetStack.emptied)
         (maybeCount, sourceDepth, targetDepth, relationCount) = (0, 0, 0, 0)
@@ -2315,11 +2291,11 @@ final class Checker {
     var resolvingObjectTypeStack: [ResolvingObjectType] = .none
     var reverseExpandingFlags: ExpandingFlags = .none
     var freeRelater: Relater!
-    var subtypeRelation: Relation!
-    var strictSubtypeRelation: Relation!
-    var assignableRelation: Relation!
-    var comparableRelation: Relation!
-    var identityRelation: Relation!
+    var subtypeRelation: Relation = .none
+    var strictSubtypeRelation: Relation = .none
+    var assignableRelation: Relation = .none
+    var comparableRelation: Relation = .none
+    var identityRelation: Relation = .none
     var enumRelation: Map<EnumRelationKey, RelationComparisonResult> = .none
     var getGlobalESSymbolType: (() -> Type)!
     var getGlobalBigIntType: (() -> Type)!
@@ -2385,8 +2361,6 @@ final class Checker {
     var skipDirectInferenceNodes: HandleSet<Node> = .none
     var packagesMap: Map<Text, Bool> = .none
     var activeMappers: Slice<Mapper> = .none
-    /// The types that instantiated mapped types are recognized by when they nest.
-    var recursionTargets: Map<Type, Type> = .none
     var activeTypeMappersCaches: Slice<Map<TypeKey, Type>> = .none
     /// Empty ones to use again.
     var spareTypeMapperCaches: Slice<Map<TypeKey, Type>> = .none

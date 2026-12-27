@@ -1320,7 +1320,6 @@ extension Checker {
         flowLoopCache = Map<FlowLoopKey, Type>.make()
         flowNodeReachable = Map<FlowNode, Bool>.make()
         flowNodePostSuper = Map<FlowNode, Bool>.make()
-        recursionTargets = .make()
         subtypeRelation = Relation()
         strictSubtypeRelation = Relation()
         assignableRelation = Relation()
@@ -8893,7 +8892,7 @@ extension Checker {
         return result
     }
 
-    func chooseOverload(_ s: CallState, _ relation: Relation!) -> Signature {
+    func chooseOverload(_ s: CallState, _ relation: Relation) -> Signature {
         s.candidatesForArgumentError = .none
         s.candidateForArgumentArityError = .none
         s.candidateForTypeArgumentError = .none
@@ -9125,7 +9124,7 @@ extension Checker {
         return typeArgumentTypes
     }
 
-    func isSignatureApplicable(_ node: Node, _ args: Slice<Node>, _ signature: Signature, _ relation: Relation!, _ checkMode: CheckMode, _ reportErrors: Bool, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func isSignatureApplicable(_ node: Node, _ args: Slice<Node>, _ signature: Signature, _ relation: Relation, _ checkMode: CheckMode, _ reportErrors: Bool, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         if isJsxCallLike(node) {
             return checkApplicableSignatureForJsxCallLikeElement(node, signature, relation, checkMode, reportErrors, diagnosticOutput)
         }
@@ -9200,7 +9199,7 @@ extension Checker {
         return true
     }
 
-    func maybeAddMissingAwaitInfo(_ errorNode: Node, _ source: Type, _ target: Type, _ relation: Relation!, _ reportErrors: Bool, _ diagnosticOutput: Out<[Diagnostic]>!) {
+    func maybeAddMissingAwaitInfo(_ errorNode: Node, _ source: Type, _ target: Type, _ relation: Relation, _ reportErrors: Bool, _ diagnosticOutput: Out<[Diagnostic]>!) {
         if errorNode.exists && reportErrors && diagnosticOutput != nil && !diagnosticOutput.value.isEmpty {
             // Bail if target is Promise-like---something else is wrong
             if getAwaitedTypeOfPromise(target).exists {

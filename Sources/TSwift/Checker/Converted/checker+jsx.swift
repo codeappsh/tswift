@@ -220,7 +220,7 @@ extension Checker {
         return discriminated
     }
 
-    func elaborateJsxComponents(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func elaborateJsxComponents(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         var reportedError = false
         for prop in node.properties.nodes {
             if !(prop.kind == .jsxSpreadAttribute) && !isHyphenatedJsxName(prop.name.text) {
@@ -329,7 +329,7 @@ extension Checker {
         fatalError("Unhandled case in getElaborationElementForJsxChild")
     }
 
-    func elaborateIterableOrArrayLikeTargetElementwise(_ iterator: [JsxElaborationElement], _ source: Type, _ target: Type, _ relation: Relation!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func elaborateIterableOrArrayLikeTargetElementwise(_ iterator: [JsxElaborationElement], _ source: Type, _ target: Type, _ relation: Relation, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         let tupleOrArrayLikeTargetParts = filterType(target, isArrayOrTupleLikeType)
         let nonTupleOrArrayLikeTargetParts = filterType(target, { t in !isArrayOrTupleLikeType(t) })
         // If `nonTupleOrArrayLikeTargetParts` is not `never`, then that should mean `Iterable` is defined.
@@ -501,7 +501,7 @@ extension Checker {
     // @param node a JSX opening-like element we are trying to figure its call signature
     // @param signature a candidate signature we are trying whether it is a call signature
     // @param relation a relationship to check parameter and argument type
-    func checkApplicableSignatureForJsxCallLikeElement(_ node: Node, _ signature: Signature, _ relation: Relation!, _ checkMode: CheckMode, _ reportErrors: Bool, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func checkApplicableSignatureForJsxCallLikeElement(_ node: Node, _ signature: Signature, _ relation: Relation, _ checkMode: CheckMode, _ reportErrors: Bool, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         // Stateless function components can have maximum of three arguments: "props", "context", and "updater".
         // However "context" and "updater" are implicit and can't be specify by users. Only the first parameter, props,
         // can be specified by users through attributes property.

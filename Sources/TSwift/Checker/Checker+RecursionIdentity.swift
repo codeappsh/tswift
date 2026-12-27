@@ -1,16 +1,60 @@
 /// Tells when types are instances of one type nested in itself, which could go on for ever.
+///
+/// The question comes up for every pair of types that are compared, against all types they are nested in. So
+/// each type keeps its identity in the slot in front of its record.
+extension Type {
+    fileprivate var knownIdentity: UInt32 {
+        @inline(__always) get { Heap.load(raw &- 1, 0) }
+        nonmutating set { Heap.store(raw &- 1, 0, newValue) }
+    }
+}
+
 extension Checker {
-    func hasMatchingRecursionIdentity(_ t: Type, _ identity: Entity) -> Bool {
-        let target = getRecursionIdentityTarget(t)
-        if target.flags.has(.intersection) {
-            for t in target.types {
-                if hasMatchingRecursionIdentity(t, identity) {
-                    return true
-                }
-            }
-            return false
+    /// Stands for the identities of all parts of an intersection. No record is there.
+    private static var severalIdentities: UInt32 { 1 }
+
+    /// Whether `maxDepth` types with the identity of `t` are on the stack, each newer than the one before.
+    func isDeeplyNestedType(_ t: Type, _ stack: Slice<Type>, _ maxDepth: Int) -> Bool {
+        if stack.count < maxDepth { return false }
+        let identity = identity(of: t)
+        if identity == Self.severalIdentities {
+            return getRecursionIdentityTarget(t).types.some { isDeeplyNestedType($0, stack, maxDepth) }
         }
-        return getRecursionIdentityFromTarget(target) == identity
+        var (count, lastID) = (0, 0)
+        for other in stack where hasIdentity(other, identity) {
+            // Newer types have higher numbers. Older ones were not made by the nesting.
+            if other.id >= lastID {
+                count += 1
+                if count >= maxDepth { return true }
+            }
+            lastID = other.id
+        }
+        return false
+    }
+
+    @inline(__always)
+    private func identity(of t: Type) -> UInt32 {
+        let known = t.knownIdentity
+        return known != 0 ? known : findIdentity(of: t)
+    }
+
+    @inline(never)
+    private func findIdentity(of t: Type) -> UInt32 {
+        let target = getRecursionIdentityTarget(t)
+        let identity = target.flags.has(.intersection) ? Self.severalIdentities : getRecursionIdentityFromTarget(target).raw
+        t.knownIdentity = identity
+        return identity
+    }
+
+    @inline(__always)
+    private func hasIdentity(_ t: Type, _ identity: UInt32) -> Bool {
+        let own = self.identity(of: t)
+        return own == identity || own == Self.severalIdentities && hasPart(t, withIdentity: identity)
+    }
+
+    @inline(never)
+    private func hasPart(_ t: Type, withIdentity identity: UInt32) -> Bool {
+        getRecursionIdentityTarget(t).types.some { hasIdentity($0, identity) }
     }
 
     func getRecursionIdentity(_ t: Type) -> Entity {
@@ -28,13 +72,9 @@ extension Checker {
             return getRecursionIdentityTarget(t.objectType)
         }
         if t.objectFlags & .instantiatedMapped == .instantiatedMapped {
-            let known = recursionTargets[t]
-            if known.exists { return known }
             let target = getModifiersTypeFromMappedType(t)
             let hasSymbol = target.exists && (target.symbol.exists || target.flags.has(.intersection) && target.types.some({ t in t.symbol.exists }))
-            let result = hasSymbol ? getRecursionIdentityTarget(target) : t
-            recursionTargets[t] = result
-            return result
+            return hasSymbol ? getRecursionIdentityTarget(target) : t
         }
         return t
     }

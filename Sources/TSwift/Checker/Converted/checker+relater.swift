@@ -1,20 +1,3 @@
-extension Relation {
-    func get(_ key: TypeKey) -> RelationComparisonResult {
-        return results[key]
-    }
-
-    func set(_ key: TypeKey, _ result: RelationComparisonResult) {
-        if results.isNone {
-            results = Map<TypeKey, RelationComparisonResult>.make()
-        }
-        results[key] = result
-    }
-
-    func size() -> Int {
-        return results.count
-    }
-}
-
 extension Checker {
     func isTypeIdenticalTo(_ source: Type, _ target: Type) -> Bool {
         return isTypeRelatedTo(source, target, identityRelation)
@@ -68,7 +51,7 @@ extension Checker {
         return isTypeComparableTo(type1, type2) || isTypeComparableTo(type2, type1)
     }
 
-    func isTypeRelatedTo(_ source: Type, _ target: Type, _ relation: Relation!) -> Bool {
+    func isTypeRelatedTo(_ source: Type, _ target: Type, _ relation: Relation) -> Bool {
         var source = source
         var target = target
         if isFreshLiteralType(source) {
@@ -80,8 +63,8 @@ extension Checker {
         if source == target {
             return true
         }
-        if relation !== identityRelation {
-            if relation === comparableRelation && !target.flags.has(.never) && isSimpleTypeRelatedTo(target, source, relation, nil) || isSimpleTypeRelatedTo(source, target, relation, nil) {
+        if relation != identityRelation {
+            if relation == comparableRelation && !target.flags.has(.never) && isSimpleTypeRelatedTo(target, source, relation, nil) || isSimpleTypeRelatedTo(source, target, relation, nil) {
                 return true
             }
         } else if !(source.flags | target.flags).has(.unionOrIntersection | .indexedAccess | .conditional | .substitution) {
@@ -94,7 +77,7 @@ extension Checker {
             }
         }
         if source.flags.has(.object) && target.flags.has(.object) {
-            let (id, _) = getRelationKey(source, target, .none, relation === identityRelation, false)
+            let (id, _) = getRelationKey(source, target, .none, relation == identityRelation, false)
             let related = relation.get(id)
             if related != .none {
                 // Propagate the reliability flags recorded with the cached result so that variance measurement
@@ -111,14 +94,14 @@ extension Checker {
 
     // isSimpleTypeRelatedTo is small enough to be inlined into callers, so relating two structured or instantiable
     // types when the target isn't a union, by far the most common case, fails without a function call.
-    func isSimpleTypeRelatedTo(_ source: Type, _ target: Type, _ relation: Relation!, _ errorReporter: ((Message?, [LiteralValue]) -> Void)?) -> Bool {
+    func isSimpleTypeRelatedTo(_ source: Type, _ target: Type, _ relation: Relation, _ errorReporter: ((Message?, [LiteralValue]) -> Void)?) -> Bool {
         if (source.flags & ~.structuredOrInstantiable | target.flags & ~(.structuredOrInstantiable & ~.union)).isEmpty {
             return false
         }
         return isSimpleTypeRelatedToWorker(source, target, relation, errorReporter)
     }
 
-    func isSimpleTypeRelatedToWorker(_ source: Type, _ target: Type, _ relation: Relation!, _ errorReporter: ((Message?, [LiteralValue]) -> Void)?) -> Bool {
+    func isSimpleTypeRelatedToWorker(_ source: Type, _ target: Type, _ relation: Relation, _ errorReporter: ((Message?, [LiteralValue]) -> Void)?) -> Bool {
         let s = source.flags
         let t = target.flags
         // The following two shortcuts produce the same results as the full set of checks below.
@@ -128,12 +111,12 @@ extension Checker {
         }
         // Two structured or instantiable types: only the unknown-like union check can apply.
         if ((s | t) & ~.structuredOrInstantiable).isEmpty {
-            return t.has(.union) && (relation === assignableRelation || relation === comparableRelation) && isUnknownLikeUnionType(target)
+            return t.has(.union) && (relation == assignableRelation || relation == comparableRelation) && isUnknownLikeUnionType(target)
         }
         if t.has(.any) || s.has(.never) || source == wildcardType {
             return true
         }
-        if t.has(.unknown) && !(relation === strictSubtypeRelation && s.has(.any)) {
+        if t.has(.unknown) && !(relation == strictSubtypeRelation && s.has(.any)) {
             return true
         }
         if t.has(.never) {
@@ -179,10 +162,10 @@ extension Checker {
         if s.has(.null) && (!strictNullChecks && !t.has(.unionOrIntersection) || t.has(.null)) {
             return true
         }
-        if s.has(.object) && t.has(.nonPrimitive) && !(relation === strictSubtypeRelation && isEmptyAnonymousObjectType(source) && !source.objectFlags.has(.freshLiteral)) {
+        if s.has(.object) && t.has(.nonPrimitive) && !(relation == strictSubtypeRelation && isEmptyAnonymousObjectType(source) && !source.objectFlags.has(.freshLiteral)) {
             return true
         }
-        if relation === assignableRelation || relation === comparableRelation {
+        if relation == assignableRelation || relation == comparableRelation {
             if s.has(.any) {
                 return true
             }
@@ -276,7 +259,7 @@ extension Checker {
         return checkTypeRelatedToEx(source, target, comparableRelation, errorNode, headMessage, nil)
     }
 
-    func checkTypeRelatedTo(_ source: Type, _ target: Type, _ relation: Relation!, _ errorNode: Node) -> Bool {
+    func checkTypeRelatedTo(_ source: Type, _ target: Type, _ relation: Relation, _ errorNode: Node) -> Bool {
         return checkTypeRelatedToEx(source, target, relation, errorNode, nil, nil)
     }
 
@@ -284,7 +267,7 @@ extension Checker {
     // reported to the checker's diagnostic collection or through diagnosticOutput when non-nil. Callers can assume that
     // this function only reports zero or one error to diagnosticOutput (unlike checkTypeRelatedToAndOptionallyElaborate).
     @discardableResult
-    func checkTypeRelatedToEx(_ source: Type, _ target: Type, _ relation: Relation!, _ errorNode: Node, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func checkTypeRelatedToEx(_ source: Type, _ target: Type, _ relation: Relation, _ errorNode: Node, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         var errorNode = errorNode
         let r: Relater! = getRelater()
         r.relation = relation
@@ -293,7 +276,7 @@ extension Checker {
         let result = r.isRelatedToEx(source, target, .both, errorNode.exists, headMessage, .none)
         if r.overflow {
             // Record this relation as having failed such that we don't attempt the overflowing operation again.
-            let (id, _) = getRelationKey(source, target, .none, relation === identityRelation, false)
+            let (id, _) = getRelationKey(source, target, .none, relation == identityRelation, false)
             relation.set(id, .failed | .complexityOverflow)
             if errorNode.isNone {
                 errorNode = currentNode
@@ -332,7 +315,7 @@ extension Checker {
         return checkTypeRelatedToAndOptionallyElaborate(source, target, assignableRelation, errorNode, expr, headMessage, diagnosticOutput)
     }
 
-    func checkTypeRelatedToAndOptionallyElaborate(_ source: Type, _ target: Type, _ relation: Relation!, _ errorNode: Node, _ expr: Node, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func checkTypeRelatedToAndOptionallyElaborate(_ source: Type, _ target: Type, _ relation: Relation, _ errorNode: Node, _ expr: Node, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         if isTypeRelatedTo(source, target, relation) {
             return true
         }
@@ -342,7 +325,7 @@ extension Checker {
         return false
     }
 
-    func elaborateError(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation!, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func elaborateError(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         if node.isNone || isOrHasGenericConditional(target) {
             return false
         }
@@ -385,7 +368,7 @@ extension Checker {
         return t.flags.has(.conditional) || (t.flags.has(.intersection) && t.types.some(isOrHasGenericConditional))
     }
 
-    func elaborateDidYouMeanToCallOrConstruct(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation!, _ kind: SignatureKind, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func elaborateDidYouMeanToCallOrConstruct(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation, _ kind: SignatureKind, _ headMessage: Message!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         if getSignaturesOfType(source, kind).some({ (s: Signature) -> Bool in
             let returnType = getReturnTypeOfSignature(s)
             return !returnType.flags.has(.any | .never) && checkTypeRelatedTo(returnType, target, relation, .none)
@@ -401,7 +384,7 @@ extension Checker {
         return false
     }
 
-    func elaborateObjectLiteral(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func elaborateObjectLiteral(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         if target.flags.has(.primitive | .never) {
             return false
         }
@@ -427,7 +410,7 @@ extension Checker {
         return reportedError
     }
 
-    func elaborateArrayLiteral(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func elaborateArrayLiteral(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         var source = source
         if target.flags.has(.primitive | .never) {
             return false
@@ -452,7 +435,7 @@ extension Checker {
         return reportedError
     }
 
-    func elaborateElement(_ source: Type, _ target: Type, _ relation: Relation!, _ prop: Node, _ next: Node, _ nameType: Type, _ errorMessage: Message!, _ diagnosticFactory: ((Node) -> Diagnostic?)?, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func elaborateElement(_ source: Type, _ target: Type, _ relation: Relation, _ prop: Node, _ next: Node, _ nameType: Type, _ errorMessage: Message!, _ diagnosticFactory: ((Node) -> Diagnostic?)?, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         var targetPropType = getBestMatchIndexedAccessTypeOrUndefined(source, target, nameType)
         if targetPropType.isNone || targetPropType.flags.has(.indexedAccess) {
             // Don't elaborate on indexes on generic variables
@@ -547,7 +530,7 @@ extension Checker {
         return result
     }
 
-    func elaborateArrowFunction(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func elaborateArrowFunction(_ node: Node, _ source: Type, _ target: Type, _ relation: Relation, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         // Don't elaborate blocks or functions with annotated parameter types
         if node.body.kind == .block || node.parameters.nodes.some(hasType) {
             return false
@@ -657,37 +640,6 @@ extension Checker {
     // It is possible, though highly unlikely, for the deeply nested check to be true in a situation where a chain of
     // instantiations is not infinitely expanding. Effectively, we will generate a false positive when two types are
     // structurally equal to at least maxDepth levels, but unequal at some level beyond that.
-    func isDeeplyNestedType(_ t: Type, _ stack: Slice<Type>, _ maxDepth: Int) -> Bool {
-        if stack.count >= maxDepth {
-            let target = getRecursionIdentityTarget(t)
-            if target.flags.has(.intersection) {
-                for t in target.types {
-                    if isDeeplyNestedType(t, stack, maxDepth) {
-                        return true
-                    }
-                }
-            } else {
-                let identity = getRecursionIdentityFromTarget(target)
-                var count = 0
-                var lastTypeId = 0
-                for t in stack {
-                    if hasMatchingRecursionIdentity(t, identity) {
-                        // We only count occurrences with a higher type id than the previous occurrence, since higher
-                        // type ids are an indicator of newer instantiations caused by recursion.
-                        if t.id >= lastTypeId {
-                            count += 1
-                            if count >= maxDepth {
-                                return true
-                            }
-                        }
-                        lastTypeId = t.id
-                    }
-                }
-            }
-        }
-        return false
-    }
-
     func getBestMatchingType(_ source: Type, _ target: Type, _ isRelatedTo: @escaping (Type, Type) -> Ternary) -> Type {
         if case let t = findMatchingDiscriminantType(source, target, isRelatedTo), t.exists {
             return t
@@ -2111,7 +2063,7 @@ extension Checker {
     // template literal type target, using only the literal text spans of both types. It must
     // return true only when isTypeMatchedByTemplateLiteralType(source, target) would return false
     // and no other branch of the relation could succeed.
-    func isDefinitelyNotRelatedToTemplateLiteral(_ source: Type, _ target: Type, _ relation: Relation!) -> Bool {
+    func isDefinitelyNotRelatedToTemplateLiteral(_ source: Type, _ target: Type, _ relation: Relation) -> Bool {
         let targetTexts = target.texts
         let last = targetTexts.count - 1
         let targetStart = targetTexts[0]
@@ -2137,7 +2089,7 @@ extension Checker {
             return false
         } else if source.flags.has(.templateLiteral) {
             let s = source
-            if relation === comparableRelation {
+            if relation == comparableRelation {
                 return templateLiteralTypesDefinitelyUnrelated(s, target)
             }
             let sourceStart = s.texts[0]
@@ -2625,7 +2577,7 @@ extension Relater {
         // Before normalization: if `source` is type an object type, and `target` is primitive,
         // skip all the checks we don't need and just return `isSimpleTypeRelatedTo` result
         if originalSource.flags.has(.object) && originalTarget.flags.has(.primitive) {
-            if relation === c.comparableRelation && !originalTarget.flags.has(.never) && c.isSimpleTypeRelatedTo(originalTarget, originalSource, relation, nil) || c.isSimpleTypeRelatedTo(originalSource, originalTarget, relation, reportErrors ? reportError : nil) {
+            if relation == c.comparableRelation && !originalTarget.flags.has(.never) && c.isSimpleTypeRelatedTo(originalTarget, originalSource, relation, nil) || c.isSimpleTypeRelatedTo(originalSource, originalTarget, relation, reportErrors ? reportError : nil) {
                 return .true
             }
             if reportErrors {
@@ -2633,7 +2585,7 @@ extension Relater {
             }
             return .false
         }
-        if originalTarget.flags.has(.templateLiteral) && relation !== c.identityRelation && c.isDefinitelyNotRelatedToTemplateLiteral(originalSource, originalTarget, relation) {
+        if originalTarget.flags.has(.templateLiteral) && relation != c.identityRelation && c.isDefinitelyNotRelatedToTemplateLiteral(originalSource, originalTarget, relation) {
             if reportErrors {
                 let source = c.getNormalizedType(originalSource, false)
                 reportErrorResults(originalSource, originalTarget, source, originalTarget, headMessage)
@@ -2649,7 +2601,7 @@ extension Relater {
         if source == target {
             return .true
         }
-        if relation === c.identityRelation {
+        if relation == c.identityRelation {
             if source.flags != target.flags {
                 return .false
             }
@@ -2683,7 +2635,7 @@ extension Relater {
                 }
             }
         }
-        if relation === c.comparableRelation && !target.flags.has(.never) && c.isSimpleTypeRelatedTo(target, source, relation, nil) || c.isSimpleTypeRelatedTo(source, target, relation, reportErrors ? reportError : nil) {
+        if relation == c.comparableRelation && !target.flags.has(.never) && c.isSimpleTypeRelatedTo(target, source, relation, nil) || c.isSimpleTypeRelatedTo(source, target, relation, reportErrors ? reportError : nil) {
             return .true
         }
         if source.flags.has(.structuredOrInstantiable) || target.flags.has(.structuredOrInstantiable) {
@@ -2696,7 +2648,7 @@ extension Relater {
                     return .false
                 }
             }
-            let isPerformingCommonPropertyChecks = (relation !== c.comparableRelation || isUnitType(source)) && !intersectionState.has(.target) && source.flags.has(.primitive | .object | .intersection) && source != c.globalObjectType && target.flags.has(.object | .intersection) && c.isWeakType(target) && (!c.getPropertiesOfType(source).isEmpty || c.typeHasCallOrConstructSignatures(source))
+            let isPerformingCommonPropertyChecks = (relation != c.comparableRelation || isUnitType(source)) && !intersectionState.has(.target) && source.flags.has(.primitive | .object | .intersection) && source != c.globalObjectType && target.flags.has(.object | .intersection) && c.isWeakType(target) && (!c.getPropertiesOfType(source).isEmpty || c.typeHasCallOrConstructSignatures(source))
             let isComparingJsxAttributes = source.objectFlags.has(.jsxAttributes)
             if isPerformingCommonPropertyChecks && !c.hasCommonProperties(source, target, isComparingJsxAttributes) {
                 if reportErrors {
@@ -2735,7 +2687,7 @@ extension Relater {
             return false
         }
         let isComparingJsxAttributes = source.objectFlags.has(.jsxAttributes)
-        if (relation === c.assignableRelation || relation === c.comparableRelation) && (c.isTypeSubsetOf(c.globalObjectType, target) || (!isComparingJsxAttributes && c.isEmptyObjectType(target))) {
+        if (relation == c.assignableRelation || relation == c.comparableRelation) && (c.isTypeSubsetOf(c.globalObjectType, target) || (!isComparingJsxAttributes && c.isEmptyObjectType(target))) {
             return false
         }
         var reducedTarget = target
@@ -2831,7 +2783,7 @@ extension Relater {
                     return .true
                 }
             }
-            if relation === c.comparableRelation {
+            if relation == c.comparableRelation {
                 return someTypeRelatedToType(source, target, reportErrors && !source.flags.has(.primitive), intersectionState)
             }
             return eachTypeRelatedToType(source, target, reportErrors && !source.flags.has(.primitive), intersectionState)
@@ -2847,7 +2799,7 @@ extension Relater {
         // intersection may further constrain the constraints of the non-primitive types. For example, given a type
         // parameter 'T extends 1 | 2', the intersection 'T & 1' should be reduced to '1' such that it doesn't
         // appear to be comparable to '2'.
-        if relation === c.comparableRelation && target.flags.has(.primitive) {
+        if relation == c.comparableRelation && target.flags.has(.primitive) {
             let constraints = source.types.sameMapped({ (t: Type) -> Type in
                 if t.flags.has(.instantiable) {
                     let constraint = c.getBaseConstraintOfType(t)
@@ -2938,7 +2890,7 @@ extension Relater {
             if containsType(targetTypes, source) {
                 return .true
             }
-            if relation !== c.comparableRelation && target.objectFlags.has(.primitiveUnion) && !source.flags.has(.enumLiteral) && (source.flags.has(.stringLiteral | .booleanLiteral | .bigIntLiteral) || (relation === c.subtypeRelation || relation === c.strictSubtypeRelation) && source.flags.has(.numberLiteral)) {
+            if relation != c.comparableRelation && target.objectFlags.has(.primitiveUnion) && !source.flags.has(.enumLiteral) && (source.flags.has(.stringLiteral | .booleanLiteral | .bigIntLiteral) || (relation == c.subtypeRelation || relation == c.strictSubtypeRelation) && source.flags.has(.numberLiteral)) {
                 // When relating a literal type to a union of primitive types, we know the relation is false unless
                 // the union contains the base primitive type or the literal type in one of its fresh/regular forms.
                 // We exclude numeric literals for non-subtype relations because numeric literals are assignable to
@@ -3025,7 +2977,7 @@ extension Relater {
             // important to have well-defined behavior even in cases that shouldn't normally occur.
             return .false
         }
-        let (id, constrained) = getRelationKey(source, target, intersectionState, relation === c.identityRelation, false)
+        let (id, constrained) = getRelationKey(source, target, intersectionState, relation == c.identityRelation, false)
         if case let entry = relation.get(id), entry != .none {
             if reportErrors && entry.has(.failed) && !entry.has(.overflow) {
                 // We are elaborating errors and the cached result is a failure not due to a comparison overflow,
@@ -3053,7 +3005,7 @@ extension Relater {
         // type parameters. For such keys we also check against the key we would have gotten if all type parameters
         // were unconstrained.
         if constrained {
-            let (broadestEquivalentId, _) = getRelationKey(source, target, intersectionState, relation === c.identityRelation, true)
+            let (broadestEquivalentId, _) = getRelationKey(source, target, intersectionState, relation == c.identityRelation, true)
             if maybeKeysSet.contains(broadestEquivalentId) {
                 return .maybe
             }
@@ -3145,7 +3097,7 @@ extension Relater {
     func structuredTypeRelatedTo(_ source: Type, _ target: Type, _ reportErrors: Bool, _ intersectionState: IntersectionState) -> Ternary {
         let saveErrorState = getErrorState()
         var result = structuredTypeRelatedToWorker(source, target, reportErrors, intersectionState)
-        if relation !== c.identityRelation {
+        if relation != c.identityRelation {
             // The combined constraint of an intersection type is the intersection of the constraints of
             // the constituents. When an intersection type contains instantiable types with union type
             // constraints, there are situations where we need to examine the combined constraint. One is
@@ -3209,7 +3161,7 @@ extension Relater {
 
     // relateVariances relates type arguments according to the given variances. The boolean result
     // reports whether the returned Ternary is final; otherwise a structural comparison should follow.
-    func relateVariances(_ sourceTypeArguments: Slice<Type>, _ targetTypeArguments: Slice<Type>, _ variances: Slice<VarianceFlags>, _ reportErrors: Bool, _ intersectionState: IntersectionState, _ saveErrorState: ErrorState, _ varianceCheckFailed: Out<Bool>!, _ originalErrorChain: Out<ErrorChain?>!) -> (Ternary, Bool) {
+    func relateVariances(_ sourceTypeArguments: Slice<Type>, _ targetTypeArguments: Slice<Type>, _ variances: Slice<VarianceFlags>, _ reportErrors: Bool, _ intersectionState: IntersectionState, _ saveErrorState: ErrorState, _ varianceCheckFailed: inout Bool, _ originalErrorChain: inout ErrorChain?) -> (Ternary, Bool) {
         if case let result = typeArgumentsRelatedTo(sourceTypeArguments, targetTypeArguments, variances, reportErrors, intersectionState), result != .false {
             return (result, true)
         }
@@ -3218,12 +3170,12 @@ extension Relater {
             // have to allow a structural fallback check
             // We elide the variance-based error elaborations, since those might not be too helpful, since we'll potentially
             // be assuming identity of the type parameter.
-            originalErrorChain.value = nil
+            originalErrorChain = nil
             restoreErrorState(saveErrorState)
             return (.false, false)
         }
         let allowStructuralFallback = c.hasCovariantVoidArgument(targetTypeArguments, variances)
-        varianceCheckFailed.value = !allowStructuralFallback
+        varianceCheckFailed = !allowStructuralFallback
         // The type arguments did not relate appropriately, but it may be because we have no variance
         // information (in which case typeArgumentsRelatedTo defaulted to covariance for all type
         // arguments). It might also be the case that the target type has a 'void' type argument for
@@ -3240,13 +3192,13 @@ extension Relater {
             // reveal the reason).
             // We can switch on `reportErrors` here, since varianceCheckFailed guarantees we return `False`,
             // we can return `False` early here to skip calculating the structural error message we don't need.
-            if varianceCheckFailed.value && !(reportErrors && variances.some({ v in (v & .varianceMask) == .invariant })) {
+            if varianceCheckFailed && !(reportErrors && variances.some({ v in (v & .varianceMask) == .invariant })) {
                 return (.false, true)
             }
             // We remember the original error information so we can restore it in case the structural
             // comparison unexpectedly succeeds. This can happen when the structural comparison result
             // is a Ternary.Maybe for example caused by the recursion depth limiter.
-            originalErrorChain.value = errorChain
+            originalErrorChain = errorChain
             restoreErrorState(saveErrorState)
         }
         return (.false, false)
@@ -3255,10 +3207,10 @@ extension Relater {
     func structuredTypeRelatedToWorker(_ source: Type, _ target: Type, _ reportErrors: Bool, _ intersectionState: IntersectionState) -> Ternary {
         var source = source
         var result = Ternary.false
-        let varianceCheckFailed = Out<Bool>(false)
-        let originalErrorChain = Out<ErrorChain?>(nil)
+        var varianceCheckFailed = false
+        var originalErrorChain: ErrorChain?
         let saveErrorState = getErrorState()
-        if relation === c.identityRelation {
+        if relation == c.identityRelation {
             // We've already checked that source.flags and target.flags are identical
             if source.flags.has(.unionOrIntersection) {
                 var result = eachTypeRelatedToSomeType(source, target)
@@ -3350,7 +3302,7 @@ extension Relater {
             let nodeIsInJsFile = source.alias.symbol.valueDeclaration.isInJavaScriptFile
             let sourceTypes = c.fillMissingTypeArguments(source.alias.typeArguments, params, minParams, nodeIsInJsFile)
             let targetTypes = c.fillMissingTypeArguments(target.alias.typeArguments, params, minParams, nodeIsInJsFile)
-            let (varianceResult, ok) = relateVariances(sourceTypes, targetTypes, variances, reportErrors, intersectionState, saveErrorState, varianceCheckFailed, originalErrorChain)
+            let (varianceResult, ok) = relateVariances(sourceTypes, targetTypes, variances, reportErrors, intersectionState, saveErrorState, &varianceCheckFailed, &originalErrorChain)
             if ok {
                 return varianceResult
             }
@@ -3381,7 +3333,7 @@ extension Relater {
                     }
                 }
             }
-            if relation === c.comparableRelation && source.flags.has(.typeParameter) {
+            if relation == c.comparableRelation && source.flags.has(.typeParameter) {
                 // This is a carve-out in comparability to essentially forbid comparing a type parameter with another type parameter
                 // unless one extends the other. (Remember: comparability is mostly bidirectional!)
                 if case let constraint = c.getConstraintOfTypeParameter(source), constraint.exists, someType(constraint, { c in c.flags.has(.typeParameter) }) {
@@ -3401,12 +3353,12 @@ extension Relater {
                     return result
                 }
                 if reportErrors {
-                    originalErrorChain.value = errorChain
+                    originalErrorChain = errorChain
                 }
             }
             // A type S is related to a type T[K] if S is related to C, where C is the base
             // constraint of T[K] for writing.
-            if relation === c.assignableRelation || relation === c.comparableRelation {
+            if relation == c.assignableRelation || relation == c.comparableRelation {
                 let objectType = target.objectType
                 let indexType = target.indexType
                 let baseObjectType = c.getBaseConstraintOrType(objectType)
@@ -3415,7 +3367,7 @@ extension Relater {
                     let accessFlags: AccessFlags = AccessFlags.writing | (baseObjectType != objectType ? .noIndexSignatures : .none)
                     let constraint = c.getIndexedAccessTypeOrUndefined(baseObjectType, baseIndexType, accessFlags, .none, .none)
                     if constraint.exists {
-                        if reportErrors && originalErrorChain.value != nil {
+                        if reportErrors && originalErrorChain != nil {
                             // create a new chain for the constraint error
                             restoreErrorState(saveErrorState)
                         }
@@ -3424,16 +3376,16 @@ extension Relater {
                             return result
                         }
                         // prefer the shorter chain of the constraint comparison chain, and the direct comparison chain
-                        if reportErrors && originalErrorChain.value != nil && errorChain != nil {
-                            if chainDepth(originalErrorChain.value) <= chainDepth(errorChain) {
-                                errorChain = originalErrorChain.value
+                        if reportErrors && originalErrorChain != nil && errorChain != nil {
+                            if chainDepth(originalErrorChain) <= chainDepth(errorChain) {
+                                errorChain = originalErrorChain
                             }
                         }
                     }
                 }
             }
             if reportErrors {
-                originalErrorChain.value = nil
+                originalErrorChain = nil
             }
         } else if target.flags.has(.index) {
             let targetType = target.target
@@ -3520,7 +3472,7 @@ extension Relater {
             }
         } else if target.flags.has(.templateLiteral) {
             if source.flags.has(.templateLiteral) {
-                if relation === c.comparableRelation {
+                if relation == c.comparableRelation {
                     if c.templateLiteralTypesDefinitelyUnrelated(source, target) {
                         return .false
                     }
@@ -3539,7 +3491,7 @@ extension Relater {
                     return .true
                 }
             }
-        } else if c.isGenericMappedType(target) && relation !== c.identityRelation {
+        } else if c.isGenericMappedType(target) && relation != c.identityRelation {
             // Check if source type `S` is related to target type `{ [P in Q]: T }` or `{ [P in Q as R]: T}`.
             let keysRemapped = target.declaration.nameType.exists
             let templateType = c.getTemplateTypeFromMappedType(target)
@@ -3604,7 +3556,7 @@ extension Relater {
                             }
                         }
                     }
-                    originalErrorChain.value = errorChain
+                    originalErrorChain = errorChain
                     restoreErrorState(saveErrorState)
                 }
             }
@@ -3751,7 +3703,7 @@ extension Relater {
             }
         } else {
             // An empty object type is related to any mapped type that includes a '?' modifier.
-            if relation !== c.subtypeRelation && relation !== c.strictSubtypeRelation && isPartialMappedType(target) && c.isEmptyObjectType(source) {
+            if relation != c.subtypeRelation && relation != c.strictSubtypeRelation && isPartialMappedType(target) && c.isEmptyObjectType(source) {
                 return .true
             }
             if c.isGenericMappedType(target) {
@@ -3764,7 +3716,7 @@ extension Relater {
                 return .false
             }
             let sourceIsPrimitive = source.flags.has(.primitive)
-            if relation !== c.identityRelation {
+            if relation != c.identityRelation {
                 source = c.getApparentType(source)
             } else if c.isGenericMappedType(source) {
                 return .false
@@ -3785,12 +3737,12 @@ extension Relater {
                 if variances.isEmpty {
                     return .unknown
                 }
-                let (varianceResult, ok) = relateVariances(c.getTypeArguments(source), c.getTypeArguments(target), variances, reportErrors, intersectionState, saveErrorState, varianceCheckFailed, originalErrorChain)
+                let (varianceResult, ok) = relateVariances(c.getTypeArguments(source), c.getTypeArguments(target), variances, reportErrors, intersectionState, saveErrorState, &varianceCheckFailed, &originalErrorChain)
                 if ok {
                     return varianceResult
                 }
             } else if c.isArrayType(target) && (c.isReadonlyArrayType(target) && everyType(source, c.isArrayOrTupleType) || everyType(source, isMutableTupleType)) {
-                if relation !== c.identityRelation {
+                if relation != c.identityRelation {
                     return isRelatedTo(c.getIndexTypeOfTypeEx(source, c.numberType, c.anyType), c.getIndexTypeOfTypeEx(target, c.numberType, c.anyType), .both, reportErrors)
                 }
                 // By flags alone, we know that the `target` is a readonly array while the source is a normal array or tuple
@@ -3801,7 +3753,7 @@ extension Relater {
                 if constraint != source {
                     return isRelatedTo(constraint, target, .source, reportErrors)
                 }
-            } else if (relation === c.subtypeRelation || relation === c.strictSubtypeRelation) && c.isEmptyObjectType(target) && target.objectFlags.has(.freshLiteral) && !c.isEmptyObjectType(source) {
+            } else if (relation == c.subtypeRelation || relation == c.strictSubtypeRelation) && c.isEmptyObjectType(target) && target.objectFlags.has(.freshLiteral) && !c.isEmptyObjectType(source) {
                 return .false
             }
             // Even if relationship doesn't hold for unions, intersections, or generic type references,
@@ -3823,11 +3775,11 @@ extension Relater {
                     }
                 }
                 if result != .false {
-                    if !varianceCheckFailed.value {
+                    if !varianceCheckFailed {
                         return result
                     }
-                    if originalErrorChain.value != nil {
-                        errorChain = originalErrorChain.value
+                    if originalErrorChain != nil {
+                        errorChain = originalErrorChain
                     } else if errorChain == nil {
                         errorChain = saveErrorState.errorChain
                     }
@@ -3852,7 +3804,7 @@ extension Relater {
     }
 
     func typeArgumentsRelatedTo(_ sources: Slice<Type>, _ targets: Slice<Type>, _ variances: Slice<VarianceFlags>, _ reportErrors: Bool, _ intersectionState: IntersectionState) -> Ternary {
-        if sources.count != targets.count && relation === c.identityRelation {
+        if sources.count != targets.count && relation == c.identityRelation {
             return .false
         }
         let length = min(sources.count, targets.count)
@@ -3875,7 +3827,7 @@ extension Relater {
                     // Even an `Unmeasurable` variance works out without a structural check if the source and target are _identical_.
                     // We can't simply assume invariance, because `Unmeasurable` marks nonlinear relations, for example, a relation tainted by
                     // the `-?` modifier in a mapped type (where, no matter how the inputs are related, the outputs still might not be)
-                    if relation === c.identityRelation {
+                    if relation == c.identityRelation {
                         related = isRelatedTo(s, t, .both, false)
                     } else {
                         related = c.compareTypesIdentical(s, t)
@@ -3921,7 +3873,7 @@ extension Relater {
     // related to Y, where X' is an instantiation of X in which P is replaced with Q. Notice
     // that S and T are contra-variant whereas X and Y are co-variant.
     func mappedTypeRelatedTo(_ source: Type, _ target: Type, _ reportErrors: Bool) -> Ternary {
-        let modifiersRelated = relation === c.comparableRelation || relation === c.identityRelation && getMappedTypeModifiers(source) == getMappedTypeModifiers(target) || relation !== c.identityRelation && c.getCombinedMappedTypeOptionality(source) <= c.getCombinedMappedTypeOptionality(target)
+        let modifiersRelated = relation == c.comparableRelation || relation == c.identityRelation && getMappedTypeModifiers(source) == getMappedTypeModifiers(target) || relation != c.identityRelation && c.getCombinedMappedTypeOptionality(source) <= c.getCombinedMappedTypeOptionality(target)
         if modifiersRelated {
             let targetConstraint = c.getConstraintTypeFromMappedType(target)
             let sourceConstraint = c.instantiateType(c.getConstraintTypeFromMappedType(source), c.getCombinedMappedTypeOptionality(source) < 0 ? c.reportUnmeasurableMapper : c.reportUnreliableMapper)
@@ -4004,7 +3956,7 @@ extension Relater {
                         continue
                     }
                     // We compare the source property to the target in the context of a single discriminant type.
-                    let related = propertyRelatedTo(source, target, sourceProperty, targetProperty, { _ in combination[i] }, false, .none, c.strictNullChecks || relation === c.comparableRelation)
+                    let related = propertyRelatedTo(source, target, sourceProperty, targetProperty, { _ in combination[i] }, false, .none, c.strictNullChecks || relation == c.comparableRelation)
                     // If the target property could not be found, or if the properties were not related,
                     // then this constituent is not a match.
                     if related == .false {
@@ -4044,7 +3996,7 @@ extension Relater {
     }
 
     func propertiesRelatedTo(_ source: Type, _ target: Type, _ reportErrors: Bool, _ excludedProperties: HandleSet<Text>, _ optionalsOnly: Bool, _ intersectionState: IntersectionState) -> Ternary {
-        if relation === c.identityRelation {
+        if relation == c.identityRelation {
             return propertiesIdenticalTo(source, target, excludedProperties)
         }
         var result = Ternary.true
@@ -4175,7 +4127,7 @@ extension Relater {
                 return .false
             }
         }
-        let requireOptionalProperties = (relation === c.subtypeRelation || relation === c.strictSubtypeRelation) && !isObjectLiteralType(source) && !c.isEmptyArrayLiteralType(source) && !isTupleType(source)
+        let requireOptionalProperties = (relation == c.subtypeRelation || relation == c.strictSubtypeRelation) && !isObjectLiteralType(source) && !c.isEmptyArrayLiteralType(source) && !isTupleType(source)
         let unmatchedProperty = c.getUnmatchedProperty(source, target, requireOptionalProperties, false)
         if unmatchedProperty.exists {
             if reportErrors && c.shouldReportUnmatchedPropertyError(source, target) {
@@ -4202,7 +4154,7 @@ extension Relater {
             if !targetProp.flags.has(.prototype) && (!numericNamesOnly || isNumericName(name) || name == "length") && (!optionalsOnly || targetProp.flags.has(.optional)) {
                 let sourceProp = c.getPropertyOfType(source, name)
                 if sourceProp.exists && sourceProp != targetProp {
-                    let related = propertyRelatedTo(source, target, sourceProp, targetProp, c.getNonMissingTypeOfSymbol, reportErrors, intersectionState, relation === c.comparableRelation)
+                    let related = propertyRelatedTo(source, target, sourceProp, targetProp, c.getNonMissingTypeOfSymbol, reportErrors, intersectionState, relation == c.comparableRelation)
                     if related == .false {
                         return .false
                     }
@@ -4248,7 +4200,7 @@ extension Relater {
         // from deciding which type "wins" in union subtype reduction.
         // They're still assignable to one another, since `readonly` doesn't affect assignability.
         // This is only applied during the strictSubtypeRelation -- currently used in subtype reduction
-        if relation === c.strictSubtypeRelation && c.isReadonlySymbol(sourceProp) && !c.isReadonlySymbol(targetProp) {
+        if relation == c.strictSubtypeRelation && c.isReadonlySymbol(sourceProp) && !c.isReadonlySymbol(targetProp) {
             return .false
         }
         // If the target comes from a partial union prop, allow `undefined` in the target type
@@ -4280,7 +4232,7 @@ extension Relater {
         let targetIsOptional = c.strictNullChecks && targetProp.checkFlags.has(.partial)
         let effectiveTarget = c.addOptionalityEx(c.getNonMissingTypeOfSymbol(targetProp), false, targetIsOptional)
         // source could resolve to `any` and that's not related to `unknown` target under strict subtype relation
-        if effectiveTarget.flags.has(relation === c.strictSubtypeRelation ? .any : .anyOrUnknown) {
+        if effectiveTarget.flags.has(relation == c.strictSubtypeRelation ? .any : .anyOrUnknown) {
             return .true
         }
         let effectiveSource = getTypeOfSourceProperty(sourceProp)
@@ -4377,7 +4329,7 @@ extension Relater {
     }
 
     func signaturesRelatedTo(_ source: Type, _ target: Type, _ kind: SignatureKind, _ reportErrors: Bool, _ intersectionState: IntersectionState) -> Ternary {
-        if relation === c.identityRelation {
+        if relation == c.identityRelation {
             return signaturesIdenticalTo(source, target, kind)
         }
         // With respect to signatures, the anyFunctionType wildcard is a subtype of every other function type.
@@ -4425,7 +4377,7 @@ extension Relater {
             // in the context of the target signature before checking the relationship. Ideally we'd do
             // this regardless of the number of signatures, but the potential costs are prohibitive due
             // to the quadratic nature of the logic below.
-            let eraseGenerics = relation === c.comparableRelation
+            let eraseGenerics = relation == c.comparableRelation
             result = signatureRelatedTo(sourceSignatures[0], targetSignatures[0], eraseGenerics, reportErrors, intersectionState)
         } else {
             outer: for t in targetSignatures {
@@ -4479,9 +4431,9 @@ extension Relater {
         var source = source
         var target = target
         var checkMode = SignatureCheckMode.none
-        if relation === c.subtypeRelation {
+        if relation == c.subtypeRelation {
             checkMode = .strictTopSignature
-        } else if relation === c.strictSubtypeRelation {
+        } else if relation == c.strictSubtypeRelation {
             checkMode = .strictTopSignature | .strictArity
         }
         if erase {
@@ -4512,7 +4464,7 @@ extension Relater {
     }
 
     func indexSignaturesRelatedTo(_ source: Type, _ target: Type, _ sourceIsPrimitive: Bool, _ reportErrors: Bool, _ intersectionState: IntersectionState) -> Ternary {
-        if relation === c.identityRelation {
+        if relation == c.identityRelation {
             return indexSignaturesIdenticalTo(source, target)
         }
         let indexInfos = c.getIndexInfosOfType(target)
@@ -4520,7 +4472,7 @@ extension Relater {
         var result = Ternary.true
         for targetInfo in indexInfos {
             var related = Ternary.false
-            if relation !== c.strictSubtypeRelation && !sourceIsPrimitive && targetHasStringIndex && targetInfo.valueType.flags.has(.any) {
+            if relation != c.strictSubtypeRelation && !sourceIsPrimitive && targetHasStringIndex && targetInfo.valueType.flags.has(.any) {
                 related = .true
             } else if c.isGenericMappedType(source) && targetHasStringIndex {
                 related = isRelatedTo(c.getTemplateTypeFromMappedType(source), targetInfo.valueType, .both, reportErrors)
@@ -4543,7 +4495,7 @@ extension Relater {
         // Intersection constituents are never considered to have an inferred index signature. Also, in the strict subtype relation,
         // only fresh object literals are considered to have inferred index signatures. This ensures { [x: string]: xxx } <: {} but
         // not vice-versa. Without this rule, those types would be mutual strict subtypes.
-        if !intersectionState.has(.source) && (relation !== c.strictSubtypeRelation || source.objectFlags.has(.freshLiteral)) && c.isObjectTypeWithInferableIndex(source) {
+        if !intersectionState.has(.source) && (relation != c.strictSubtypeRelation || source.objectFlags.has(.freshLiteral)) && c.isObjectTypeWithInferableIndex(source) {
             return membersRelatedToIndexInfo(source, targetInfo, reportErrors, intersectionState)
         }
         if reportErrors {
@@ -4702,7 +4654,7 @@ extension Relater {
             }
         }
         if message == nil {
-            if relation === c.comparableRelation {
+            if relation == c.comparableRelation {
                 message = .type_0_is_not_comparable_to_type_1
             } else if sourceType == targetType {
                 message = .type_0_is_not_assignable_to_type_1_Two_different_types_with_this_name_exist_but_they_are_unrelated

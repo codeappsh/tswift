@@ -33,6 +33,7 @@ final class ProgramChecker: @unchecked Sendable {
         }
         let diagnostics = checker.run { checker.getGlobalDiagnostics() }
         locked { global[thread] = diagnostics }
+        if getenv("TSWIFT_COUNTS") != nil { fputs("types \(checker.typeCount) symbols \(checker.symbolCount) instantiations \(checker.totalInstantiationCount)\n", stderr) }
         checker.close()
     }
 
