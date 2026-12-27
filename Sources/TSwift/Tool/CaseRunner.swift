@@ -84,7 +84,8 @@ package final class CaseRunner {
     }
 
     private func line(_ diagnostic: Diagnostic, _ file: SourceFile?) -> String {
-        let message = "error TS\(diagnostic.code): \(diagnostic.text.split(separator: "\n").first ?? "")"
+        let text = diagnostic.text.split(separator: "\n").first ?? ""
+        let message = "error TS\(diagnostic.code): \(text.replacing("/.src/", with: ""))"
         guard let file else { return message }
         let path = file.options.fileName
         if path.hasPrefix(libraryDirectory) { return "\(Path.fileName(of: path))(--,--): \(message)" }
