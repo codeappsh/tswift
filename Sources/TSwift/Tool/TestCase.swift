@@ -11,7 +11,8 @@ struct TestCase {
     private(set) var settings: [String: String] = [:]
     private(set) var units: [Unit] = []
     private(set) var links: [String: String] = [:]
-    private var config: Unit?
+    /// The configuration file, if there is one.
+    private(set) var config: Unit?
 
     static let defaultDirectory = "/.src"
     private static let requireCall = "require("
@@ -55,8 +56,6 @@ struct TestCase {
         guard !name.isEmpty, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { return nil }
         return (name.lowercased(), rest[rest.index(after: colon)...].trimmed)
     }
-
-    var hasConfig: Bool { config != nil }
 
     var directory: String { settings["currentdirectory"].map { Path.join(Self.defaultDirectory, $0) } ?? Self.defaultDirectory }
 
@@ -109,16 +108,10 @@ extension TestCase {
         }
     }
 
-    private static let otherFlags: Set<String> = [
-        "declarationmap", "sourcemap", "inlinesourcemap", "inlinesources", "removecomments", "stripinternal", "emitbom",
-        "noemithelpers", "incremental", "pretty", "traceresolution", "checkorder", "runexternalcode", "emitdeclarationonly",
-    ]
-
     private static func canVary(_ name: String) -> Bool {
         switch CompilerOptions.option(name) {
-        case .flag, .choice: true
-        case nil: otherFlags.contains(name)
-        default: false
+        case .flag, .choice, .unused("boolean"), .unused("enum"): true
+        default: name == "checkorder" || name == "runexternalcode"
         }
     }
 

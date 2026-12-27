@@ -9,7 +9,7 @@ struct SourceFileLookup {
     let fileSystem: any FileSystem
 
     /// The extensions of the files that a program can have.
-    private var supported: [[Text]] {
+    var supported: [[Text]] {
         let typeScript = [[FileExtension.ts, FileExtension.tsx, FileExtension.dts], [FileExtension.cts, FileExtension.dcts],
                           [FileExtension.mts, FileExtension.dmts]]
         guard options.getAllowJS() else { return typeScript }

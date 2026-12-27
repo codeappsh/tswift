@@ -19,6 +19,15 @@ final class CompilerOptions {
     var emitDecoratorMetadata: Tristate = .unknown
     var declaration: Tristate = .unknown
     var declarationDir: Text = .none
+    var declarationMap: Tristate = .unknown
+    var emitDeclarationOnly: Tristate = .unknown
+    var incremental: Tristate = .unknown
+    var inlineSourceMap: Tristate = .unknown
+    var inlineSources: Tristate = .unknown
+    var sourceMap: Tristate = .unknown
+    var mapRoot: Text = .none
+    var sourceRoot: Text = .none
+    var tsBuildInfoFile: Text = .none
     var deduplicatePackages: Tristate = .unknown
     var erasableSyntaxOnly: Tristate = .unknown
     var exactOptionalPropertyTypes: Tristate = .unknown
@@ -93,6 +102,8 @@ final class CompilerOptions {
     var downlevelIteration: Tristate = .unknown
     var esModuleInterop: Tristate = .unknown
     var outFile: Text = .none
+    /// The configuration file that the options come from.
+    var configuration: ConfigurationFile?
     var configFilePath: Text = .none
     var noDtsResolution: Tristate = .unknown
     var pathsBasePath: Text = .none

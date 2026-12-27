@@ -38,43 +38,51 @@ package final class CaseRunner {
             let stem = test.name.hasSuffix("x") ? test.name.dropLast(4) : test.name.dropLast(3)
             print("@@ \(variant.name.isEmpty ? String(stem) : "\(stem)(\(variant.name))")")
             fflush(stdout)
-            if test.hasConfig { print("skipped: has a tsconfig.json") } else { check(test, variant) }
+            check(test, variant)
         }
         print("@@ done")
         fflush(stdout)
     }
 
     private func check(_ test: TestCase, _ variant: TestCase.Variant) {
-        let options = options(variant)
-        if let reason = Self.unsupported(options) { return print("skipped: \(reason)") }
         let directory = test.directory
         var files: [String: String] = [:]
         for unit in test.units { files[Path.join(directory, unit.name)] = unit.text }
-        var roots = test.rootUnits.map { Path.join(directory, $0.name) }.filter { !$0.hasSuffix(".json") && !$0.hasSuffix(".tsbuildinfo") }
+        var links: [String: String] = [:]
+        for (link, target) in test.links { links[Path.join(directory, link)] = Path.join(directory, target) }
+        let configuration = test.config.flatMap { config in
+            let path = Path.join(directory, config.name)
+            files[path] = config.text
+            return ConfigurationReader.read(path, MemoryFileSystem(files, links: links))
+        }
+        let options = options(variant, configuration)
+        if let reason = Self.unsupported(options) { return print("skipped: \(reason)") }
+        let paths = configuration.map { configuration in
+            test.units.map { Path.join(directory, $0.name) }.filter(configuration.fileNames.contains)
+        } ?? test.rootUnits.map { Path.join(directory, $0.name) }
+        var roots = paths.filter { !$0.hasSuffix(".json") && !$0.hasSuffix(".tsbuildinfo") }
         let libraries = (variant.settings["libfiles"] ?? "").split(separator: ",").map { "/.lib/" + $0.filter { !$0.isWhitespace } }
         roots += libraries.filter { $0 != "/.lib/lib.d.ts" || options.noLib.isTrue }
         if !libraries.isEmpty || test.units.contains(where: { $0.text.contains("/.lib/") }) { files.merge(testLibraries) { own, _ in own } }
 
-        var links: [String: String] = [:]
-        for (link, target) in test.links { links[Path.join(directory, link)] = Path.join(directory, target) }
         let fileSystem = MemoryFileSystem(files, links: links, fallback: LibraryOnly(disk, libraryDirectory))
-        let loader = ProgramLoader(options: options, fileSystem: fileSystem, directory: directory,
+        let loader = ProgramLoader(options: options, fileSystem: fileSystem, directory: configuration?.file.folder ?? directory,
                                    libraryDirectory: libraryDirectory, threads: 1, libraryCache: cache)
-        report(loader.load(roots), directory)
+        report(loader.load(roots), configuration?.diagnostics ?? [])
     }
 
-    private func report(_ program: Program, _ directory: String) {
+    private func report(_ program: Program, _ problems: [Diagnostic]) {
         var lines: Set<String> = []
         for file in program.files {
-            for diagnostic in file.source.diagnostics + file.source.jsDiagnostics { lines.insert(line(diagnostic, file.source, directory)) }
+            for diagnostic in file.source.diagnostics + file.source.jsDiagnostics { lines.insert(line(diagnostic, file.source)) }
         }
-        for diagnostic in program.diagnostics + ProgramChecker.check(program) where diagnostic.category == .error {
-            lines.insert(line(diagnostic, diagnostic.file.exists ? diagnostic.file.file : nil, directory))
+        for diagnostic in problems + program.diagnostics + ProgramChecker.check(program) where diagnostic.category == .error {
+            lines.insert(line(diagnostic, diagnostic.file.exists ? diagnostic.file.file : nil))
         }
         for line in lines.sorted() { print(line) }
     }
 
-    private func line(_ diagnostic: Diagnostic, _ file: SourceFile?, _ directory: String) -> String {
+    private func line(_ diagnostic: Diagnostic, _ file: SourceFile?) -> String {
         let message = "error TS\(diagnostic.code): \(diagnostic.text.split(separator: "\n").first ?? "")"
         guard let file else { return message }
         let path = file.options.fileName
@@ -84,9 +92,9 @@ package final class CaseRunner {
         return "\(name)(\(line + 1),\(column + 1)): \(message)"
     }
 
-    private func options(_ variant: TestCase.Variant) -> CompilerOptions {
-        let options = CompilerOptions()
-        options.skipDefaultLibCheck = .true
+    private func options(_ variant: TestCase.Variant, _ configuration: Configuration?) -> CompilerOptions {
+        let options = configuration?.options ?? CompilerOptions()
+        if options.skipDefaultLibCheck == .unknown { options.skipDefaultLibCheck = .true }
         options.noErrorTruncation = .true
         for (name, value) in variant.settings { _ = options.set(name, to: value) }
         return options
@@ -113,6 +121,6 @@ private final class LibraryOnly: FileSystem {
     func fileExists(_ path: String) -> Bool { path.hasPrefix(folder) && disk.fileExists(path) }
     func directoryExists(_ path: String) -> Bool { path.hasPrefix(folder) && disk.directoryExists(path) }
     func read(_ path: String) -> SourceText? { path.hasPrefix(folder) ? disk.read(path) : nil }
-    func directories(in path: String) -> [String] { [] }
+    func entries(in path: String) -> FolderEntries { FolderEntries() }
     func realPath(_ path: String) -> String { path }
 }

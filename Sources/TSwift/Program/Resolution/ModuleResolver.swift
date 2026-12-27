@@ -83,7 +83,7 @@ final class ModuleResolver: @unchecked Sendable {
         let names = options.types.map(\.string)
         guard names.contains("*") else { return names }
         let all = typeRoots.paths.filter(fileSystem.directoryExists).flatMap { root in
-            fileSystem.directories(in: root).filter { !$0.hasPrefix(".") && packages.info(in: "\(root)/\($0)")?.hasNoTypes != true }
+            fileSystem.entries(in: root).folders.filter { !$0.hasPrefix(".") && packages.info(in: "\(root)/\($0)")?.hasNoTypes != true }
         }
         var seen: Set<String> = []
         return names.flatMap { $0 == "*" ? all : [$0] }.filter { seen.insert($0).inserted }

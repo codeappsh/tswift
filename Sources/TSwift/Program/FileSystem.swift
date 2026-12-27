@@ -5,10 +5,15 @@ protocol FileSystem: AnyObject, Sendable {
     func fileExists(_ path: String) -> Bool
     func directoryExists(_ path: String) -> Bool
     func read(_ path: String) -> SourceText?
-    /// The names of the folders right inside a folder.
-    func directories(in path: String) -> [String]
+    /// The names of what is right inside a folder, in order.
+    func entries(in path: String) -> FolderEntries
     /// The path without any symbolic links. The same path if there is nothing there.
     func realPath(_ path: String) -> String
+}
+
+struct FolderEntries: Sendable {
+    var files: [String] = []
+    var folders: [String] = []
 }
 
 /// The files on disk.
@@ -22,17 +27,23 @@ final class DiskFileSystem: FileSystem {
     func directoryExists(_ path: String) -> Bool { mode(path) == S_IFDIR }
     func read(_ path: String) -> SourceText? { SourceText(path: path) }
 
-    func directories(in path: String) -> [String] {
-        guard let directory = opendir(path) else { return [] }
+    func entries(in path: String) -> FolderEntries {
+        guard let directory = opendir(path) else { return FolderEntries() }
         defer { closedir(directory) }
-        var names: [String] = []
+        var entries = FolderEntries()
         while let entry = readdir(directory) {
             let name = withUnsafePointer(to: &entry.pointee.d_name) {
                 $0.withMemoryRebound(to: CChar.self, capacity: Int(NAME_MAX)) { String(cString: $0) }
             }
-            if name != ".", name != "..", directoryExists("\(path)/\(name)") { names.append(name) }
+            if name == "." || name == ".." { continue }
+            let kind = Int32(entry.pointee.d_type)
+            // Only links have to be followed to know what is there.
+            let isFolder = kind == DT_DIR || kind == DT_LNK && directoryExists("\(path)/\(name)")
+            if isFolder { entries.folders.append(name) } else { entries.files.append(name) }
         }
-        return names.sorted()
+        entries.files.sort()
+        entries.folders.sort()
+        return entries
     }
 
     func realPath(_ path: String) -> String {
@@ -90,10 +101,17 @@ final class MemoryFileSystem: FileSystem {
         files[realPath(path)].map(SourceText.init) ?? fallback?.read(path)
     }
 
-    func directories(in path: String) -> [String] {
+    func entries(in path: String) -> FolderEntries {
         let path = realPath(path)
-        let linked = links.keys.filter { $0.hasPrefix(path + "/") && !$0.dropFirst(path.count + 1).contains("/") && directoryExists($0) }
-        return Set(linked.map { String($0.dropFirst(path.count + 1)) }).union(folders[path] ?? [])
-            .union(fallback?.directories(in: path) ?? []).sorted()
+        let start = path == "/" ? "/" : path + "/"
+        func inside(_ paths: some Sequence<String>) -> [String] {
+            paths.filter { $0.hasPrefix(start) && !$0.dropFirst(start.count).contains("/") }.map { String($0.dropFirst(start.count)) }
+        }
+        let others = fallback?.entries(in: path) ?? FolderEntries()
+        let linked = inside(links.keys)
+        let linkedFolders = linked.filter { directoryExists(start + $0) }
+        let linkedFiles = linked.filter { fileExists(start + $0) }
+        return FolderEntries(files: Set(inside(files.keys) + linkedFiles + others.files).sorted(),
+                             folders: (folders[path] ?? []).union(linkedFolders + others.folders).sorted())
     }
 }
