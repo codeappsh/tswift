@@ -68,7 +68,7 @@ package final class CaseRunner {
         let fileSystem = MemoryFileSystem(files, links: links, fallback: LibraryOnly(disk, libraryDirectory))
         let loader = ProgramLoader(options: options, fileSystem: fileSystem, directory: configuration?.file.folder ?? directory,
                                    libraryDirectory: libraryDirectory, threads: 1, libraryCache: cache)
-        report(loader.load(roots), configuration?.diagnostics ?? [])
+        withExtendedLifetime(configuration) { report(loader.load(roots), configuration?.diagnostics ?? []) }
     }
 
     private func report(_ program: Program, _ problems: [Diagnostic]) {
@@ -80,6 +80,7 @@ package final class CaseRunner {
             lines.insert(line(diagnostic, diagnostic.file.exists ? diagnostic.file.file : nil))
         }
         for line in lines.sorted() { print(line) }
+        extendLifetime(program)
     }
 
     private func line(_ diagnostic: Diagnostic, _ file: SourceFile?) -> String {

@@ -68,7 +68,9 @@ struct ConfigurationReader {
                 diagnostics.append(file.diagnostic(.cannot_read_file_0, [path]))
                 continue
             }
-            contents.merge(self.contents(of: ConfigurationFile(text, at: path), extendedBy: others + [file.path]))
+            let base = ConfigurationFile(text, at: path)
+            file.extended.append(base)
+            contents.merge(self.contents(of: base, extendedBy: others + [file.path]))
         }
         var own = Contents()
         for member in file.member("compilerOptions").map({ ConfigurationFile.members(of: $0.value) }) ?? [] {

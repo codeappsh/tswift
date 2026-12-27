@@ -3,7 +3,7 @@ nonisolated(unsafe) let signatureKeyCanonical: TypeKey = TypeKey(of: "*")
 nonisolated(unsafe) let signatureKeyBase: TypeKey = TypeKey(of: "#")
 nonisolated(unsafe) let signatureKeyInner: TypeKey = TypeKey(of: "<")
 nonisolated(unsafe) let signatureKeyOuter: TypeKey = TypeKey(of: ">")
-nonisolated(unsafe) let intrinsicTypeKinds: Map<Text, IntrinsicTypeKind> = Map<Text, IntrinsicTypeKind>([(Text("Uppercase"), .uppercase), (Text("Lowercase"), .lowercase), (Text("Capitalize"), .capitalize), (Text("Uncapitalize"), .uncapitalize), (Text("NoInfer"), .noInfer)])
+nonisolated(unsafe) let intrinsicTypeKinds: Map<Text, IntrinsicTypeKind> = CurrentArena.shared { Map<Text, IntrinsicTypeKind>([(Text("Uppercase"), .uppercase), (Text("Lowercase"), .lowercase), (Text("Capitalize"), .capitalize), (Text("Uncapitalize"), .uncapitalize), (Text("NoInfer"), .noInfer)]) }
 func createFileIndexMap(_ files: Slice<SourceFileNode>) -> Map<SourceFileNode, Int> {
     let result = Map<SourceFileNode, Int>.make()
     for (i, file) in files.enumerated() {
@@ -26111,7 +26111,8 @@ extension Checker {
 
     func getResolvedBaseConstraint(_ t: Type, _ stack: [BaseConstraintFrame]) -> Type {
         let constrained = t
-        if constrained.isNone {
+        // These cannot have one.
+        if t.kind.rawValue <= TypeKind.uniqueSymbol.rawValue {
             return t
         }
         if constrained.baseConstraint.exists {

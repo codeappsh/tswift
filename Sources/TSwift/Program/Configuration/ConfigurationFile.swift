@@ -7,6 +7,8 @@ final class ConfigurationFile: @unchecked Sendable {
     }
 
     let source: SourceFile
+    /// The files that this one builds on. Problems point into them, so they have to stay.
+    var extended: [ConfigurationFile] = []
     var path: String { source.options.fileName }
     var folder: String { Path.directory(of: path) }
 

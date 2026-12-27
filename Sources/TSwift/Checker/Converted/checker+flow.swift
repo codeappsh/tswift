@@ -1,4 +1,4 @@
-nonisolated(unsafe) let typeofNEFacts: Map<Text, TypeFacts> = Map<Text, TypeFacts>([(Text("string"), .typeofNEString), (Text("number"), .typeofNENumber), (Text("bigint"), .typeofNEBigInt), (Text("boolean"), .typeofNEBoolean), (Text("symbol"), .typeofNESymbol), (Text("undefined"), .neUndefined), (Text("object"), .typeofNEObject), (Text("function"), .typeofNEFunction)])
+nonisolated(unsafe) let typeofNEFacts: Map<Text, TypeFacts> = CurrentArena.shared { Map<Text, TypeFacts>([(Text("string"), .typeofNEString), (Text("number"), .typeofNENumber), (Text("bigint"), .typeofNEBigInt), (Text("boolean"), .typeofNEBoolean), (Text("symbol"), .typeofNESymbol), (Text("undefined"), .neUndefined), (Text("object"), .typeofNEObject), (Text("function"), .typeofNEFunction)]) }
 nonisolated(unsafe) let nonDottedNameCacheKey: TypeKey = TypeKey(of: "?")
 func getFlowNodeOfNode(_ node: Node) -> FlowNode {
     let flowNodeData = node.flowNodeData

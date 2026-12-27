@@ -19,6 +19,12 @@ enum CurrentArena {
         return try body()
     }
 
+    /// Makes a table that all checkers share. Its memory is never handed back, unlike that of a checker.
+    static func shared<Result>(_ body: () -> Result) -> Result {
+        var arena = Arena()
+        return withUnsafeMutablePointer(to: &arena) { with($0, body) }
+    }
+
     /// The handle of `slots` fresh slots with undefined contents.
     @inline(never)
     static func allocate(slots: Int) -> UInt32 {
