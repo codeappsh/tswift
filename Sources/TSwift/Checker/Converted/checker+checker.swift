@@ -17928,7 +17928,6 @@ extension Checker {
     func getPropertiesOfUnionOrIntersectionType(_ t: Type) -> Slice<Symbol> {
         let d = t
         if d.resolvedProperties.isNone {
-            var checked: HandleSet<Text> = .none
             var props = Slice<Symbol>.empty
             var types = d.types
             if t.flags.has(.union) {
@@ -17951,14 +17950,11 @@ extension Checker {
                     types = .of(smallestType)
                 }
             }
-            for current in types {
-                for prop in getPropertiesOfType(current) {
-                    if !checked.contains(prop.name) {
-                        checked.insert(prop.name)
+            withPropertyCounter { checked in
+                for current in types {
+                    for prop in getPropertiesOfType(current) where checked.add(prop.name) {
                         let combinedProp = getPropertyOfUnionOrIntersectionType(t, prop.name, t.flags.has(.intersection))
-                        if combinedProp.exists {
-                            props.append(combinedProp)
-                        }
+                        if combinedProp.exists { props.append(combinedProp) }
                     }
                 }
             }
@@ -20965,31 +20961,19 @@ extension Checker {
         return false
     }
 
+    /// Whether a property that several parts of an intersection have can never have a value.
     func somePropertyReducesToNever(_ t: Type) -> Bool {
-        // Collect declaration counts for each property across all constituent types of the intersection.
-        let counts = getTemporaryPropertyCounts()
-        defer { releaseTemporaryPropertyCounts(counts) }
-        // Property names are unique within each constituent, so the first
-        // constituent's names can be added without looking them up.
-        let types = t.types
-        for prop in getLayoutPropertiesOfType(types[0]) {
-            counts.addNew(prop.name)
-        }
-        for t in types.dropFirst(1) {
-            for prop in getLayoutPropertiesOfType(t) {
-                counts.add(prop.name)
+        withPropertyCounter { counter in
+            for part in t.types {
+                for property in getLayoutPropertiesOfType(part) { counter.add(property.name) }
             }
-        }
-        // Check if any property appears in more than one constituent type and reduces to 'never'.
-        // Go in the order the properties were found so the combined properties are created in the same order every time.
-        for i in 0..<counts.entries.count {
-            if case let e = counts.entries[i], e.count > 1 {
-                if case let prop = getPropertyOfUnionOrIntersectionType(t, e.name, true), prop.exists, isNeverReducedProperty(prop) {
-                    return true
-                }
+            // In the order they were found, so that combined properties are always made in the same order.
+            for index in 0..<counter.count where counter.count(at: index) > 1 {
+                let property = getPropertyOfUnionOrIntersectionType(t, counter.name(at: index), true)
+                if property.exists && isNeverReducedProperty(property) { return true }
             }
+            return false
         }
-        return false
     }
 
     func getReducedUnionType(_ unionType: Type) -> Type {
@@ -24692,6 +24676,9 @@ extension Checker {
 
     func isTypeMatchedByTemplateLiteralOrStringMapping(_ t: Type, _ template: Type) -> Bool {
         if template.flags.has(.templateLiteral) {
+            // Large unions ask this for every pair of text and pattern, and nearly always the ends already differ.
+            let (text, parts) = (getStringLiteralValue(t), template.texts)
+            if !text.hasPrefix(parts[0]) || !text.hasSuffix(parts[parts.count - 1]) { return false }
             return isTypeMatchedByTemplateLiteralType(t, template, compareTypesAssignable)
         }
         return isMemberOfStringMapping(t, template)

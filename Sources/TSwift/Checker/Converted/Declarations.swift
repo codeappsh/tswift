@@ -2052,55 +2052,6 @@ final class TemporaryTypeSet {
     }
 }
 
-struct TemporaryPropertyCounts: Handle {
-    var raw: UInt32
-    @inline(__always) init(raw: UInt32) { self.raw = raw }
-    @inline(__always) var entries: Slice<PropertyCount> {
-        get { Slice<PropertyCount>(slot: Heap.load(raw, 0)) }
-        nonmutating set { Heap.store(raw, 0, newValue.slot) }
-    }
-    @inline(__always) var indices: Map<Text, Int> {
-        get { Map<Text, Int>(slot: Heap.load(raw, 1)) }
-        nonmutating set { Heap.store(raw, 1, newValue.slot) }
-    }
-    @inline(__always) var next: TemporaryPropertyCounts {
-        get { TemporaryPropertyCounts(slot: Heap.load(raw, 2)) }
-        nonmutating set { Heap.store(raw, 2, newValue.slot) }
-    }
-
-    static let slotCount = 3
-
-    static func make(entries: Slice<PropertyCount> = .init(slot: 0), indices: Map<Text, Int> = .init(slot: 0), next: TemporaryPropertyCounts = .init(slot: 0)) -> Self {
-        let raw = CurrentArena.allocate(slots: 3)
-        Heap.store(raw, 0, entries.slot)
-        Heap.store(raw, 1, indices.slot)
-        Heap.store(raw, 2, next.slot)
-        return Self(raw: raw)
-    }
-}
-
-struct PropertyCount: Handle {
-    var raw: UInt32
-    @inline(__always) init(raw: UInt32) { self.raw = raw }
-    @inline(__always) var name: Text {
-        get { Text(slot: Heap.load(raw, 0)) }
-        nonmutating set { Heap.store(raw, 0, newValue.slot) }
-    }
-    @inline(__always) var count: Int {
-        get { Int(slot: Heap.load(raw, 1)) }
-        nonmutating set { Heap.store(raw, 1, newValue.slot) }
-    }
-
-    static let slotCount = 2
-
-    static func make(name: Text = .init(slot: 0), count: Int = .init(slot: 0)) -> Self {
-        let raw = CurrentArena.allocate(slots: 2)
-        Heap.store(raw, 0, name.slot)
-        Heap.store(raw, 1, count.slot)
-        return Self(raw: raw)
-    }
-}
-
 struct FeatureMapEntry: Handle {
     var raw: UInt32
     @inline(__always) init(raw: UInt32) { self.raw = raw }
@@ -2237,7 +2188,7 @@ final class Checker {
     var layoutMembers: SymbolTable = .none
     var layoutBaseIndices: Slice<Int> = .none
     var freeTypeSets: TemporaryTypeSet!
-    var freePropertyCounts: TemporaryPropertyCounts = .none
+    var freePropertyCounters: [PropertyCounter] = []
     var mergedExportsChecked: HandleSet<Symbol> = .none
     var regExpScanner: Scanner!
     var patternForType: Map<Type, Node> = .none

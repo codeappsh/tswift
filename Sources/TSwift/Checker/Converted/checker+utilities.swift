@@ -1371,26 +1371,14 @@ extension Checker {
         freeTypeSets = set
     }
 
-    func getTemporaryPropertyCounts() -> TemporaryPropertyCounts {
-        let counts = freePropertyCounts
-        if counts.isNone {
-            return TemporaryPropertyCounts.make()
+    /// Hands `body` a counter that is not in use. Reducing one type can reduce others in between.
+    func withPropertyCounter<Result>(_ body: (PropertyCounter) -> Result) -> Result {
+        let counter = freePropertyCounters.popLast() ?? PropertyCounter()
+        defer {
+            counter.reset()
+            freePropertyCounters.append(counter)
         }
-        freePropertyCounts = counts.next
-        counts.next = .none
-        return counts
-    }
-
-    func releaseTemporaryPropertyCounts(_ counts: TemporaryPropertyCounts) {
-        let size = counts.size
-        counts.clear()
-        // Recursive reductions borrow separate maps. Do not retain unusually
-        // large property tables or references to their names in the free list.
-        if size > 4096 {
-            return
-        }
-        counts.next = freePropertyCounts
-        freePropertyCounts = counts
+        return body(counter)
     }
 
     func isConstantVariable(_ symbol: Symbol) -> Bool {
@@ -1472,41 +1460,5 @@ extension Checker {
             return constraint != t && isJSLiteralType(constraint)
         }
         return false
-    }
-}
-
-extension TemporaryPropertyCounts {
-    func add(_ name: Text) {
-        if case let (i, ok) = indices.lookup(name), ok {
-            entries[i].count += 1
-            return
-        }
-        addNew(name)
-    }
-
-    // AddNew adds a name known not to have been added yet, skipping the lookup.
-    func addNew(_ name: Text) {
-        if indices.isNone {
-            indices = Map<Text, Int>.make()
-        }
-        indices[name] = entries.count
-        entries.append(PropertyCount.make(name: name, count: 1))
-    }
-
-    func count(_ name: Text) -> Int {
-        if case let (i, ok) = indices.lookup(name), ok {
-            return entries[i].count
-        }
-        return 0
-    }
-
-    var size: Int {
-        return entries.count
-    }
-
-    func clear() {
-        entries.removeAll()
-        entries = entries.emptied
-        indices.removeAll()
     }
 }
