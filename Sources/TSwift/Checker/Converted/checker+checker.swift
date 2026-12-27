@@ -212,7 +212,7 @@ func hasTypeParameterByName(_ typeParameters: Slice<Type>, _ name: Text) -> Bool
 func getUniqueTypeParameterName(_ typeParameters: Slice<Type>, _ baseName: Text) -> Text {
     var baseName = baseName
     while baseName.count > 1 && baseName[baseName.count - 1] >= 0x30 && baseName[baseName.count - 1] <= 0x39 {
-        baseName.removeLast()
+        baseName = baseName.prefix(baseName.count - 1)
     }
     var index = 1
     while true {
@@ -1172,8 +1172,10 @@ func isZeroBigInt(_ t: Type) -> Bool {
 }
 
 extension Checker {
+    /// How deep in writing types as text it stops reporting problems.
+    static let maxSerializationLevel = 2
+
     func initialize(_ program: Program!) {
-        program.bindSourceFiles()
         self.program = program
         compilerOptions = program.options
         files = program.sourceFiles
@@ -1196,7 +1198,6 @@ extension Checker {
         canCollectSymbolAliasAccessibilityData = compilerOptions.verbatimModuleSyntax.isFalseOrUnknown
         arrayVariances = .of(.covariant)
         globals = SymbolTable.make()
-        evaluate = newEvaluator(evaluateEntity, .parentheses)
         stringLiteralTypes = Map<Text, Type>.make()
         numberLiteralTypes = Map<Double, Type>.make()
         bigintLiteralTypes = Map<BigIntText, Type>.make()
@@ -1417,7 +1418,7 @@ extension Checker {
     }
 
     func getGlobalTypesResolver(_ names: Slice<Text>, _ arity: Int, _ reportErrors: Bool) -> () -> Slice<Type> {
-        return memoize({ names.mapped({ name in getGlobalType(name, arity, reportErrors) }) })
+        return memoize({ [self] in names.mapped({ name in getGlobalType(name, arity, reportErrors) }) })
     }
 
     func getGlobalTypeAliasSymbol(_ name: Text, _ arity: Int, _ reportErrors: Bool) -> Symbol {
@@ -1917,11 +1918,7 @@ extension Checker {
     }
 
     func getSuggestedLibForNonExistentName(_ name: Text) -> Text {
-        let featureMap = getFeatureMap()
-        if case let (typeFeatures, ok) = featureMap[name], ok {
-            return typeFeatures[0].lib
-        }
-        return Text.none
+        return LibraryFeature.library(of: name)
     }
 
     func getSuggestedSymbolForNonexistentSymbol(_ location: Node, _ outerName: Text, _ meaning: SymbolFlags) -> Symbol {
@@ -3380,14 +3377,20 @@ extension Checker {
         checkImportAttributes(node)
     }
 
+    /// What `with { "resolution-mode": … }` asks for, if anything.
     @discardableResult
     func getResolutionModeOverride(_ node: ImportAttributes, _ reportErrors: Bool) -> ModuleKind {
-        var grammarErrorOnNode: ((Node, Message?, [LiteralValue]) -> Bool)!
-        if reportErrors {
-            grammarErrorOnNode = self.grammarErrorOnNode
+        let attribute = node.attributes.nodes.first { $0.name.text == "resolution-mode" } ?? .none
+        let value = attribute.exists ? attribute.asImportAttribute.value : .none
+        guard value.exists, value.isStringLiteralLike else {
+            return .none
         }
-        let (mode, _) = node.getResolutionModeOverride(grammarErrorOnNode)
-        return mode
+        if value.text == "import" { return .esNext }
+        if value.text == "require" { return .commonJS }
+        if reportErrors {
+            grammarErrorOnNode(value, .x_resolution_mode_should_be_either_require_or_import)
+        }
+        return .none
     }
 
     func checkNamedTupleMember(_ node: Node) {
@@ -3872,7 +3875,7 @@ extension Checker {
         }
         if t.flags.has(.enumLiteral) && location.kind == .propertyAccessExpression && getResolvedSymbolOrNil(location.expression).or(unknownSymbol).flags.has(.enum) {
             // EnumLiteral type at condition with known value is always truthy or always falsy, likely an error
-            error(location, .this_condition_will_always_return_0, [.string(isTruthy(t.value) ? Text("true") : Text("false"))])
+            error(location, .this_condition_will_always_return_0, [.string(t.value.isTruthy ? Text("true") : Text("false"))])
             return
         }
         let isPropertyExpressionCast = location.kind == .propertyAccessExpression && isTypeAssertion(location.expression)
@@ -6323,7 +6326,7 @@ extension Checker {
                 let iterationTypes = getIterationTypesOfIterableWorker(constituent, use, .none)
                 if !iterationTypes.hasTypes {
                     if errorNode.exists {
-                        addDeferredDiagnostic({ () -> Void in
+                        addDeferredDiagnostic({ [self] in
                             reportTypeNotIterableError(errorNode, t, use.has(.allowsAsyncIterablesFlag))
                         })
                     }
@@ -6376,7 +6379,7 @@ extension Checker {
         if errorNode.exists {
             // We defer the diagnostic because TypeToString may attempt to resolve symbols that are already being
             // resolved, possibly causing circularities.
-            addDeferredDiagnostic({ () -> Void in
+            addDeferredDiagnostic({ [self] in
                 let diagnostic: Diagnostic! = reportTypeNotIterableError(errorNode, t, use.has(.allowsAsyncIterablesFlag))
                 for d in diags.value {
                     diagnostic.addRelatedInfo(d)
@@ -6743,7 +6746,7 @@ extension Checker {
                 }
                 var specifierText = Text("...")
                 if case let importDeclaration = findAncestor(node, { n in isImportOrImportEqualsDeclaration(n) || n.kind == .variableDeclaration }), importDeclaration.exists {
-                    if case let moduleSpecifier = tryGetModuleSpecifierFromDeclaration(importDeclaration), moduleSpecifier.exists {
+                    if case let moduleSpecifier = moduleSpecifier(of: importDeclaration), moduleSpecifier.exists {
                         specifierText = moduleSpecifier.text
                     }
                 }
@@ -6819,10 +6822,7 @@ extension Checker {
             if compilerOptions.verbatimModuleSyntax.isTrue && !isTypeOnlyImportOrExportDeclaration(node) && !node.flags.has(.ambient) && targetFlags.has(.constEnum) {
                 let constEnumDeclaration = target.valueDeclaration
                 if constEnumDeclaration.exists && constEnumDeclaration.flags.has(.ambient) {
-                    let redirect: SourceOutputAndProjectReference! = program.getProjectReferenceFromOutputDts(constEnumDeclaration.sourceFile.fileName)
-                    if redirect == nil || !redirect.resolved.compilerOptions().shouldPreserveConstEnums() {
-                        error(node, .cannot_access_ambient_const_enums_when_0_is_enabled, [.string(getIsolatedModulesLikeFlagName())])
-                    }
+                    error(node, .cannot_access_ambient_const_enums_when_0_is_enabled, [.string(getIsolatedModulesLikeFlagName())])
                 }
             }
         }
@@ -7058,9 +7058,7 @@ extension Checker {
             if isError {
                 addDiagnostic(diagnostic)
             } else {
-                var suggestion = diagnostic.copied()
-                suggestion.setCategory(.suggestion)
-                addSuggestionDiagnostic(suggestion)
+                addSuggestionDiagnostic(diagnostic.asSuggestion())
             }
         }
     }
@@ -7520,8 +7518,7 @@ extension Checker {
         if compilerOptions.isolatedModules.isTrue || compilerOptions.verbatimModuleSyntax.isTrue && ok && resolveName(node, getFirstIdentifier(node).text, .alias, nil, false, true).isNone {
             assert(t.symbol.flags.has(.constEnum))
             let constEnumDeclaration = t.symbol.valueDeclaration
-            let redirect: SourceOutputAndProjectReference! = program.getProjectReferenceFromOutputDts(constEnumDeclaration.sourceFile.fileName)
-            if constEnumDeclaration.flags.has(.ambient) && !isValidTypeOnlyAliasUseSite(node) && (redirect == nil || !redirect.resolved.compilerOptions().shouldPreserveConstEnums()) {
+            if constEnumDeclaration.flags.has(.ambient) && !isValidTypeOnlyAliasUseSite(node) {
                 error(node, .cannot_access_ambient_const_enums_when_0_is_enabled, [.string(getIsolatedModulesLikeFlagName())])
             }
         }
@@ -7785,9 +7782,9 @@ extension Checker {
             // topmost container must be something that is directly nested in the class declaration\object literal expression
             if container.parent.isClassLike || container.parent.kind == .objectLiteralExpression {
                 if isStatic(container) {
-                    return nodeKindIs(container, Slice([.methodDeclaration, .methodSignature, .getAccessor, .setAccessor, .propertyDeclaration, .classStaticBlockDeclaration] as [Kind]))
+                    return nodeKindIs(container, [.methodDeclaration, .methodSignature, .getAccessor, .setAccessor, .propertyDeclaration, .classStaticBlockDeclaration])
                 }
-                return nodeKindIs(container, Slice([.methodDeclaration, .methodSignature, .getAccessor, .setAccessor, .propertyDeclaration, .propertySignature, .constructor] as [Kind]))
+                return nodeKindIs(container, [.methodDeclaration, .methodSignature, .getAccessor, .setAccessor, .propertyDeclaration, .propertySignature, .constructor])
             }
             return false
         }
@@ -7919,7 +7916,7 @@ extension Checker {
         let nodeLinks = nodeLinks.get(node)
         if !nodeLinks.flags.has(.typeChecked) {
             nodeLinks.flags |= .typeChecked
-            checkGrammarRegularExpressionLiteral(node.asRegularExpressionLiteral)
+            checkGrammarRegularExpressionLiteral(node)
         }
         return globalRegExpType
     }
@@ -8210,12 +8207,6 @@ extension Checker {
     }
 
     func checkDynamicImportExtensionRewriting(_ node: Node) {
-        for rewrite in program.contentMapperExtensionRewrites() {
-            if !rewrite.runtime && rewrite.source != rewrite.target {
-                error(node, .non_literal_import_paths_cannot_be_rewritten_when_a_content_mapper_uses_both_include_and_an_outputExtensions_mapping_Set_disableDynamicImportExtensionRewriting_to_disable_rewriting_of_non_literal_import_paths)
-                return
-            }
-        }
         checkExternalEmitHelpers(node, .rewriteRelativeImportExtension)
     }
 
@@ -9114,7 +9105,7 @@ extension Checker {
             assert(typeParameters[i].exists)
             let constraint = getConstraintOfTypeParameter(typeParameters[i])
             if constraint.exists {
-                let typeArgumentHeadMessage: Message! = headMessage.or(.type_0_does_not_satisfy_the_constraint_1)
+                let typeArgumentHeadMessage: Message! = headMessage ?? .type_0_does_not_satisfy_the_constraint_1
                 if mapper.isNone {
                     mapper = newTypeMapper(typeParameters, typeArgumentTypes)
                 }
@@ -10399,7 +10390,7 @@ extension Checker {
 
     func recordPotentialCollisionWithWeakMapSetInGeneratedCode(_ node: Node, _ name: Node) {
         if languageVersion <= .es2021 && (needCollisionCheckForIdentifier(node, name, Text("WeakMap")) || needCollisionCheckForIdentifier(node, name, Text("WeakSet"))) {
-            addDeferredDiagnostic({ () -> Void in
+            addDeferredDiagnostic({ [self] in
                 checkWeakMapSetCollision(node)
             })
         }
@@ -10433,7 +10424,7 @@ extension Checker {
 
     func recordPotentialCollisionWithReflectInGeneratedCode(_ node: Node, _ name: Node) {
         if name.exists && languageVersion <= .es2021 && needCollisionCheckForIdentifier(node, name, Text("Reflect")) {
-            addDeferredDiagnostic({ () -> Void in
+            addDeferredDiagnostic({ [self] in
                 checkReflectCollision(node)
             })
         }
@@ -11189,7 +11180,7 @@ extension Checker {
                     return anyType
                 }
                 if !right.text.isEmpty && !checkAndReportErrorForExtendingInterface(node) {
-                    addDeferredDiagnostic({ () -> Void in
+                    addDeferredDiagnostic({ [self] in
                         // must be deferred because reporting this error can cause us to materialize the containing type completely (to print it), leading to erroneous circularity errors
                         reportNonexistentProperty(right, isThisTypeParameter(leftType) ? apparentType : leftType, isUncheckedJS)
                     })
@@ -12268,7 +12259,7 @@ extension Checker {
             if checkForDisallowedESSymbolOperand(left, right, leftType, rightType, `operator`) {
                 leftType = getBaseTypeOfLiteralTypeForComparison(checkNonNullType(leftType, left))
                 rightType = getBaseTypeOfLiteralTypeForComparison(checkNonNullType(rightType, right))
-                reportOperatorErrorUnless(leftType, `operator`, rightType, errorNode, { (left: Type, right: Type) -> Bool in
+                reportOperatorErrorUnless(leftType, `operator`, rightType, errorNode, { [self] (left: Type, right: Type) -> Bool in
                     if isTypeAny(left) || isTypeAny(right) {
                         return true
                     }
@@ -12288,7 +12279,7 @@ extension Checker {
                     error(errorNode, .this_condition_will_always_return_0_since_JavaScript_compares_objects_by_reference_not_value, [.string(eqType ? Text("false") : Text("true"))])
                 }
                 checkNaNEquality(errorNode, `operator`, left, right)
-                reportOperatorErrorUnless(leftType, `operator`, rightType, errorNode, { left, right in isTypeEqualityComparableTo(left, right) || isTypeEqualityComparableTo(right, left) })
+                reportOperatorErrorUnless(leftType, `operator`, rightType, errorNode, { [self] left, right in isTypeEqualityComparableTo(left, right) || isTypeEqualityComparableTo(right, left) })
             }
             return booleanType
         case .instanceOfKeyword:
@@ -12337,10 +12328,10 @@ extension Checker {
                 let sf = left.sourceFile
                 let start = skipTrivia(sf.source, left.pos)
                 let isInDiag2657 = sf.file.diagnostics.some({ (d: Diagnostic!) -> Bool in
-                    if d.code() != Message.jSX_expressions_must_have_one_parent_element.code() {
+                    if d.message != .jSX_expressions_must_have_one_parent_element {
                         return false
                     }
-                    return d.loc().contains(start)
+                    return d.range.pos <= start && start < d.range.end
                 })
                 if !isInDiag2657 {
                     error(left, .left_side_of_comma_operator_is_unused_and_has_no_side_effects)
@@ -12543,7 +12534,7 @@ extension Checker {
         }
     }
 
-    func reportOperatorErrorUnless(_ leftType: Type, _ `operator`: Kind, _ rightType: Type, _ errorNode: Node, _ typesAreCompatible: (Type, Type) -> Bool) {
+    func reportOperatorErrorUnless(_ leftType: Type, _ `operator`: Kind, _ rightType: Type, _ errorNode: Node, _ typesAreCompatible: @escaping (Type, Type) -> Bool) {
         if !typesAreCompatible(leftType, rightType) {
             reportOperatorError(leftType, `operator`, rightType, errorNode, typesAreCompatible)
         }
@@ -13729,13 +13720,13 @@ extension Checker {
     }
 
     func getSuggestionDiagnostics(_ sourceFile: SourceFileNode) -> [Diagnostic] {
-        return getDiagnostics(ctx, sourceFile, suggestionDiagnostics)
+        return getDiagnostics(sourceFile, suggestionDiagnostics)
     }
 
-    func getDiagnostics(_ ctx: Context, _ sourceFile: SourceFileNode, _ collection: DiagnosticsCollection!) -> [Diagnostic] {
+    func getDiagnostics(_ sourceFile: SourceFileNode, _ collection: DiagnosticsCollection!) -> [Diagnostic] {
         checkNotCanceled()
         let checkUnused = compilerOptions.noUnusedLocals.isTrue || compilerOptions.noUnusedParameters.isTrue || collection === suggestionDiagnostics
-        checkSourceFile(ctx, sourceFile, checkUnused)
+        checkSourceFile(sourceFile, checkUnused)
         if wasCanceled {
             return .none
         }
@@ -13748,7 +13739,7 @@ extension Checker {
         return diagnostics.globalDiagnostics
     }
 
-    func addDeferredDiagnostic(_ callback: () -> Void) {
+    func addDeferredDiagnostic(_ callback: @escaping () -> Void) {
         deferredDiagnosticCallbacks.append(callback)
     }
 
@@ -13763,7 +13754,7 @@ extension Checker {
     func addDiagnostic(_ diagnostic: Diagnostic!) -> Diagnostic! {
         assert(diagnostic.category != .message)
         // Discard diagnostics created while at the maximum number of recursive TypeToString invocations.
-        if serializationLevel < maxSerializationLevel {
+        if serializationLevel < Self.maxSerializationLevel {
             return diagnostics.add(diagnostic)
         }
         return diagnostic
@@ -13772,7 +13763,7 @@ extension Checker {
     @discardableResult
     func addSuggestionDiagnostic(_ diagnostic: Diagnostic!) -> Diagnostic! {
         // Discard diagnostics created while at the maximum number of recursive TypeToString invocations.
-        if serializationLevel < maxSerializationLevel {
+        if serializationLevel < Self.maxSerializationLevel {
             return suggestionDiagnostics.add(diagnostic)
         }
         return diagnostic
@@ -13807,9 +13798,7 @@ extension Checker {
         if isError {
             addDiagnostic(diagnostic)
         } else {
-            var suggestion = diagnostic.copied()
-            suggestion.setCategory(.suggestion)
-            addSuggestionDiagnostic(suggestion)
+            addSuggestionDiagnostic(diagnostic.asSuggestion())
         }
     }
 
@@ -14047,8 +14036,9 @@ extension Checker {
 
     func getMergedSymbol(_ symbol: Symbol) -> Symbol {
         if symbol.exists {
-            if case let merged = mergedSymbols.tryGet(symbol), merged != nil, merged.value.exists {
-                return merged.value
+            let merged = mergedSymbols.get(symbol).value
+            if merged.exists {
+                return merged
             }
         }
         return symbol
@@ -15499,7 +15489,7 @@ extension Checker {
             }
         }
         if symbolFlags.has(.value) {
-            setValueDeclaration(symbol, member)
+            symbol.setValueDeclaration(member)
         }
     }
 
@@ -15531,7 +15521,7 @@ extension Checker {
         var exports: SymbolTable = .none
         var typeOnlyExportStarMap: Map<Text, Node> = .none
         var visitedSymbols: Slice<Symbol> = .none
-        let nonTypeOnlyNames = { .none }(moduleSymbol.exports.count)
+        var nonTypeOnlyNames = HandleSet<Text>.make()
         // The ES6 spec permits export * declarations in a module to circularly reference the module itself. For example,
         // module 'a' can 'export * from "b"' and 'b' can 'export * from "a"' without error.
         func visit(_ symbol: Symbol, _ exportStar: Node, _ isTypeOnly: Bool) -> SymbolTable {
@@ -17350,7 +17340,7 @@ extension Checker {
                 let name = param.name.asIdentifier
                 let originalKeywordKind = WellKnown.kind(of: name.text)
                 if (declaration.parent.kind == .callSignature || declaration.parent.kind == .methodSignature || declaration.parent.kind == .functionType) && declaration.parent.parameters.nodes.contains(declaration) && (isTypeNodeKind(originalKeywordKind) || resolveName(declaration, name.text, .type, nil, true, false).exists) {
-                    let newName = format(Text("arg%v"), declaration.parent.parameters.nodes.index(of: declaration))
+                    let newName = Text("arg\(declaration.parent.parameters.nodes.index(of: declaration))")
                     let typeName = declarationNameToString(param.name) + (param.dotDotDotToken.exists ? Text("[]") : Text.none)
                     errorOrSuggestion(noImplicitAny, declaration, .parameter_has_a_name_but_no_type_Did_you_mean_0_Colon_1, [.string(newName), .string(typeName)])
                     return
@@ -18105,13 +18095,7 @@ extension Checker {
             return .none
         }
         let resolved = resolveStructuredTypeMembers(t)
-        if resolved.extra.isNone {
-            return .none
-        }
-        if kind == .call {
-            return resolved.extra.signatures.prefix(resolved.extra.callSignatureCount)
-        }
-        return resolved.extra.signatures.dropFirst(resolved.extra.callSignatureCount)
+        return kind == .call ? resolved.callSignatures : resolved.constructSignatures
     }
 
     func getIndexInfosOfType(_ t: Type) -> Slice<IndexInfo> {
@@ -18677,7 +18661,7 @@ extension Checker {
     }
 
     // Instantiate a generic signature in the context of a non-generic signature (section 3.8.5 in TypeScript spec)
-    func instantiateSignatureInContextOf(_ signature: Signature, _ contextualSignature: Signature, _ inferenceContext: InferenceContext, _ compareTypes: (Type, Type, Bool) -> Ternary) -> Signature {
+    func instantiateSignatureInContextOf(_ signature: Signature, _ contextualSignature: Signature, _ inferenceContext: InferenceContext, _ compareTypes: TypeComparer?) -> Signature {
         let context = newInferenceContext(getTypeParametersForMapper(signature), signature, .none, compareTypes)
         // We clone the inferenceContext to avoid fixing. For example, when the source signature is <T>(x: T) => T[] and
         // the contextual signature is (...args: A) => B, we want to infer the element type of A's constraint (say 'any')
@@ -18744,7 +18728,7 @@ extension Checker {
     }
 
     func reportCircularBaseType(_ node: Node, _ t: Type) {
-        error(node, .type_0_recursively_references_itself_as_a_base_type, [.string(typeToStringEx(t, .none, .writeArrayAsGenericType, .none))])
+        error(node, .type_0_recursively_references_itself_as_a_base_type, [.string(typeToStringEx(t, .none, .writeArrayAsGenericType))])
     }
 
     // A valid base type is `any`, an object type or intersection of object types.
@@ -18961,7 +18945,7 @@ extension Checker {
     }
 
     func isSymbolWithNumericName(_ symbol: Symbol) -> Bool {
-        if isNumericName(symbol.name) {
+        if TSwift.isNumericName(symbol.name) {
             return true
         }
         if !symbol.declarationList.isEmpty {
@@ -18984,7 +18968,7 @@ extension Checker {
         case .computedPropertyName:
             return isNumericComputedName(name)
         case .identifier, .numericLiteral, .stringLiteral:
-            return isNumericName(name.text)
+            return TSwift.isNumericName(name.text)
         default:
             break
         }
@@ -19771,16 +19755,16 @@ extension Checker {
             antecedent = getFlowNodeOfNode(expr.parent)
         }
         if antecedent.isNone {
-            antecedent = FlowNode.make(flags: .start)
+            antecedent = CurrentArena.use { FlowNode.make(.start, in: &$0) }
         }
-        let trueCondition = FlowNode.make(flags: .trueCondition, node: expr, antecedent: antecedent)
+        let trueCondition = CurrentArena.use { FlowNode.make(.trueCondition, expr, antecedent, in: &$0) }
         let trueType = getFlowTypeOfReferenceEx(param.name, initType, initType, fn, trueCondition)
         if trueType == initType {
             return .none
         }
         // "x is T" means that x is T if and only if it returns true. If it returns false then x is not T.
         // This means that if the function is called with an argument of type trueType, there can't be anything left in the `else` branch. It must reduce to `never`.
-        let falseCondition = FlowNode.make(flags: .falseCondition, node: expr, antecedent: antecedent)
+        let falseCondition = CurrentArena.use { FlowNode.make(.falseCondition, expr, antecedent, in: &$0) }
         let falseSubtype = getReducedType(getFlowTypeOfReferenceEx(param.name, initType, trueType, fn, falseCondition))
         if falseSubtype.flags.has(.never) {
             return trueType
@@ -20590,7 +20574,7 @@ extension Checker {
                 }
                 if singleProp.isNone {
                     singleProp = prop
-                    propFlags = (prop.flags & .accessor).or(.property)
+                    propFlags = prop.flags.has(.accessor) ? prop.flags & .accessor : .property
                 } else if prop != singleProp {
                     let isInstantiation = getTargetSymbol(prop) == getTargetSymbol(singleProp)
                     // If the symbols are instances of one another with identical types - consider the symbols
@@ -21048,11 +21032,11 @@ extension Checker {
         if t.flags.has(.intersection) && t.objectFlags.has(.isNeverIntersection) {
             let neverProp = getPropertiesOfUnionOrIntersectionType(t).find(isDiscriminantWithNeverType)
             if neverProp.exists {
-                return newDiagnosticChainForNode(chain, node, .the_intersection_0_was_reduced_to_never_because_property_1_has_conflicting_types_in_some_constituents, [.string(typeToStringEx(t, .none, .noTypeReduction, .none)), .string(symbolToString(neverProp))])
+                return newDiagnosticChainForNode(chain, node, .the_intersection_0_was_reduced_to_never_because_property_1_has_conflicting_types_in_some_constituents, [.string(typeToStringEx(t, .none, .noTypeReduction)), .string(symbolToString(neverProp))])
             }
             let privateProp = getPropertiesOfUnionOrIntersectionType(t).find(isConflictingPrivateProperty)
             if privateProp.exists {
-                return newDiagnosticChainForNode(chain, node, .the_intersection_0_was_reduced_to_never_because_property_1_exists_in_multiple_constituents_and_is_private_in_some, [.string(typeToStringEx(t, .none, .noTypeReduction, .none)), .string(symbolToString(privateProp))])
+                return newDiagnosticChainForNode(chain, node, .the_intersection_0_was_reduced_to_never_because_property_1_exists_in_multiple_constituents_and_is_private_in_some, [.string(typeToStringEx(t, .none, .noTypeReduction)), .string(symbolToString(privateProp))])
             }
         }
         return chain
@@ -22414,7 +22398,7 @@ extension Checker {
                         message = .generic_type_0_requires_between_1_and_2_type_arguments
                     }
                 }
-                let typeStr = typeToStringEx(t, .none, .writeArrayAsGenericType, .none)
+                let typeStr = typeToStringEx(t, .none, .writeArrayAsGenericType)
                 error(node, message, [.string(typeStr), .number(minTypeArgumentCount), .number(typeParameters.count)])
                 if !isJs {
                     // TODO: Adopt same permissive behavior in TS as in JS to reduce follow-on editing experience failures (requires editing fillMissingTypeArguments)
@@ -23026,14 +23010,13 @@ extension Checker {
         let nodeLinks = nodeLinks.get(node)
         if !nodeLinks.flags.has(.enumValuesComputed) {
             nodeLinks.flags |= .enumValuesComputed
-            var autoValue = Double()
+            var autoValue: Double? = 0
             var previous: Node = .none
             for member in node.members.nodes {
                 let result = computeEnumMemberValue(member, autoValue, previous)
                 enumMemberLinks.get(member).value = result
                 if case let (value, isNumber) = result.value.numberIfAny, isNumber {
-                    let nextValue = Out<Double>(value + 1)
-                    autoValue = nextValue
+                    autoValue = value + 1
                 } else {
                     autoValue = nil
                 }
@@ -23042,14 +23025,14 @@ extension Checker {
         }
     }
 
-    func computeEnumMemberValue(_ member: Node, _ autoValue: Out<Double>!, _ previous: Node) -> EvaluationResult {
+    func computeEnumMemberValue(_ member: Node, _ autoValue: Double?, _ previous: Node) -> EvaluationResult {
         if isComputedNonLiteralName(member.name) {
             error(member.name, .computed_property_names_are_not_allowed_in_enums)
         } else if member.name.kind == .bigIntLiteral {
             error(member.name, .an_enum_member_cannot_have_a_numeric_name)
         } else {
             let text = getTextOfPropertyName(member.name)
-            if isNumericName(text) && !isInfinityOrNaNString(text) {
+            if TSwift.isNumericName(text) && !isInfinityOrNaNString(text) {
                 error(member.name, .an_enum_member_cannot_have_a_numeric_name)
             }
         }
@@ -23059,7 +23042,7 @@ extension Checker {
         // In ambient non-const numeric enum declarations, enum members without initializers are
         // considered computed members (as opposed to having auto-incremented values).
         if member.parent.flags.has(.ambient) && !isEnumConst(member.parent) {
-            return newResult(.none, false, false, false)
+            return EvaluationResult()
         }
         // If the member declaration specifies no value, the member is considered a constant enum member.
         // If the member is the first member in the enum declaration, it is assigned the value zero.
@@ -23067,7 +23050,7 @@ extension Checker {
         // occurs if the immediately preceding member is not a constant enum member.
         if autoValue == nil {
             error(member.name, .enum_member_must_have_initializer)
-            return newResult(.none, false, false, false)
+            return EvaluationResult()
         }
         if compilerOptions.getIsolatedModules() && previous.exists && previous.initializer.exists {
             let prevValue = getEnumMemberValue(previous)
@@ -23076,7 +23059,7 @@ extension Checker {
                 error(member.name, .enum_member_following_a_non_literal_numeric_member_must_have_an_initializer_when_isolatedModules_is_enabled)
             }
         }
-        return newResult(.number(autoValue.value), false, false, false)
+        return EvaluationResult(value: .number(autoValue!))
     }
 
     func computeConstantEnumMemberValue(_ member: Node) -> EvaluationResult {
@@ -23110,14 +23093,14 @@ extension Checker {
         case .identifier, .propertyAccessExpression:
             let symbol = resolveEntityName(expr, .value, true, false, .none)
             if symbol.isNone {
-                return newResult(.none, false, false, false)
+                return EvaluationResult()
             }
             if expr.kind == .identifier {
                 if isInfinityOrNaNString(expr.text) && (symbol == getGlobalSymbol(expr.text, .value, nil)) {
                     // Technically we resolved a global lib file here, but the decision to treat this as numeric
                     // is more predicated on the fact that the single-file resolution *didn't* resolve to a
                     // different meaning of `Infinity` or `NaN`. Transpilers handle this no problem.
-                    return newResult(.number(Double(javaScript: expr.text)), false, false, false)
+                    return EvaluationResult(value: .number(Double(javaScript: expr.text)))
                 }
             }
             if symbol.flags.has(.enumMember) {
@@ -23131,12 +23114,12 @@ extension Checker {
                 if declaration.exists && declaration.kind == .variableDeclaration && declaration.type.isNone && declaration.initializer.exists && (location.isNone || declaration != location && isBlockScopedNameDeclaredBeforeUse(declaration, location)) {
                     let result = evaluate(declaration.initializer, declaration)
                     if location.exists && location.sourceFile != declaration.sourceFile {
-                        return newResult(result.value, false, true, true)
+                        return EvaluationResult(value: result.value, resolvedOtherFiles: true, hasExternalReferences: true)
                     }
-                    return newResult(result.value, result.isSyntacticallyString, result.resolvedOtherFiles, true)
+                    return EvaluationResult(value: result.value, isSyntacticallyString: result.isSyntacticallyString, resolvedOtherFiles: result.resolvedOtherFiles, hasExternalReferences: true)
                 }
             }
-            return newResult(.none, false, false, false)
+            return EvaluationResult()
         case .elementAccessExpression:
             let root = expr.expression
             if isEntityNameExpression(root) && expr.asElementAccessExpression.argumentExpression.isStringLiteralLike {
@@ -23152,7 +23135,7 @@ extension Checker {
                     }
                 }
             }
-            return newResult(.none, false, false, false)
+            return EvaluationResult()
         default:
             break
         }
@@ -23163,15 +23146,15 @@ extension Checker {
         let declaration = symbol.valueDeclaration
         if declaration.isNone || declaration == location {
             error(expr, .property_0_is_used_before_being_assigned, [.string(symbolToString(symbol))])
-            return newResult(.none, false, false, false)
+            return EvaluationResult()
         }
         if !isBlockScopedNameDeclaredBeforeUse(declaration, location) {
             error(expr, .a_member_initializer_in_a_enum_declaration_cannot_reference_members_declared_after_it_including_members_defined_in_other_enums)
-            return newResult(.number(0), false, false, false)
+            return EvaluationResult(value: .number(0))
         }
         let value = getEnumMemberValue(declaration)
         if location.parent != declaration.parent {
-            return newResult(value.value, value.isSyntacticallyString, value.resolvedOtherFiles, true)
+            return EvaluationResult(value: value.value, isSyntacticallyString: value.isSyntacticallyString, resolvedOtherFiles: value.resolvedOtherFiles, hasExternalReferences: true)
         }
         return value
     }
@@ -24890,7 +24873,7 @@ extension Checker {
     func getIntersectionTypeEx(_ types: Slice<Type>, _ flags: IntersectionFlags, _ alias: TypeAlias) -> Type {
         let set: TemporaryTypeSet! = getTemporaryTypeSet()
         defer { releaseTemporaryTypeSet(set) }
-        let includes = addTypesToIntersection(set.orderedSet, .none, types)
+        let includes = addTypesToIntersection(&set.orderedSet, .none, types)
         var typeSet = set.values
         var objectFlags = ObjectFlags.none
         // An intersection type is considered empty if it contains
@@ -25037,20 +25020,20 @@ extension Checker {
 
     // Add the given types to the given type set. Order is preserved, freshness is removed from literal
     // types, duplicates are removed, and nested types of the given kind are flattened into the set.
-    func addTypesToIntersection(_ typeSet: OrderedSet<Type>!, _ includes: TypeFlags, _ types: Slice<Type>) -> TypeFlags {
+    func addTypesToIntersection(_ typeSet: inout OrderedSet<Type>, _ includes: TypeFlags, _ types: Slice<Type>) -> TypeFlags {
         var includes = includes
         for t in types {
-            includes = addTypeToIntersection(typeSet, includes, getRegularTypeOfLiteralType(t))
+            includes = addTypeToIntersection(&typeSet, includes, getRegularTypeOfLiteralType(t))
         }
         return includes
     }
 
-    func addTypeToIntersection(_ typeSet: OrderedSet<Type>!, _ includes: TypeFlags, _ t: Type) -> TypeFlags {
+    func addTypeToIntersection(_ typeSet: inout OrderedSet<Type>, _ includes: TypeFlags, _ t: Type) -> TypeFlags {
         var includes = includes
         var t = t
         let flags = t.flags
         if flags.has(.intersection) {
-            return addTypesToIntersection(typeSet, includes, t.types)
+            return addTypesToIntersection(&typeSet, includes, t.types)
         }
         if isEmptyAnonymousObjectType(t) {
             if !includes.has(.includesEmptyObject) {
@@ -25792,7 +25775,7 @@ extension Checker {
                     return propType
                 }
             }
-            if everyType(objectType, isTupleType) && isNumericName(propName) {
+            if everyType(objectType, isTupleType) && TSwift.isNumericName(propName) {
                 let index = Double(javaScript: propName)
                 if accessNode.exists && everyType(objectType, { t in !t.targetTupleType.combinedFlags.has(.variable) }) && !accessFlags.has(.allowMissing) {
                     let indexNode = getIndexNodeForAccessExpression(accessNode)
@@ -26800,7 +26783,7 @@ extension Checker {
                 // Otherwise, get the declared constraint type, and if the constraint type is a type parameter,
                 // get the constraint of that type parameter. If the resulting type is an indexed type 'keyof T',
                 // the modifiers type is T. Otherwise, the modifiers type is unknown.
-                let declaredType = getTypeFromMappedTypeNode(m.declaration.node)
+                let declaredType = getTypeFromMappedTypeNode(m.declaration)
                 let constraint = getConstraintTypeFromMappedType(declaredType)
                 var extendedConstraint = constraint
                 if constraint.exists && constraint.flags.has(.typeParameter) {
@@ -27747,7 +27730,7 @@ extension Checker {
 
     func getTemplateStringForType(_ t: Type) -> Text {
         if t.flags.has(.stringLiteral | .numberLiteral | .booleanLiteral | .bigIntLiteral) {
-            return anyToString(t.value)
+            return t.value.converted
         } else if t.flags.has(.nullable) {
             return t.name
         }
@@ -28394,7 +28377,7 @@ extension Checker {
                     let name = left.name
                     if name.kind == .privateIdentifier {
                         if thisType.symbol.exists {
-                            symbol = getPropertyOfType(thisType, privateName(name.text, in: thisType.symbol))
+                            symbol = getPropertyOfType(thisType, thisType.symbol.privateName(name.text))
                         }
                     } else {
                         symbol = getPropertyOfType(thisType, name.text)
@@ -29160,7 +29143,7 @@ extension Checker {
 
     func getTypeFromIndexInfosOfContextualType(_ t: Type, _ name: Text, _ nameType: Type) -> Type {
         var nameType = nameType
-        if isTupleType(t) && isNumericName(name) && Double(javaScript: name) >= 0 {
+        if isTupleType(t) && TSwift.isNumericName(name) && Double(javaScript: name) >= 0 {
             let restType = getElementTypeOfSliceOfTupleType(t, t.targetTupleType.fixedLength, 0, false, true)
             if restType.exists {
                 return restType

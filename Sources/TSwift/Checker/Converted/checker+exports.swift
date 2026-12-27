@@ -80,10 +80,7 @@ extension Checker {
     }
 
     func getNameTypeOfSymbol(_ symbol: Symbol) -> Type {
-        if case let links = valueSymbolLinks.tryGet(symbol), links.exists {
-            return links.nameType
-        }
-        return .none
+        return valueSymbolLinks.get(symbol).nameType
     }
 
     func getTrueTypeOfConditionalType(_ t: Type) -> Type {

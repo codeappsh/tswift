@@ -9,6 +9,9 @@ struct LibraryFeature {
         return byType[type.string]?.first { $0.members.contains(member) }.map { Text($0.library) } ?? .none
     }
 
+    /// The library that a type is in.
+    static func library(of type: Text) -> Text { byType[type.string].map { Text($0[0].library) } ?? .none }
+
     private static let byType: [String: [LibraryFeature]] = [
         "Array": [
             LibraryFeature(library: "es2015", members: [

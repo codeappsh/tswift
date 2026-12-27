@@ -10,7 +10,11 @@ extension Checker {
 
     func putInferenceState(_ n: InferenceState) {
         n.visited.removeAll()
-        n = InferenceState.make(inferences: n.inferences.emptied, visited: n.visited, sourceStack: n.sourceStack.emptied, targetStack: n.targetStack.emptied, next: freeinferenceState)
+        (n.inferences, n.sourceStack, n.targetStack) = (n.inferences.emptied, n.sourceStack.emptied, n.targetStack.emptied)
+        (n.originalSource, n.originalTarget, n.propagationType) = (.none, .none, .none)
+        (n.priority, n.inferencePriority, n.expandingFlags) = (.none, .none, .none)
+        (n.contravariant, n.bivariant) = (false, false)
+        n.next = freeinferenceState
         freeinferenceState = n
     }
 
@@ -1504,7 +1508,7 @@ func getTypeDepth(_ t: Type, _ maxDepth: Int) -> Int {
             return getTypeListDepth(t.alias.typeArguments, maxDepth - 1) + 1
         }
         if t.objectFlags.has(.reference) {
-            if case let typeArguments = t.checker.getTypeArguments(t), !typeArguments.isEmpty {
+            if case let typeArguments = Checker.current.getTypeArguments(t), !typeArguments.isEmpty {
                 return getTypeListDepth(typeArguments, maxDepth - 1) + 1
             }
         }

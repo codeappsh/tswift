@@ -14,8 +14,8 @@ extension Checker {
             return
         }
         let isJs = node.isInJavaScriptFile
-        let parameters = HandleSet<Text>.make()
-        let excludedParameters = HandleSet<Int>.make()
+        var parameters = HandleSet<Text>.make()
+        var excludedParameters = HandleSet<Int>.make()
         for (i, param) in node.parameters.nodes.enumerated() {
             let name = param.asParameterDeclaration.name
             if name.kind == .identifier {

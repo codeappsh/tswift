@@ -1,6 +1,7 @@
-// Factory functions
-func getMappedType(_ t: Type, _ mapper: Mapper) -> Type {
-    return checker.map(getNonDistributedTypeParameter(t), with: mapper)
+extension Checker {
+    func getMappedType(_ t: Type, _ mapper: Mapper) -> Type {
+        return map(getNonDistributedTypeParameter(t), with: mapper)
+    }
 }
 
 func newTypeMapper(_ sources: Slice<Type>, _ targets: Slice<Type>) -> Mapper {

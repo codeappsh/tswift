@@ -33,3 +33,8 @@ extension TextBuilder {
         }
     }
 }
+
+extension Text {
+    /// Whether this is what `Symbol.privateName` made.
+    var isPrivateName: Bool { count > 1 && self[0] == SymbolName.internalPrefix && self[1] == 0x23 }
+}

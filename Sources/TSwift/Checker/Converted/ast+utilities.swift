@@ -399,11 +399,11 @@ func isExclusivelyTypeOnlyImportOrExport(_ node: Node) -> Bool {
         return node.isTypeOnly
     case .importDeclaration, .jsImportDeclaration:
         if case let importClause = node.importClause, importClause.exists {
-            return importClause.asImportClause.isTypeOnly
+            return (importClause.asImportClause.phaseModifier == .typeKeyword)
         }
     case .jsDocImportTag:
         if case let importClause = node.importClause, importClause.exists {
-            return importClause.asImportClause.isTypeOnly
+            return (importClause.asImportClause.phaseModifier == .typeKeyword)
         }
     default:
         break
@@ -482,9 +482,9 @@ func getAssignmentDeclarationKind(_ node: Node) -> JSDeclarationKind {
         if node.isInJavaScriptFile && isBindableObjectDefinePropertyCall(node) {
             let entityName = node.arguments.nodes[0]
             if isExportsIdentifier(entityName) || isModuleExportsAccessExpression(entityName) {
-                return .objectDefinePropertyExports
+                return .definePropertyExports
             }
-            return .objectDefinePropertyValue
+            return .definePropertyValue
         }
     default:
         break
@@ -602,7 +602,7 @@ func isBooleanLiteral(_ node: Node) -> Bool {
 }
 
 func isLiteralExpression(_ node: Node) -> Bool {
-    return (Kind.firstLiteralToken...Kind.lastLiteralToken).contains(node.kind)
+    return node.kind.isBetween(.firstLiteralToken, .lastLiteralToken)
 }
 
 // Returns true if the node is a CallExpression to the identifier 'require' with
@@ -702,7 +702,7 @@ func isJsxOpeningLikeElement(_ node: Node) -> Bool {
 }
 
 func isUnterminatedLiteral(_ node: Node) -> Bool {
-    return (Kind.firstLiteralToken...Kind.lastLiteralToken).contains(node.kind) && node.tokenFlags.has(.unterminated) || isTemplateLiteralKind(node.kind) && node.templateFlags.has(.unterminated)
+    return node.kind.isBetween(.firstLiteralToken, .lastLiteralToken) && node.tokenFlags.has(.unterminated) || isTemplateLiteralKind(node.kind) && node.templateFlags.has(.unterminated)
 }
 
 func isJsxCallLike(_ node: Node) -> Bool {
@@ -2510,58 +2510,6 @@ func getHeritageClauses(_ node: Node) -> NodeList {
 
 func isNullishCoalesce(_ node: Node) -> Bool {
     return node.kind == .binaryExpression && node.asBinaryExpression.operatorToken.kind == .questionQuestionToken
-}
-
-func getModuleInstanceStateForAliasTarget(_ node: Node, _ ancestors: Slice<Node>, _ visited: Map<Int, ModuleInstanceState>) -> ModuleInstanceState {
-    var ancestors = ancestors
-    let name = node.propertyNameOrName
-    if name.kind != .identifier {
-        // Skip for invalid syntax like this: export { "x" }
-        return .instantiated
-    }
-    do {
-        var (ancestors, p) = popAncestor(ancestors, node)
-        while p.exists {
-            if p.kind == .block || p.kind == .moduleBlock || p.kind == .sourceFile {
-                var found = ModuleInstanceState.unknown
-                let statementsAncestors = pushAncestor(ancestors, p)
-                for statement in p.statements.nodes {
-                    if nodeHasName(statement, name) {
-                        let state = getModuleInstanceStateCached(statement, statementsAncestors, visited)
-                        if found == .unknown || state > found {
-                            found = state
-                        }
-                        if found == .instantiated {
-                            return found
-                        }
-                        if statement.kind == .importEqualsDeclaration {
-                            // Treat re-exports of import aliases as instantiated since they're ambiguous. This is consistent
-                            // with `export import x = mod.x` being treated as instantiated:
-                            //   import x = mod.x;
-                            //   export { x };
-                            found = .instantiated
-                        }
-                    }
-                }
-                if found != .unknown {
-                    return found
-                }
-            }
-            (ancestors, p) = popAncestor(ancestors, p)
-        }
-    }
-    // Couldn't locate, assume could refer to a value
-    return .instantiated
-}
-
-// If a virtual `Parent` exists on the stack, returns the previous stack entry and the virtual `Parent“.
-// Otherwise, we return `nil` and the value of `node.Parent`.
-func popAncestor(_ ancestors: Slice<Node>, _ node: Node) -> (Slice<Node>, Node) {
-    if ancestors.isEmpty {
-        return (.none, node.parent)
-    }
-    let n = ancestors.count - 1
-    return (ancestors.prefix(n), ancestors[n])
 }
 
 func nodeHasName(_ statement: Node, _ id: Node) -> Bool {

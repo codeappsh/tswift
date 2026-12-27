@@ -17,6 +17,14 @@ final class Diagnostic: @unchecked Sendable {
         self.arguments = arguments
     }
 
+    /// The same problem, as a suggestion.
+    func asSuggestion() -> Diagnostic {
+        let copy = Diagnostic(message, range, arguments)
+        (copy.file, copy.category, copy.isSkippedWithoutEmit) = (file, .suggestion, isSkippedWithoutEmit)
+        (copy.related, copy.chain) = (related, chain)
+        return copy
+    }
+
     /// The message with `{0}`, `{1}` and so on filled in.
     var text: String {
         var text = message.text.description

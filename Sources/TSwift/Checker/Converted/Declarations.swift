@@ -182,7 +182,8 @@ struct InferenceFlags: FlagSet {
     @inline(__always) static var noConstraintChecks: Self { Self(raw: 0x8) }
 }
 
-struct InferencePriority: FlagSet {
+struct InferencePriority: FlagSet, Comparable {
+    static func < (a: Self, b: Self) -> Bool { Int32(bitPattern: a.raw) < Int32(bitPattern: b.raw) }
     var raw: UInt32
     @inline(__always) init(raw: UInt32) { self.raw = raw }
     @inline(__always) static var none: Self { Self(raw: 0x0) }
@@ -714,7 +715,7 @@ final class TypeResolution {
     var propertyName: TypeSystemPropertyName = .none
     var result: Bool = false
 
-    init(target: Entity = .none, propertyName: TypeSystemPropertyName = .none, result: Bool = false) {
+    init(target: Entity = Entity(), propertyName: TypeSystemPropertyName = .none, result: Bool = false) {
         self.target = target
         self.propertyName = propertyName
         self.result = result
@@ -926,7 +927,7 @@ struct NonExistentPropertyKey: MapKey {
     }
 }
 
-struct FlowLoopKey: MapKey {
+struct FlowLoopKey: MapKey, Equatable {
     var flowNode: FlowNode = .none
     var refKey: TypeKey = .none
 
@@ -1563,6 +1564,16 @@ final class Relater {
         self.relationCount = relationCount
         self.next = next
     }
+
+    /// Ready to be used again. The lists keep their room.
+    func reset(next: Relater?) {
+        (relation, errorNode, errorChain, relatedInfo) = (nil, .none, nil, [])
+        maybeKeys.removeAll(keepingCapacity: true)
+        (sourceStack, targetStack) = (sourceStack.emptied, targetStack.emptied)
+        (maybeCount, sourceDepth, targetDepth, relationCount) = (0, 0, 0, 0)
+        (expandingFlags, overflow) = (.none, false)
+        self.next = next
+    }
 }
 
 struct AccessibleSymbolChainContext: Handle {
@@ -2122,7 +2133,7 @@ final class Checker {
     let scanCache = TextCache()
     var jsDocCommentsByFile: [SourceFileNode: [Node: Slice<Node>]] = [:]
     let results = Results()
-    let arena: UnsafeMutablePointer<Arena>
+    let arena = UnsafeMutablePointer<Arena>.allocate(capacity: 1)
     var factory: NodeFactory
     var typeCount = 0
     var signatureCount = 0
@@ -2131,7 +2142,18 @@ final class Checker {
     var deferredTargets: [[() -> Type]] = []
     var comparers: [(Type, Type, Bool) -> Ternary] = []
 
-    var id: UInt32 = 0
+    /// Empty. Use `init(program)`.
+    fileprivate(set) var id: UInt32 = 0
+
+    init() {
+        arena.initialize(to: Arena())
+        factory = NodeFactory(in: .none)
+    }
+
+    deinit {
+        arena.deinitialize(count: 1)
+        arena.deallocate()
+    }
     var program: Program!
     var compilerOptions: CompilerOptions!
     var files: Slice<SourceFileNode> = .none
@@ -2165,7 +2187,6 @@ final class Checker {
     var wasCanceled: Bool = false
     var arrayVariances: Slice<VarianceFlags> = .none
     var globals: SymbolTable = .none
-    var evaluate: ((Node, Node) -> EvaluationResult)!
     var stringLiteralTypes: Map<Text, Type> = .none
     var numberLiteralTypes: Map<Double, Type> = .none
     var nanType: Type = .none

@@ -222,7 +222,7 @@ extension Checker {
                 let targetProperty = getPropertyOfType(targetEnumType, sourceProperty.name)
                 if targetProperty.isNone || !targetProperty.flags.has(.enumMember) {
                     if errorReporter != nil {
-                        errorReporter!(.property_0_is_missing_in_type_1, [.string(symbolToString(sourceProperty)), .string(typeToStringEx(getDeclaredTypeOfSymbol(targetSymbol), .none, .useFullyQualifiedType, .none))])
+                        errorReporter!(.property_0_is_missing_in_type_1, [.string(symbolToString(sourceProperty)), .string(typeToStringEx(getDeclaredTypeOfSymbol(targetSymbol), .none, .useFullyQualifiedType))])
                     }
                     enumRelation[key] = .failed
                     return false
@@ -248,7 +248,7 @@ extension Checker {
                     let (_, targetIsString) = targetValue.textIfAny
                     if sourceIsString || targetIsString {
                         if errorReporter != nil {
-                            let knownStringValue = sourceValue.or(targetValue)
+                            let knownStringValue = sourceValue.exists ? sourceValue : targetValue
                             errorReporter!(.one_value_of_0_1_is_the_string_2_and_the_other_is_assumed_to_be_an_unknown_numeric_value, [.string(symbolToString(targetSymbol)), .string(symbolToString(targetProperty)), .string(valueToString(knownStringValue))])
                         }
                         enumRelation[key] = .failed
@@ -475,7 +475,7 @@ extension Checker {
         }
         if diagnosticFactory != nil {
             // Use the custom diagnostic factory if provided (e.g., for JSX text children with dynamic error messages)
-            diags.value.append(diagnosticFactory!(prop))
+            diags.value.append(diagnosticFactory!(prop)!)
         } else if exactOptionalPropertyTypes && isExactOptionalPropertyMismatch(specificSource, targetPropType) {
             diags.value.append(createDiagnosticForNode(prop, .type_0_is_not_assignable_to_type_1_with_exactOptionalPropertyTypes_Colon_true_Consider_adding_undefined_to_the_type_of_the_target, [.string(typeToString(specificSource)), .string(typeToString(targetPropType))]))
         } else {
@@ -688,7 +688,7 @@ extension Checker {
         return false
     }
 
-    func getBestMatchingType(_ source: Type, _ target: Type, _ isRelatedTo: (Type, Type) -> Ternary) -> Type {
+    func getBestMatchingType(_ source: Type, _ target: Type, _ isRelatedTo: @escaping (Type, Type) -> Ternary) -> Type {
         if case let t = findMatchingDiscriminantType(source, target, isRelatedTo), t.exists {
             return t
         }
@@ -968,7 +968,7 @@ extension Checker {
         return .none
     }
 
-    func discriminateTypeByDiscriminableItems(_ target: Type, _ discriminator: Discriminator!) -> Type {
+    func discriminateTypeByDiscriminableItems(_ target: Type, _ discriminator: any Discriminator) -> Type {
         let types = target.types
         let include = Slice<Ternary>(zeros: types.count)
         for (i, t) in types.enumerated() {
@@ -1050,7 +1050,7 @@ extension Checker {
     }
 
     func getTypeNameForErrorDisplay(_ t: Type) -> Text {
-        return typeToStringEx(t, .none, .useFullyQualifiedType, .none)
+        return typeToStringEx(t, .none, .useFullyQualifiedType)
     }
 
     func symbolValueDeclarationIsContextSensitive(_ symbol: Symbol) -> Bool {
@@ -1108,7 +1108,7 @@ extension Checker {
                 let variances = Slice<VarianceFlags>(zeros: typeParameters.count)
                 for (i, tp) in typeParameters.enumerated() {
                     let modifiers = getTypeParameterModifiers(tp)
-                    var variance: VarianceFlags = .none
+                    var variance = VarianceFlags.independent
                     if modifiers.has(.out) {
                         if modifiers.has(.in) {
                             variance = .invariant
@@ -1125,7 +1125,7 @@ extension Checker {
                         // invariance, covariance, contravariance or bivariance.
                         let typeWithSuper = createMarkerType(symbol, tp, markerSuperType)
                         let typeWithSub = createMarkerType(symbol, tp, markerSubType)
-                        variance = (isTypeAssignableTo(typeWithSub, typeWithSuper) ? .covariant : .none) | (isTypeAssignableTo(typeWithSuper, typeWithSub) ? .contravariant : .none)
+                        variance = (isTypeAssignableTo(typeWithSub, typeWithSuper) ? .covariant : .invariant) | (isTypeAssignableTo(typeWithSuper, typeWithSub) ? .contravariant : .invariant)
                         // If the instantiations appear to be related bivariantly it may be because the
                         // type parameter is independent (i.e. it isn't witnessed anywhere in the generic
                         // type). To determine this we compare instantiations where the type parameter is
@@ -1239,7 +1239,7 @@ extension Checker {
         return compareSignaturesRelated(source, target, ignoreReturnTypes ? .ignoreReturnTypes : .none, false, nil, compareTypesAssignable, .none) != .false
     }
 
-    func compareSignaturesRelated(_ source: Signature, _ target: Signature, _ checkMode: SignatureCheckMode, _ reportErrors: Bool, _ errorReporter: ((Message?, [LiteralValue]) -> Void)?, _ compareTypes: (Type, Type, Bool) -> Ternary, _ reportUnreliableMarkers: Mapper) -> Ternary {
+    func compareSignaturesRelated(_ source: Signature, _ target: Signature, _ checkMode: SignatureCheckMode, _ reportErrors: Bool, _ errorReporter: ((Message?, [LiteralValue]) -> Void)?, _ compareTypes: @escaping (Type, Type, Bool) -> Ternary, _ reportUnreliableMarkers: Mapper) -> Ternary {
         var source = source
         var target = target
         if source == target {
@@ -1420,7 +1420,7 @@ extension Checker {
         return result
     }
 
-    func compareTypePredicateRelatedTo(_ source: TypePredicate, _ target: TypePredicate, _ reportErrors: Bool, _ errorReporter: ((Message?, [LiteralValue]) -> Void)?, _ compareTypes: (Type, Type, Bool) -> Ternary) -> Ternary {
+    func compareTypePredicateRelatedTo(_ source: TypePredicate, _ target: TypePredicate, _ reportErrors: Bool, _ errorReporter: ((Message?, [LiteralValue]) -> Void)?, _ compareTypes: @escaping (Type, Type, Bool) -> Ternary) -> Ternary {
         if source.kind != target.kind {
             if reportErrors {
                 errorReporter!(.a_this_based_type_guard_is_not_compatible_with_a_parameter_based_type_guard, [])
@@ -2152,7 +2152,7 @@ extension Checker {
         return false
     }
 
-    func isTypeMatchedByTemplateLiteralType(_ source: Type, _ target: Type, _ compareTypes: (Type, Type, Bool) -> Ternary) -> Bool {
+    func isTypeMatchedByTemplateLiteralType(_ source: Type, _ target: Type, _ compareTypes: @escaping (Type, Type, Bool) -> Ternary) -> Bool {
         let inferences = inferTypesFromTemplateLiteralType(source, target, compareTypes)
         if inferences.exists {
             for (i, inference) in inferences.enumerated() {
@@ -2165,7 +2165,7 @@ extension Checker {
         return false
     }
 
-    func inferTypesFromTemplateLiteralType(_ source: Type, _ target: Type, _ compareTypes: (Type, Type, Bool) -> Ternary) -> Slice<Type> {
+    func inferTypesFromTemplateLiteralType(_ source: Type, _ target: Type, _ compareTypes: @escaping (Type, Type, Bool) -> Ternary) -> Slice<Type> {
         if source.flags.has(.stringLiteral) {
             return inferFromLiteralPartsToTemplateLiteral(.of(getStringLiteralValue(source)), .none, target)
         } else if source.flags.has(.templateLiteral) {
@@ -2295,7 +2295,7 @@ extension Checker {
         return getTemplateLiteralType(.of(Text.none, Text.none), .of(t))
     }
 
-    func isValidTypeForTemplateLiteralPlaceholder(_ source: Type, _ target: Type, _ compareTypes: (Type, Type, Bool) -> Ternary) -> Bool {
+    func isValidTypeForTemplateLiteralPlaceholder(_ source: Type, _ target: Type, _ compareTypes: @escaping (Type, Type, Bool) -> Ternary) -> Bool {
         if target.flags.has(.intersection) {
             return target.types.every({ t in t == emptyTypeLiteralType || isValidTypeForTemplateLiteralPlaceholder(source, t, compareTypes) })
         } else if target.flags.has(.string) || compareTypes(source, target, false) != .false {
@@ -2349,7 +2349,7 @@ extension Checker {
 
     func putRelater(_ r: Relater!) {
         r.maybeKeysSet.removeAll()
-        r = Relater(c: self, maybeKeys: r.maybeKeys.emptied, maybeKeysSet: r.maybeKeysSet, sourceStack: r.sourceStack.emptied, targetStack: r.targetStack.emptied, next: freeRelater)
+        r.reset(next: freeRelater)
         freeRelater = r
     }
 
@@ -2520,7 +2520,7 @@ func getRecursionIdentityTarget(_ t: Type) -> Type {
         return getRecursionIdentityTarget(t.objectType)
     }
     if t.objectFlags & .instantiatedMapped == .instantiatedMapped {
-        let target = t.checker.getModifiersTypeFromMappedType(t)
+        let target = Checker.current.getModifiersTypeFromMappedType(t)
         if target.exists && (target.symbol.exists || target.flags.has(.intersection) && target.types.some({ t in t.symbol.exists })) {
             return getRecursionIdentityTarget(target)
         }
@@ -2561,7 +2561,7 @@ func getRecursionIdentityFromTarget(_ t: Type) -> Entity {
     }
     if t.flags.has(.conditional) {
         // The root object represents the origin of the conditional type
-        return Entity(t.root.node.node)
+        return Entity(t.root.node)
     }
     return Entity(t)
 }
@@ -2730,7 +2730,6 @@ extension Relater {
             if source.flags.has(.singleton) {
                 return .true
             }
-            traceUnionsOrIntersectionsTooLarge(source, target)
             return recursiveTypeRelatedTo(source, target, false, .none, recursionFlags)
         }
         // We fastpath comparing a type parameter to exactly its constraint, as this is _super_ common,
@@ -2787,9 +2786,8 @@ extension Relater {
                 }
                 return .false
             }
-            traceUnionsOrIntersectionsTooLarge(source, target)
             let skipCaching = source.flags.has(.union) && source.types.count < 4 && !target.flags.has(.union) || target.flags.has(.union) && target.types.count < 4 && !source.flags.has(.structuredOrInstantiable)
-            var result: Ternary = 0
+            var result = Ternary.false
             if skipCaching {
                 result = unionOrIntersectionRelatedTo(source, target, reportErrors, intersectionState)
             } else {
@@ -3158,7 +3156,7 @@ extension Relater {
         }
         let saveReliabilityFlags = c.reliabilityFlags
         c.reliabilityFlags = .none
-        var result: Ternary = 0
+        var result = Ternary.false
         if expandingFlags == .both {
             result = .maybe
         } else {
@@ -3330,7 +3328,7 @@ extension Relater {
 
     func structuredTypeRelatedToWorker(_ source: Type, _ target: Type, _ reportErrors: Bool, _ intersectionState: IntersectionState) -> Ternary {
         var source = source
-        var result: Ternary = 0
+        var result = Ternary.false
         let varianceCheckFailed = Out<Bool>(false)
         let originalErrorChain = Out<ErrorChain?>(nil)
         let saveErrorState = getErrorState()
@@ -4719,8 +4717,8 @@ extension Relater {
             reportError(.the_Object_type_is_assignable_to_very_few_other_types_Did_you_mean_to_use_the_any_type_instead)
         } else if source.objectFlags.has(.jsxAttributes) && target.flags.has(.intersection) {
             let targetTypes = target.types
-            let intrinsicAttributes = c.getJsxType(jsxNames.intrinsicAttributes, errorNode)
-            let intrinsicClassAttributes = c.getJsxType(jsxNames.intrinsicClassAttributes, errorNode)
+            let intrinsicAttributes = c.getJsxType(JSXNames.intrinsicAttributes, errorNode)
+            let intrinsicClassAttributes = c.getJsxType(JSXNames.intrinsicClassAttributes, errorNode)
             if !c.isErrorType(intrinsicAttributes) && !c.isErrorType(intrinsicClassAttributes) && (targetTypes.contains(intrinsicAttributes) || targetTypes.contains(intrinsicClassAttributes)) {
                 return
             }
@@ -4732,7 +4730,7 @@ extension Relater {
                 prop = c.getPropertiesOfUnionOrIntersectionType(originalTarget).find(isConflictingPrivateProperty)
             }
             if prop.exists {
-                reportError(message, [.string(c.typeToStringEx(originalTarget, .none, .noTypeReduction, .none)), .string(c.symbolToString(prop))])
+                reportError(message, [.string(c.typeToStringEx(originalTarget, .none, .noTypeReduction)), .string(c.symbolToString(prop))])
             }
         }
         reportRelationError(headMessage, source, target)
@@ -4826,6 +4824,7 @@ extension Relater {
     }
 
     func reportError(_ message: Message!, _ args: [LiteralValue] = []) {
+        var args = args
         var message: Message! = message
         if message == .types_of_property_0_are_incompatible {
             // Suppress if next message is an excess property error
@@ -4853,7 +4852,7 @@ extension Relater {
             }
             if !arg.isEmpty {
                 message = .the_types_returned_by_0_are_incompatible_between_these_types
-                args[0] = arg
+                args[0] = .string(arg)
                 errorChain = errorChain.next.next
             }
             // Transform a property incompatibility message for property 'x' followed by some elaboration message
@@ -4895,29 +4894,11 @@ extension Relater {
     // Return true if the arguments of the first entry on the error chain match the
     // given arguments (where nil acts as a wildcard).
     func chainArgsMatch(_ args: [LiteralValue] = []) -> Bool {
-        for (i, a) in args {
+        for (i, a) in args.enumerated() {
             if a.exists && a != errorChain.args[i] {
                 return false
             }
         }
         return true
-    }
-
-    func traceUnionsOrIntersectionsTooLarge(_ source: Type, _ target: Type) {
-        let tr: Tracer! = c.tracer
-        if tr == nil {
-            return
-        }
-        if source.flags.has(.unionOrIntersection) && target.flags.has(.unionOrIntersection) {
-            if (source.objectFlags & target.objectFlags).has(.primitiveUnion) {
-                // There's a fast path for comparing primitive unions
-                return
-            }
-            let sourceSize = source.types.count
-            let targetSize = target.types.count
-            if sourceSize * targetSize > 1_000_000 {
-                tr.instant(.checkTypes, Text("traceUnionsOrIntersectionsTooLarge_DepthLimit"), Table<Text, LiteralValue>([(Text("sourceId"), source.id), (Text("sourceSize"), .number(sourceSize)), (Text("targetId"), target.id), (Text("targetSize"), .number(targetSize))]))
-            }
-        }
     }
 }

@@ -124,6 +124,7 @@ struct Slice<Element: SlotValue>: SlotValue, Sendable {
     }
     @inline(__always) func prefix(_ count: Int) -> Slice { slice(0, count) }
     @inline(__always) func dropFirst(_ count: Int) -> Slice { slice(count, self.count) }
+    @inline(__always) mutating func removeLast(_ n: Int = 1) { self = prefix(count &- n) }
     /// No elements, but the same room.
     @inline(__always) var emptied: Slice { slice(0, 0) }
     /// The same elements, with no room to grow into what comes after them.

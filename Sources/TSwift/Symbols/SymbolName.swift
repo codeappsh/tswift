@@ -39,6 +39,15 @@ enum SymbolName {
     /// The first parameter of a function, when it is a pattern and has no name of its own.
     @inline(__always) static var firstParameter: Text { name(25) }
 
+    /// The name of a member such as `[Symbol.iterator]`.
+    static func wellKnownSymbol(_ name: Text) -> Text {
+        var builder = TextBuilder()
+        builder.append(internalPrefix)
+        builder.append(UInt8(0x40))
+        builder.append(name)
+        return builder.text
+    }
+
     /// These are also keywords.
     @inline(__always) static var `default`: Text { WellKnown.text(17) }
     @inline(__always) static var module: Text { WellKnown.text(42) }

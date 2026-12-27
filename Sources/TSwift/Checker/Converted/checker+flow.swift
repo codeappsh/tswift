@@ -1,5 +1,5 @@
 nonisolated(unsafe) let typeofNEFacts: Map<Text, TypeFacts> = Map<Text, TypeFacts>([(Text("string"), .typeofNEString), (Text("number"), .typeofNENumber), (Text("bigint"), .typeofNEBigInt), (Text("boolean"), .typeofNEBoolean), (Text("symbol"), .typeofNESymbol), (Text("undefined"), .neUndefined), (Text("object"), .typeofNEObject), (Text("function"), .typeofNEFunction)])
-nonisolated(unsafe) let nonDottedNameCacheKey: TypeKey = TypeKey(of: Text("?"))
+nonisolated(unsafe) let nonDottedNameCacheKey: TypeKey = TypeKey(of: "?")
 func getFlowNodeOfNode(_ node: Node) -> FlowNode {
     let flowNodeData = node.flowNodeData
     if flowNodeData.exists {
@@ -46,7 +46,7 @@ func tryGetNameFromType(_ t: Type) -> (Text, Bool) {
     if t.flags.has(.uniqueESSymbol) {
         return (t.name, true)
     } else if t.flags.has(.stringOrNumberLiteral) {
-        return (anyToString(t.value), true)
+        return (t.value.converted, true)
     }
     return (Text.none, false)
 }
@@ -80,7 +80,10 @@ extension Checker {
     }
 
     func putFlowState(_ f: FlowState!) {
-        f = FlowState(reduceLabels: f.reduceLabels.emptied, next: freeFlowState)
+        (f.reference, f.flowContainer, f.declaredType, f.initialType) = (.none, .none, .none, .none)
+        (f.refKey, f.depth, f.sharedFlowStart) = (.none, 0, 0)
+        f.reduceLabels = f.reduceLabels.emptied
+        f.next = freeFlowState
         freeFlowState = f
     }
 
@@ -189,9 +192,9 @@ extension Checker {
                     continue
                 }
             } else if flags.has(.reduceLabel) {
-                f.reduceLabels.append(flow.node.asFlowReduceLabelData)
+                f.reduceLabels.append(flow)
                 t = getTypeAtFlowNode(f, flow.antecedent)
-                f.reduceLabels = f.reduceLabels.prefix(f.reduceLabels.count - 1)
+                f.reduceLabels.removeLast()
             } else if flags.has(.start) {
                 // Check if we should continue with the control flow of the containing function.
                 let container = flow.node
@@ -879,7 +882,7 @@ extension Checker {
             // prototype object types.
             var mapType: ((Type) -> Type)!
             if checkDerived {
-                mapType = { (t: Type) -> Type in
+                mapType = { [self] (t: Type) -> Type in
                     if isTypeDerivedFrom(t, n) {
                         return t
                     } else if isTypeDerivedFrom(n, t) {
@@ -888,7 +891,7 @@ extension Checker {
                     return neverType
                 }
             } else {
-                mapType = { (t: Type) -> Type in
+                mapType = { [self] (t: Type) -> Type in
                     if isTypeStrictSubtypeOf(t, n) {
                         return t
                     } else if isTypeStrictSubtypeOf(n, t) {
@@ -1024,7 +1027,7 @@ extension Checker {
     }
 
     func getTypeAtSwitchClause(_ f: FlowState!, _ flow: FlowNode) -> FlowType {
-        let data = flow.node.asFlowSwitchClauseData
+        let data = flow
         let expr = data.node.expression.skippingParentheses
         let flowType = getTypeAtFlowNode(f, flow.antecedent)
         var t = flowType.t
@@ -1060,7 +1063,7 @@ extension Checker {
             return t
         }
         let clauseTypes = switchTypes.slice(data.clauses.lowerBound, data.clauses.upperBound)
-        let hasDefaultClause = data.clauses.lowerBound == data.clauses.upperBound || clauseTypes.contains(neverType)
+        let hasDefaultClause = data.clauses.isEmpty || clauseTypes.contains(neverType)
         if t.flags.has(.unknown) && !hasDefaultClause {
             var groundClauseTypes: Slice<Type> = .none
             for (i, s) in clauseTypes.enumerated() {
@@ -1212,7 +1215,7 @@ extension Checker {
         while list.exists {
             defer { list = list.next }
             let antecedent = list.flow
-            if bypassFlow.isNone && antecedent.flags.has(.switchClause) && antecedent.node.asFlowSwitchClauseData.clauses.isEmpty {
+            if bypassFlow.isNone && antecedent.flags.has(.switchClause) && antecedent.clauses.isEmpty {
                 // The antecedent is the bypass branch of a potentially exhaustive switch statement.
                 bypassFlow = antecedent
                 continue
@@ -1244,7 +1247,7 @@ extension Checker {
             // If the bypass flow contributes a type we haven't seen yet and the switch statement
             // isn't exhaustive, process the bypass flow type. Since exhaustiveness checks increase
             // the risk of circularities, we only want to perform them when they make a difference.
-            if !flowType.t.flags.has(.never) && !antecedentTypes.dropFirst(antecedentStart).contains(flowType.t) && !isExhaustiveSwitchStatement(bypassFlow.node.asFlowSwitchClauseData.node) {
+            if !flowType.t.flags.has(.never) && !antecedentTypes.dropFirst(antecedentStart).contains(flowType.t) && !isExhaustiveSwitchStatement(bypassFlow.node) {
                 if flowType.t == f.declaredType && f.declaredType == f.initialType {
                     antecedentTypes = antecedentTypes.prefix(antecedentStart)
                     return FlowType(t: flowType.t)
@@ -1278,7 +1281,7 @@ extension Checker {
     }
 
     func getTypeAtFlowLoopLabel(_ f: FlowState!, _ flow: FlowNode) -> FlowType {
-        if f.refKey.isZero {
+        if f.refKey == .none {
             f.refKey = getFlowReferenceKey(f)
         }
         if f.refKey == nonDottedNameCacheKey {
@@ -1738,7 +1741,7 @@ extension Checker {
     func getLiteralPropertyNameText(_ name: Node) -> (Text, Bool) {
         let t = getLiteralTypeFromPropertyName(name)
         if t.flags.has(.stringLiteral | .numberLiteral) {
-            return (anyToString(t.value), true)
+            return (t.value.converted, true)
         }
         return (Text.none, false)
     }
@@ -2038,7 +2041,7 @@ extension Checker {
                 return getPropertyNameFromType(uniqueType)
             }
         }
-        return SymbolName.prefix + Text("@") + symbolName
+        return SymbolName.wellKnownSymbol(symbolName)
     }
 
     // We require the dotted function name in an assertion expression to be comprised of identifiers
@@ -2393,7 +2396,7 @@ extension Checker {
 
     func getFlowTypeInConstructor(_ symbol: Symbol, _ constructor: Node) -> Type {
         var accessName: Node = .none
-        if symbol.name.hasPrefix(SymbolName.prefix + Text("#")) {
+        if symbol.name.isPrivateName {
             accessName = factory.makePrivateIdentifier(text: symbol.name.dropFirst(symbol.name.index(of: Text("@")) + 1))
         } else {
             accessName = factory.makeIdentifier(text: symbol.name)
@@ -2415,7 +2418,7 @@ extension Checker {
 
     func getFlowTypeInStaticBlocks(_ symbol: Symbol, _ staticBlocks: Slice<Node>) -> Type {
         var accessName: Node = .none
-        if symbol.name.hasPrefix(SymbolName.prefix + Text("#")) {
+        if symbol.name.isPrivateName {
             accessName = factory.makePrivateIdentifier(text: symbol.name.dropFirst(symbol.name.index(of: Text("@")) + 1))
         } else {
             accessName = factory.makeIdentifier(text: symbol.name)
@@ -2499,17 +2502,17 @@ extension Checker {
             } else if flags.has(.switchClause) {
                 // The control flow path representing an unmatched value in a switch statement with
                 // no default clause is unreachable if the switch statement is exhaustive.
-                let data = flow.node.asFlowSwitchClauseData
-                if data.clauses.lowerBound == data.clauses.upperBound && isExhaustiveSwitchStatement(data.node) {
+                let data = flow
+                if data.clauses.isEmpty && isExhaustiveSwitchStatement(data.node) {
                     return false
                 }
                 flow = flow.antecedent
             } else if flags.has(.reduceLabel) {
                 // Cache is unreliable once we start adjusting labels
                 lastFlowNode = .none
-                f.reduceLabels.append(flow.node.asFlowReduceLabelData)
+                f.reduceLabels.append(flow)
                 let result = isReachableFlowNodeWorker(f, flow.antecedent, false)
-                f.reduceLabels = f.reduceLabels.prefix(f.reduceLabels.count - 1)
+                f.reduceLabels.removeLast()
                 return result
             } else {
                 return !flags.has(.unreachable)
@@ -2574,9 +2577,9 @@ extension Checker {
                 // A loop is post-super if the control flow path that leads to the top is post-super.
                 flow = flow.antecedents.flow
             } else if flags.has(.reduceLabel) {
-                f.reduceLabels.append(flow.node.asFlowReduceLabelData)
+                f.reduceLabels.append(flow)
                 let result = isPostSuperFlowNodeWorker(f, flow.antecedent, false)
-                f.reduceLabels = f.reduceLabels.prefix(f.reduceLabels.count - 1)
+                f.reduceLabels.removeLast()
                 return result
             } else {
                 // Unreachable nodes are considered post-super to silence errors

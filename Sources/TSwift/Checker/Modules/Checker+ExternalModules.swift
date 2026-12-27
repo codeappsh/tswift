@@ -103,7 +103,7 @@ extension Checker {
 
     /// Why a file that was found cannot be used with these options.
     private func resolutionProblem(_ module: ResolvedModule, in file: SourceFileNode) -> Message? {
-        let options = compilerOptions
+        let options = compilerOptions!
         let needsJsx: Message? = options.jsx == .none ? .module_0_was_resolved_to_1_but_jsx_is_not_set : nil
         let needsJs: Message? = options.getAllowJS() || !options.getStrictOptionValue(options.noImplicitAny)
             ? nil : .could_not_find_a_declaration_file_for_module_0_1_implicitly_has_an_any_type

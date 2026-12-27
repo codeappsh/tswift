@@ -1,17 +1,3 @@
-// FormatTypeFlags returns the individual flag names as a slice of strings.
-func formatTypeFlags(_ flags: TypeFlags) -> Slice<Text> {
-    var result = Slice<Text>(capacity: bits_OnesCount32(Int(flags.raw)))
-    for fn in typeFlagNames {
-        if flags.has(fn.flag) {
-            result.append(fn.name)
-        }
-    }
-    if result.isEmpty {
-        result.append(Text("None"))
-    }
-    return result
-}
-
 extension VarianceFlags {
     var string: Text {
         let variance = self & VarianceFlags.varianceMask
@@ -30,9 +16,9 @@ extension VarianceFlags {
         default:
             result = Text.none
         }
-        if self & VarianceFlags.unmeasurable != 0 {
+        if has(.unmeasurable) {
             result += Text(" (unmeasurable)")
-        } else if self & VarianceFlags.unreliable != 0 {
+        } else if has(.unreliable) {
             result += Text(" (unreliable)")
         }
         return result

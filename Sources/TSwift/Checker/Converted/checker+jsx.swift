@@ -293,24 +293,19 @@ extension Checker {
         return reportedError
     }
 
-    func generateJsxChildren(_ node: Node, _ getInvalidTextDiagnostic: () -> (Message?, [LiteralValue])) -> [JsxElaborationElement] {
-        return { (yield: (JsxElaborationElement) -> Bool) -> Void in
-            var memberOffset = 0
-            for (i, child) in node.children.nodes.enumerated() {
-                let nameType = getNumberLiteralType(Double(i - memberOffset))
-                let e = getElaborationElementForJsxChild(child, nameType, getInvalidTextDiagnostic)
-                if e.errorNode.exists {
-                    if !yield(e) {
-                        return
-                    }
-                } else {
-                    memberOffset += 1
-                }
+    func generateJsxChildren(_ node: Node, _ getInvalidTextDiagnostic: @escaping () -> (Message?, [LiteralValue])) -> [JsxElaborationElement] {
+        var elements: [JsxElaborationElement] = []
+        for child in node.children.nodes {
+            let nameType = getNumberLiteralType(Double(elements.count))
+            let element = getElaborationElementForJsxChild(child, nameType, getInvalidTextDiagnostic)
+            if element.errorNode.exists {
+                elements.append(element)
             }
         }
+        return elements
     }
 
-    func getElaborationElementForJsxChild(_ child: Node, _ nameType: Type, _ getInvalidTextDiagnostic: () -> (Message?, [LiteralValue])) -> JsxElaborationElement {
+    func getElaborationElementForJsxChild(_ child: Node, _ nameType: Type, _ getInvalidTextDiagnostic: @escaping () -> (Message?, [LiteralValue])) -> JsxElaborationElement {
         switch child.kind {
         case .jsxExpression:
             // child is of the type of the expression
@@ -321,7 +316,7 @@ extension Checker {
                 return JsxElaborationElement()
             }
             // child is a string
-            return JsxElaborationElement(errorNode: child, innerExpression: .none, nameType: nameType, createDiagnostic: { (prop: Node) -> Diagnostic! in
+            return JsxElaborationElement(errorNode: child, innerExpression: .none, nameType: nameType, createDiagnostic: { [self] prop in
                 let (errorMessage, errorArgs) = getInvalidTextDiagnostic()
                 return newDiagnosticForNode(prop, errorMessage, errorArgs)
             })
@@ -757,7 +752,7 @@ extension Checker {
                     links.resolvedType = createArrayType(getUnionType(childTypes))
                 }
                 // Fake up a property declaration for the children
-                childrenPropSymbol.valueDeclaration = factory.makePropertySignatureDeclaration(modifiers: .none, name: factory.makeIdentifier(text: jsxChildrenPropertyName), postfixToken: .none, typeNode: .none, initializer: .none)
+                childrenPropSymbol.valueDeclaration = factory.makePropertySignatureDeclaration(modifiers: .none, name: factory.makeIdentifier(text: jsxChildrenPropertyName), postfixToken: .none, type: .none, initializer: .none)
                 childrenPropSymbol.valueDeclaration.parent = attributeParent
                 childrenPropSymbol.valueDeclaration.asPropertySignatureDeclaration.symbol = childrenPropSymbol
                 let childPropMap = SymbolTable.make()
@@ -815,7 +810,7 @@ extension Checker {
         if elementType.flags.has(.stringLiteral) {
             let intrinsicType = getIntrinsicAttributesTypeFromStringLiteralType(elementType, caller)
             if intrinsicType.isNone {
-                error(caller, .property_0_does_not_exist_on_type_1, [.string(getStringLiteralValue(elementType)), .string(Text("JSX.") + jsxNames.intrinsicElements)])
+                error(caller, .property_0_does_not_exist_on_type_1, [.string(getStringLiteralValue(elementType)), .string(Text("JSX.") + JSXNames.intrinsicElements)])
                 return .none
             }
             let fakeSignature = createSignatureForJSXIntrinsic(caller, intrinsicType)
@@ -845,7 +840,7 @@ extension Checker {
     func getJsxPropsTypeFromCallSignature(_ sig: Signature, _ context: Node) -> Type {
         var propsType = getTypeOfFirstParameterOfSignatureWithFallback(sig, unknownType)
         propsType = getJsxManagedAttributesFromLocatedAttributes(context, getJsxNamespaceAt(context), propsType)
-        let intrinsicAttribs = getJsxType(jsxNames.intrinsicAttributes, context)
+        let intrinsicAttribs = getJsxType(JSXNames.intrinsicAttributes, context)
         if !isErrorType(intrinsicAttribs) {
             propsType = intersectTypes(intrinsicAttribs, propsType)
         }
@@ -878,7 +873,7 @@ extension Checker {
         }
         // Normal case -- add in IntrinsicClassAttributes<T> and IntrinsicAttributes
         var apparentAttributesType = attributesType
-        let intrinsicClassAttribs = getJsxType(jsxNames.intrinsicClassAttributes, context)
+        let intrinsicClassAttribs = getJsxType(JSXNames.intrinsicClassAttributes, context)
         if !isErrorType(intrinsicClassAttribs) {
             let typeParams = getLocalTypeParametersOfClassOrInterfaceOrTypeAlias(intrinsicClassAttribs.symbol)
             let hostClassType = getReturnTypeOfSignature(sig)
@@ -892,7 +887,7 @@ extension Checker {
             }
             apparentAttributesType = intersectTypes(libraryManagedAttributeType, apparentAttributesType)
         }
-        let intrinsicAttribs = getJsxType(jsxNames.intrinsicAttributes, context)
+        let intrinsicAttribs = getJsxType(JSXNames.intrinsicAttributes, context)
         if !isErrorType(intrinsicAttribs) {
             apparentAttributesType = intersectTypes(intrinsicAttribs, apparentAttributesType)
         }
@@ -962,7 +957,7 @@ extension Checker {
 
     func getJsxLibraryManagedAttributes(_ jsxNamespace: Symbol) -> Symbol {
         if jsxNamespace.exists {
-            return getSymbol(jsxNamespace.exports, jsxNames.libraryManagedAttributes, .type)
+            return getSymbol(jsxNamespace.exports, JSXNames.libraryManagedAttributes, .type)
         }
         return .none
     }
@@ -970,7 +965,7 @@ extension Checker {
     func getJsxElementTypeSymbol(_ jsxNamespace: Symbol) -> Symbol {
         // JSX.ElementType [symbol]
         if jsxNamespace.exists {
-            return getSymbol(jsxNamespace.exports, jsxNames.elementType, .type)
+            return getSymbol(jsxNamespace.exports, JSXNames.elementType, .type)
         }
         return .none
     }
@@ -984,7 +979,7 @@ extension Checker {
     //
     //	non-intrinsic elements' attributes type is the element instance type)
     func getJsxElementPropertiesName(_ jsxNamespace: Symbol) -> Text {
-        return getNameFromJsxElementAttributesContainer(jsxNames.elementAttributesPropertyNameContainer, jsxNamespace)
+        return getNameFromJsxElementAttributesContainer(JSXNames.elementAttributesProperty, jsxNamespace)
     }
 
     func getJsxElementChildrenPropertyName(_ jsxNamespace: Symbol) -> Text {
@@ -992,7 +987,7 @@ extension Checker {
             // In these JsxEmit modes the children property is fixed to 'children'
             return Text("children")
         }
-        return getNameFromJsxElementAttributesContainer(jsxNames.elementChildrenAttributeNameContainer, jsxNamespace)
+        return getNameFromJsxElementAttributesContainer(JSXNames.elementChildrenAttribute, jsxNamespace)
     }
 
     // Look into JSX namespace and then look for container with matching name as nameOfAttribPropContainer.
@@ -1050,7 +1045,7 @@ extension Checker {
         // For example:
         //      var CustomTag: "h1" = "h1";
         //      <CustomTag> Hello World </CustomTag>
-        let intrinsicElementsType = getJsxType(jsxNames.intrinsicElements, location)
+        let intrinsicElementsType = getJsxType(JSXNames.intrinsicElements, location)
         if !isErrorType(intrinsicElementsType) {
             let stringLiteralTypeName = getStringLiteralValue(t)
             let intrinsicProp = getPropertyOfType(intrinsicElementsType, stringLiteralTypeName)
@@ -1084,7 +1079,7 @@ extension Checker {
     func createSignatureForJSXIntrinsic(_ node: Node, _ result: Type) -> Signature {
         var elementType = errorType
         if case let namespace = getJsxNamespaceAt(node), namespace.exists {
-            if case let typeSymbol = getSymbol(getExportsOfSymbol(namespace), jsxNames.element, .type), typeSymbol.exists {
+            if case let typeSymbol = getSymbol(getExportsOfSymbol(namespace), JSXNames.element, .type), typeSymbol.exists {
                 elementType = getDeclaredTypeOfSymbol(typeSymbol)
             }
         }
@@ -1110,7 +1105,7 @@ extension Checker {
             return links.resolvedJsxElementAttributesType
         }
         if links.jsxFlags.has(.intrinsicIndexedElement) {
-            let indexInfo = getApplicableIndexInfoForName(getJsxType(jsxNames.intrinsicElements, node), node.tagName.text)
+            let indexInfo = getApplicableIndexInfoForName(getJsxType(JSXNames.intrinsicElements, node), node.tagName.text)
             if indexInfo.exists {
                 links.resolvedJsxElementAttributesType = indexInfo.valueType
                 return links.resolvedJsxElementAttributesType
@@ -1130,7 +1125,7 @@ extension Checker {
         if links.resolvedSymbol.exists {
             return links.resolvedSymbol
         }
-        let intrinsicElementsType = getJsxType(jsxNames.intrinsicElements, node)
+        let intrinsicElementsType = getJsxType(JSXNames.intrinsicElements, node)
         if !isErrorType(intrinsicElementsType) {
             // Property case
             let tagName = node.tagName
@@ -1157,12 +1152,12 @@ extension Checker {
                 return links.resolvedSymbol
             }
             // Wasn't found
-            error(node, .property_0_does_not_exist_on_type_1, [.string(tagName.text), .string(Text("JSX.") + jsxNames.intrinsicElements)])
+            error(node, .property_0_does_not_exist_on_type_1, [.string(tagName.text), .string(Text("JSX.") + JSXNames.intrinsicElements)])
             links.resolvedSymbol = unknownSymbol
             return links.resolvedSymbol
         }
         if noImplicitAny {
-            error(node, .jSX_element_implicitly_has_type_any_because_no_interface_JSX_0_exists, [.string(jsxNames.intrinsicElements)])
+            error(node, .jSX_element_implicitly_has_type_any_because_no_interface_JSX_0_exists, [.string(JSXNames.intrinsicElements)])
         }
         links.resolvedSymbol = unknownSymbol
         return links.resolvedSymbol
@@ -1177,7 +1172,7 @@ extension Checker {
     }
 
     func getJsxElementClassTypeAt(_ location: Node) -> Type {
-        let t = getJsxType(jsxNames.elementClass, location)
+        let t = getJsxType(JSXNames.elementClass, location)
         if isErrorType(t) {
             return .none
         }
@@ -1185,7 +1180,7 @@ extension Checker {
     }
 
     func getJsxElementTypeAt(_ location: Node) -> Type {
-        return getJsxType(jsxNames.element, location)
+        return getJsxType(JSXNames.element, location)
     }
 
     func getJsxElementTypeTypeAt(_ location: Node) -> Type {
@@ -1230,7 +1225,7 @@ extension Checker {
                 resolvedNamespace = resolveName(location, namespaceName, .namespace, nil, false, false)
             }
             if resolvedNamespace.exists {
-                let candidate = resolveSymbol(getSymbol(getExportsOfSymbol(resolveSymbol(resolvedNamespace)), jsxNames.jsx, .namespace))
+                let candidate = resolveSymbol(getSymbol(getExportsOfSymbol(resolveSymbol(resolvedNamespace)), JSXNames.jsx, .namespace))
                 if candidate.exists && candidate != unknownSymbol {
                     if links.exists {
                         links.jsxNamespace = candidate
@@ -1243,7 +1238,7 @@ extension Checker {
             }
         }
         // JSX global fallback
-        let s = resolveSymbol(getGlobalSymbol(jsxNames.jsx, .namespace, nil))
+        let s = resolveSymbol(getGlobalSymbol(JSXNames.jsx, .namespace, nil))
         if s == unknownSymbol {
             return .none
         }
@@ -1261,7 +1256,7 @@ extension Checker {
                     }
                     let jsxFragmentPragma: Pragma! = getPragmaFromSourceFile(file, Text("jsxfrag"))
                     if jsxFragmentPragma != nil {
-                        links.localJsxFragmentFactory = parseIsolatedEntityName(jsxFragmentPragma.args[Text("factory")].value)
+                        links.localJsxFragmentFactory = parseIsolatedEntityName(jsxFragmentPragma.arguments["factory"]?.value)
                         if links.localJsxFragmentFactory.exists {
                             links.localJsxFragmentNamespace = getFirstIdentifier(links.localJsxFragmentFactory).text
                             return links.localJsxFragmentNamespace
@@ -1285,7 +1280,7 @@ extension Checker {
         if _jsxNamespace.isEmpty {
             _jsxNamespace = Text("React")
             if !compilerOptions.jsxFactory.isEmpty {
-                _jsxFactoryEntity = parseIsolatedEntityName(compilerOptions.jsxFactory)
+                _jsxFactoryEntity = parseIsolatedEntityName(compilerOptions.jsxFactory.string)
                 if _jsxFactoryEntity.exists {
                     _jsxNamespace = getFirstIdentifier(_jsxFactoryEntity).text
                 }
@@ -1306,7 +1301,7 @@ extension Checker {
         }
         let jsxPragma: Pragma! = getPragmaFromSourceFile(file, Text("jsx"))
         if jsxPragma != nil {
-            links.localJsxFactory = parseIsolatedEntityName(jsxPragma.args[Text("factory")].value)
+            links.localJsxFactory = parseIsolatedEntityName(jsxPragma.arguments["factory"]?.value)
             if links.localJsxFactory.exists {
                 links.localJsxNamespace = getFirstIdentifier(links.localJsxFactory).text
                 return links.localJsxNamespace
@@ -1335,19 +1330,19 @@ extension Checker {
                 }
                 let jsxFragPragma: Pragma! = getPragmaFromSourceFile(file, Text("jsxfrag"))
                 if jsxFragPragma != nil {
-                    links.localJsxFragmentFactory = parseIsolatedEntityName(jsxFragPragma.args[Text("factory")].value)
+                    links.localJsxFragmentFactory = parseIsolatedEntityName(jsxFragPragma.arguments["factory"]?.value)
                     return links.localJsxFragmentFactory
                 }
             }
         }
         if !compilerOptions.jsxFragmentFactory.isEmpty {
-            return parseIsolatedEntityName(compilerOptions.jsxFragmentFactory)
+            return parseIsolatedEntityName(compilerOptions.jsxFragmentFactory.string)
         }
         return .none
     }
 
-    func parseIsolatedEntityName(_ name: Text) -> Node {
-        let result = TSwift.parseIsolatedEntityName(name)
+    func parseIsolatedEntityName(_ name: String?) -> Node {
+        let result = Parser.parseEntityName(name ?? "", cache: scanCache)
         if result.exists {
             markAsSynthetic(result)
         }
@@ -1362,8 +1357,7 @@ extension Checker {
         }
         var canonicalErrorTag = links.firstJSXTagInFile
         if canonicalErrorTag.isNone {
-            var visit: (Node) -> Bool
-            visit = { (node: Node) -> Bool in
+            func visit(_ node: Node) -> Bool {
                 if node.kind == .jsxElement || node.kind == .jsxSelfClosingElement {
                     links.firstJSXTagInFile = node
                     return true
@@ -1392,9 +1386,8 @@ extension Checker {
     }
 
     func getJSXRuntimeImportSpecifier(_ file: SourceFileNode) -> (Text, Node) {
-        var moduleReference: Text = .none
-        var specifier: Node = .none
-        return program.getJSXRuntimeImportSpecifier(file)
+        let specifier = program.getJSXRuntimeImportSpecifier(file)
+        return (specifier.exists ? specifier.text : .none, specifier)
     }
 }
 

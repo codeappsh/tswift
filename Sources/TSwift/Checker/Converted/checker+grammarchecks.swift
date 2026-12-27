@@ -3,7 +3,7 @@ extension Checker {
     func grammarErrorOnFirstToken(_ node: Node, _ message: Message!, _ args: [LiteralValue] = []) -> Bool {
         let sourceFile = node.sourceFile
         if !hasParseDiagnostics(sourceFile) {
-            let span = getRangeOfTokenAtPosition(sourceFile, node.pos)
+            let span = sourceFile.rangeOfToken(at: node.pos)
             addDiagnostic(newDiagnostic(sourceFile, span, message, args))
             return true
         }
@@ -791,7 +791,7 @@ extension Checker {
                     seenExtendsClause = true
                 } else {
                     if heritageClause.token != .implementsKeyword {
-                        fatalError("\(format(Text("Unexpected token %q"), heritageClause.token))")
+                        fatalError("Unexpected token \(heritageClause.token)")
                     }
                     if seenImplementsClause {
                         return grammarErrorOnFirstToken(heritageClauseNode, .x_implements_clause_already_seen)
@@ -820,7 +820,7 @@ extension Checker {
                 case .implementsKeyword:
                     return grammarErrorOnFirstToken(heritageClauseNode, .interface_declaration_cannot_have_implements_clause)
                 default:
-                    fatalError("\(format(Text("Unexpected token %q"), Text(heritageClause.token.text)))")
+                    fatalError("Unexpected token \(heritageClause.token)")
                 }
                 // Grammar checking heritageClause inside class declaration
                 checkGrammarHeritageClause(heritageClause)
@@ -846,7 +846,7 @@ extension Checker {
     func checkGrammarForGenerator(_ node: Node) -> Bool {
         if case let bodyData = node.bodyData, bodyData.exists, bodyData.asteriskToken.exists {
             if node.kind != .functionDeclaration && node.kind != .functionExpression && node.kind != .methodDeclaration {
-                fatalError("\(format(Text("Unexpected node kind %q"), node.kind))")
+                fatalError("Unexpected node kind \(node.kind)")
             }
             if node.flags.has(.ambient) {
                 return grammarErrorOnNode(bodyData.asteriskToken, .generators_are_not_allowed_in_an_ambient_context)
@@ -961,7 +961,7 @@ extension Checker {
             case .setAccessor:
                 currentKind = .setAccessor
             default:
-                fatalError("\(format(Text("Unexpected node kind %q"), prop.kind))")
+                fatalError("Unexpected node kind \(prop.kind)")
             }
             if !inDestructuring {
                 let (effectiveName, ok) = getEffectivePropertyNameForPropertyNameNode(name)
@@ -1049,7 +1049,7 @@ extension Checker {
                         }
                         switch moduleKind {
                         case .node16, .node18, .node20, .nodeNext:
-                            let sourceFileMetaData = program.getSourceFileMetaData(sourceFile.fileName)
+                            let sourceFileMetaData = program.getSourceFileMetaData(sourceFile)
                             if sourceFileMetaData.impliedNodeFormat == .commonJS {
                                 addDiagnostic(createDiagnosticForNode(forInOrOfStatement.awaitModifier, .the_current_file_is_a_CommonJS_module_and_cannot_use_await_at_the_top_level))
                                 break
@@ -1504,7 +1504,7 @@ extension Checker {
                     var span: TextRange = .none
                     var spanCalculated: Bool = false
                     if !isEffectiveExternalModule(sourceFile, compilerOptions) {
-                        span = getRangeOfTokenAtPosition(sourceFile, node.pos)
+                        span = sourceFile.rangeOfToken(at: node.pos)
                         spanCalculated = true
                         var message: Message!
                         if node.kind == .awaitExpression {
@@ -1518,10 +1518,10 @@ extension Checker {
                     }
                     switch moduleKind {
                     case .node16, .node18, .node20, .nodeNext:
-                        let sourceFileMetaData = program.getSourceFileMetaData(sourceFile.fileName)
+                        let sourceFileMetaData = program.getSourceFileMetaData(sourceFile)
                         if sourceFileMetaData.impliedNodeFormat == .commonJS {
                             if !spanCalculated {
-                                span = getRangeOfTokenAtPosition(sourceFile, node.pos)
+                                span = sourceFile.rangeOfToken(at: node.pos)
                             }
                             addDiagnostic(newDiagnostic(sourceFile, span, .the_current_file_is_a_CommonJS_module_and_cannot_use_await_at_the_top_level))
                             hasError = true
@@ -1535,7 +1535,7 @@ extension Checker {
                         fallthrough
                     default:
                         if !spanCalculated {
-                            span = getRangeOfTokenAtPosition(sourceFile, node.pos)
+                            span = sourceFile.rangeOfToken(at: node.pos)
                         }
                         var message: Message!
                         if node.kind == .awaitExpression {
@@ -1551,7 +1551,7 @@ extension Checker {
                 // use of 'await' in non-async function
                 let sourceFile = node.sourceFile
                 if !hasParseDiagnostics(sourceFile) {
-                    let span = getRangeOfTokenAtPosition(sourceFile, node.pos)
+                    let span = sourceFile.rangeOfToken(at: node.pos)
                     var message: Message!
                     if node.kind == .awaitExpression {
                         message = .x_await_expressions_are_only_allowed_within_async_functions_and_at_the_top_levels_of_modules
@@ -1698,7 +1698,7 @@ extension Checker {
             }
             if !(node.kind == .propertySignature) {
                 // Interfaces cannot contain property declarations
-                fatalError("\(format(Text("Unexpected node kind %q"), node.kind))")
+                fatalError("Unexpected node kind \(node.kind)")
             }
             if case let initializer = node.initializer, initializer.exists {
                 return grammarErrorOnNode(initializer, .an_interface_property_cannot_have_an_initializer)
@@ -1709,7 +1709,7 @@ extension Checker {
             }
             if !(node.kind == .propertySignature) {
                 // Type literals cannot contain property declarations
-                fatalError("\(format(Text("Unexpected node kind %q"), node.kind))")
+                fatalError("Unexpected node kind \(node.kind)")
             }
             if case let initializer = node.initializer, initializer.exists {
                 return grammarErrorOnNode(initializer, .a_type_literal_property_cannot_have_an_initializer)
@@ -1752,7 +1752,7 @@ extension Checker {
             initializer = propSig.initializer
             typeNode = propSig.type
         default:
-            fatalError("\(format(Text("Unexpected node kind %q"), node.kind))")
+            fatalError("Unexpected node kind \(node.kind)")
         }
         if initializer.exists {
             let isInvalidInitializer = !(isInitializerStringOrNumberLiteralExpression(initializer) || isInitializerSimpleLiteralEnumReference(initializer) || initializer.kind == .trueKeyword || initializer.kind == .falseKeyword || isInitializerBigIntLiteralExpression(initializer))

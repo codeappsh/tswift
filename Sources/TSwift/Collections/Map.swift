@@ -195,3 +195,6 @@ extension TypeKey: MapKey {
     @inline(__always) var keyBits: UInt64 { value }
 }
 extension FlowNode: MapKey {}
+extension Signature: MapKey {}
+extension IndexInfo: MapKey {}
+extension SourceFileNode: MapKey {}
