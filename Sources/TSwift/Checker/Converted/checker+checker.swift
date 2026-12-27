@@ -2292,7 +2292,7 @@ extension Checker {
         if checkUnused && !links.unusedChecked {
             // The unused identifiers check relies on a full type check having first been performed
             if !sourceFile.isDeclarationFile && !isCanceled() {
-                checkUnusedIdentifiers(links.identifierCheckNodes)
+                checkUnusedIdentifiers(links.identifierCheckNodes.elements)
             }
             links.unusedChecked = true
         }

@@ -10,11 +10,12 @@ extension Checker {
 
     func putInferenceState(_ n: InferenceState) {
         n.visited.removeAll()
-        (n.inferences, n.sourceStack, n.targetStack) = (n.inferences.emptied, n.sourceStack.emptied, n.targetStack.emptied)
+        (n.inferences, n.next) = (n.inferences.emptied, freeinferenceState)
         (n.originalSource, n.originalTarget, n.propagationType) = (.none, .none, .none)
         (n.priority, n.inferencePriority, n.expandingFlags) = (.none, .none, .none)
         (n.contravariant, n.bivariant) = (false, false)
-        n.next = freeinferenceState
+        n.sourceStack.removeAll()
+        n.targetStack.removeAll()
         freeinferenceState = n
     }
 
@@ -324,10 +325,10 @@ extension Checker {
         let saveExpandingFlags = n.expandingFlags
         n.sourceStack.append(source)
         n.targetStack.append(target)
-        if isDeeplyNestedType(source, n.sourceStack, 2) {
+        if isDeeplyNestedType(source, n.sourceStack.elements, 2) {
             n.expandingFlags |= .source
         }
-        if isDeeplyNestedType(target, n.targetStack, 2) {
+        if isDeeplyNestedType(target, n.targetStack.elements, 2) {
             n.expandingFlags |= .target
         }
         if n.expandingFlags != .both {
@@ -335,8 +336,8 @@ extension Checker {
         } else {
             n.inferencePriority = .circularity
         }
-        n.targetStack = n.targetStack.prefix(n.targetStack.count - 1)
-        n.sourceStack = n.sourceStack.prefix(n.sourceStack.count - 1)
+        n.targetStack.removeLast()
+        n.sourceStack.removeLast()
         n.expandingFlags = saveExpandingFlags
         n.visited[key] = n.inferencePriority
         n.inferencePriority = min(n.inferencePriority, saveInferencePriority)

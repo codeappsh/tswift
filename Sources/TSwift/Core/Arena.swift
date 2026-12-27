@@ -7,6 +7,10 @@ struct Arena: ~Copyable {
     private var cursor: UInt
     private var limit: UInt
     private var full: [Chunk] = []
+    /// What maps left behind. Nothing until the first one does.
+    private var spare: SpareStorage?
+    /// Whether this goes on in spare storage, which is part of a chunk that is known already.
+    private var isInSpare = false
 
     init(in chunk: Chunk = .none) {
         start = chunk.start
@@ -32,16 +36,33 @@ struct Arena: ~Copyable {
 
     @inline(never)
     private mutating func allocateFromNewChunk(_ bytes: UInt) -> UInt {
-        if limit > start { full.append(Chunk(start: start, end: limit)) }
-        let chunk = ChunkPool.shared.take(atLeast: bytes)
+        if limit > start, !isInSpare { full.append(Chunk(start: start, end: limit)) }
+        let reused = spare?.takeLarge(atLeast: bytes)
+        isInSpare = reused != nil
+        let chunk = reused ?? ChunkPool.shared.take(atLeast: bytes)
         start = chunk.start
         cursor = chunk.start &+ bytes
         limit = chunk.end
         return chunk.start
     }
 
+    // MARK: Storage of maps
+
+    /// Like `allocate`, but looks first at what other maps left behind.
+    mutating func allocateStorage(slots: Int) -> UInt32 {
+        let reused = spare?.take(slots: slots) ?? 0
+        return reused != 0 ? reused : Heap.handle(allocate(slots &* 4))
+    }
+
+    /// Takes back storage that nothing refers to any more. It has to come from this arena.
+    mutating func reuse(_ handle: UInt32, slots: Int) {
+        if spare == nil { spare = SpareStorage() }
+        spare?.add(handle, slots: slots)
+    }
+
     /// Ends allocation. Returns what was used, and what the next arena can start in.
     mutating func finish() -> (used: [Chunk], left: Chunk) {
+        if isInSpare { (start, cursor, limit) = (0, 0, 0) }
         if cursor > start { full.append(Chunk(start: start, end: cursor)) }
         let result = (full, Chunk(start: cursor, end: limit))
         self = Arena()

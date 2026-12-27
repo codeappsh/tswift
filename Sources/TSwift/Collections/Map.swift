@@ -111,7 +111,8 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
         let (oldUsed, old) = (used, self)
         let oldEntries = entries
         let newRoom = max(count &* 2, Self.firstRoom)
-        let grown = CurrentArena.allocate(slots: newRoom &* Self.entrySlots)
+        let (oldRoom, oldIndex, oldIndexSize) = (room, index, index == 0 ? 0 : indexSize)
+        let grown = CurrentArena.use { $0.allocateStorage(slots: newRoom &* Self.entrySlots) }
         var kept = 0
         for position in 0..<oldUsed where old.isLive(position) {
             for slot in 0..<3 { Heap.store(grown, kept &* 3 &+ slot, Heap.load(oldEntries, position &* 3 &+ slot)) }
@@ -121,8 +122,14 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
         Heap.store(raw, 2, UInt32(truncatingIfNeeded: newRoom))
         Heap.store(raw, 3, grown)
         Heap.store(raw, 4, 0)
+        CurrentArena.use {
+            if oldRoom > 0 { $0.reuse(oldEntries, slots: oldRoom &* Self.entrySlots) }
+            if oldIndex != 0 { $0.reuse(oldIndex, slots: oldIndexSize) }
+        }
         if newRoom <= Self.scanLimit { return }
-        Heap.store(raw, 4, CurrentArena.allocateZeroed(slots: indexSize))
+        let index = CurrentArena.use { $0.allocateStorage(slots: indexSize) }
+        Heap.pointer(index).initializeMemory(as: UInt32.self, repeating: 0, count: indexSize)
+        Heap.store(raw, 4, index)
         for position in 0..<kept { insertInIndex(key(at: position), position) }
     }
 

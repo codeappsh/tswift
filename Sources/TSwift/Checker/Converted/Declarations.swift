@@ -1387,12 +1387,12 @@ struct InferenceState: Handle {
         get { Map<TypeKey, InferencePriority>(slot: Heap.load(raw, 9)) }
         nonmutating set { Heap.store(raw, 9, newValue.slot) }
     }
-    @inline(__always) var sourceStack: Slice<Type> {
-        get { Slice<Type>(slot: Heap.load(raw, 10)) }
+    @inline(__always) var sourceStack: OwnedList<Type> {
+        get { OwnedList<Type>(slot: Heap.load(raw, 10)) }
         nonmutating set { Heap.store(raw, 10, newValue.slot) }
     }
-    @inline(__always) var targetStack: Slice<Type> {
-        get { Slice<Type>(slot: Heap.load(raw, 11)) }
+    @inline(__always) var targetStack: OwnedList<Type> {
+        get { OwnedList<Type>(slot: Heap.load(raw, 11)) }
         nonmutating set { Heap.store(raw, 11, newValue.slot) }
     }
     @inline(__always) var next: InferenceState {
@@ -1402,7 +1402,7 @@ struct InferenceState: Handle {
 
     static let slotCount = 13
 
-    static func make(inferences: Slice<InferenceInfo> = .init(slot: 0), originalSource: Type = .init(slot: 0), originalTarget: Type = .init(slot: 0), priority: InferencePriority = .init(slot: 0), inferencePriority: InferencePriority = .init(slot: 0), contravariant: Bool = .init(slot: 0), bivariant: Bool = .init(slot: 0), expandingFlags: ExpandingFlags = .init(slot: 0), propagationType: Type = .init(slot: 0), visited: Map<TypeKey, InferencePriority> = .init(slot: 0), sourceStack: Slice<Type> = .init(slot: 0), targetStack: Slice<Type> = .init(slot: 0), next: InferenceState = .init(slot: 0)) -> Self {
+    static func make(inferences: Slice<InferenceInfo> = .init(slot: 0), originalSource: Type = .init(slot: 0), originalTarget: Type = .init(slot: 0), priority: InferencePriority = .init(slot: 0), inferencePriority: InferencePriority = .init(slot: 0), contravariant: Bool = .init(slot: 0), bivariant: Bool = .init(slot: 0), expandingFlags: ExpandingFlags = .init(slot: 0), propagationType: Type = .init(slot: 0), visited: Map<TypeKey, InferencePriority> = .init(slot: 0), sourceStack: OwnedList<Type> = .init(slot: 0), targetStack: OwnedList<Type> = .init(slot: 0), next: InferenceState = .init(slot: 0)) -> Self {
         let raw = CurrentArena.allocate(slots: 13)
         Heap.store(raw, 0, inferences.slot)
         Heap.store(raw, 1, originalSource.slot)
@@ -1990,8 +1990,8 @@ struct SourceFileLinks: LinkRecord {
         get { HandleSet<Node>(slot: Heap.load(raw, 4)) }
         nonmutating set { Heap.store(raw, 4, newValue.slot) }
     }
-    @inline(__always) var identifierCheckNodes: Slice<Node> {
-        get { Slice<Node>(slot: Heap.load(raw, 5)) }
+    @inline(__always) var identifierCheckNodes: OwnedList<Node> {
+        get { OwnedList<Node>(slot: Heap.load(raw, 5)) }
         nonmutating set { Heap.store(raw, 5, newValue.slot) }
     }
     @inline(__always) var localJsxNamespace: Text {
