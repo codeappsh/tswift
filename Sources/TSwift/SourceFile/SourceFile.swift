@@ -116,6 +116,10 @@ final class SourceFile: @unchecked Sendable {
     func finishBinding(chunks: [Chunk], symbolCount: Int, diagnostics: [Diagnostic]) {
         self.chunks += chunks
         self.symbolCount = symbolCount
+        for diagnostic in diagnostics {
+            diagnostic.file = node.asSourceFile
+            for related in diagnostic.related where related.file.isNone { related.file = node.asSourceFile }
+        }
         bindDiagnostics = diagnostics
         isBound = true
     }
