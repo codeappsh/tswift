@@ -59,7 +59,7 @@ struct SavedSelection {
         var conditions = files.map { SavedCondition(.file, $0.path) }
         conditions += (options.configuration?.allPaths ?? []).map { SavedCondition(.file, $0) }
         for (path, folder) in fileSystem.listedFolders where Path.isInPackages(path + "/") {
-            conditions.append(SavedCondition(.folder, path, contents: folder.contentsHash))
+            conditions.append(SavedCondition(.folder, path, contents: folder.contentsHash(in: path)))
         }
         for folder in above {
             let start = folder == "/" ? "" : folder

@@ -76,6 +76,13 @@ enum TextHash {
     }
 
     static func long(_ start: UInt, _ count: Int) -> UInt32 {
+        let state = wide(start, count)
+        return UInt32(truncatingIfNeeded: state ^ (state >> 32))
+    }
+
+    /// Hash of more than 16 bytes, all of it.
+    @inline(__always)
+    static func wide(_ start: UInt, _ count: Int) -> UInt64 {
         var state = k0 ^ UInt64(truncatingIfNeeded: count)
         var at = start
         let end = start &+ UInt(bitPattern: count)
@@ -83,8 +90,7 @@ enum TextHash {
             state = mix(loadWord(at) ^ state, loadWord(at &+ 8) ^ k1)
             at &+= 16
         }
-        state = mix(loadWord(end &- 16) ^ state, loadWord(end &- 8) ^ k0)
-        return UInt32(truncatingIfNeeded: state ^ (state >> 32))
+        return mix(loadWord(end &- 16) ^ state, loadWord(end &- 8) ^ k0)
     }
 }
 

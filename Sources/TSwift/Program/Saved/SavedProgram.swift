@@ -1,6 +1,5 @@
 import Darwin
 import MachO
-import Synchronization
 
 /// The packages and libraries of a program as an earlier run left them, parsed and bound.
 ///
@@ -8,11 +7,13 @@ import Synchronization
 /// of it from one file, as long as nothing that led to it changed on disk. Files outside of packages are never saved.
 final class SavedProgram: @unchecked Sendable {
     private let base: UnsafeRawPointer
+    private let reader: SavedReader
     let header: SavedLayout.Header
     let path: String
 
     private init(_ base: UnsafeRawPointer, _ header: SavedLayout.Header, _ path: String) {
         (self.base, self.header, self.path) = (base, header, path)
+        reader = SavedReader(words: base + header.words, strings: base + header.strings)
     }
 
     /// Opens what was saved, if it is still right. Has to come before anything else that uses the heap.
@@ -26,13 +27,16 @@ final class SavedProgram: @unchecked Sendable {
         let header = base.load(as: SavedLayout.Header.self)
         let saved = SavedProgram(base, header, path)
         guard header.magic == SavedLayout.magic, header.build == build, header.totalBytes == Int(info.st_size),
-              saved.isUnchanged(threads), HeapImage.adopt(saved.heapImage(file)) else {
+              saved.conditions.broken(threads: threads, stopsAtFirst: true).isEmpty, HeapImage.adopt(saved.heapImage(file)) else {
             munmap(base, Int(info.st_size))
             return nil
         }
         FileTable.reserve(header.nextFileID)
         return saved
     }
+
+    /// What has to be as it was for the files to be right.
+    var conditions: SavedConditions { SavedConditions(reader: reader, start: header.conditionStart, count: header.conditionCount) }
 
     private func heapImage(_ file: Int32) -> HeapImage {
         HeapImage(file: file, offset: header.heap, end: UInt(header.heapEnd), texts: base + header.texts)
@@ -51,47 +55,16 @@ final class SavedProgram: @unchecked Sendable {
         return (0, 0)
     }()
 
-    private final class Progress: Sendable {
-        let next = Atomic(0)
-        let isRight = Atomic(true)
-    }
-
-    private func isUnchanged(_ threads: Int) -> Bool {
-        let progress = Progress()
-        let count = header.conditionCount
-        // More threads only wait for each other in the system.
-        WorkerThreads.run(min(threads, 4)) { [self] _ in
-            while progress.isRight.load(ordering: .relaxed) {
-                let start = progress.next.wrappingAdd(64, ordering: .relaxed).oldValue
-                if start >= count { return }
-                for index in start..<min(start + 64, count) where !condition(index).holds {
-                    progress.isRight.store(false, ordering: .relaxed)
-                }
-            }
-        }
-        return progress.isRight.load(ordering: .relaxed)
-    }
-
-    private func condition(_ index: Int) -> SavedCondition {
-        let at = header.conditionStart + index * SavedLayout.conditionWords
-        let stamp = FileStamp(kind: word(at + 3), changed: long(at + 4), size: long(at + 6), number: long(at + 8))
-        return SavedCondition(SavedCondition.Rule(rawValue: word(at)).unsafelyUnwrapped, string(at + 1), stamp, contents: long(at + 10))
-    }
-
     // MARK: Words
 
     @inline(__always)
-    func word(_ index: Int) -> UInt32 { base.load(fromByteOffset: header.words + index * 4, as: UInt32.self) }
-    func number(_ index: Int) -> Int { Int(word(index)) }
-    func long(_ index: Int) -> UInt64 { UInt64(word(index)) | UInt64(word(index + 1)) << 32 }
-
-    private func bytes(_ index: Int) -> UnsafeRawBufferPointer {
-        UnsafeRawBufferPointer(start: base + header.strings + number(index), count: number(index + 1))
-    }
-    func string(_ index: Int) -> String { String(decoding: bytes(index), as: UTF8.self) }
-    func text(_ index: Int) -> Text { word(index + 1) == 0 ? .none : Text(copying: bytes(index)) }
+    func word(_ index: Int) -> UInt32 { reader.word(index) }
+    func number(_ index: Int) -> Int { reader.number(index) }
+    func long(_ index: Int) -> UInt64 { reader.long(index) }
+    func string(_ index: Int) -> String { reader.string(index) }
+    func text(_ index: Int) -> Text { word(index + 1) == 0 ? .none : Text(copying: reader.bytes(index)) }
     func isText(_ index: Int, _ text: Text) -> Bool {
-        let saved = bytes(index)
+        let saved = reader.bytes(index)
         return saved.count == text.count && memcmp(saved.baseAddress!, text.bytes.baseAddress!, saved.count) == 0
     }
     func package(_ index: Int) -> PackageID {

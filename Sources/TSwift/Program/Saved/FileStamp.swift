@@ -57,7 +57,10 @@ struct SavedCondition {
         return switch rule {
         case .file: now == stamp
         case .kind: now.kind == stamp.kind
-        case .folder: now == stamp || now.kind == stamp.kind && DiskFolder(path, isCaseSensitive: true).contentsHash == contents
+        case .folder: now == stamp || now.kind == stamp.kind && hasSameNames
         }
     }
+
+    /// Whether a folder has the same things in it, no matter what happened in between.
+    var hasSameNames: Bool { rule == .folder && DiskFolder(path, isCaseSensitive: true).contentsHash(in: path) == contents }
 }

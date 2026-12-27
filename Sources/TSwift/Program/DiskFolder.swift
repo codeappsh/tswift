@@ -88,9 +88,20 @@ final class DiskFolder: Sendable {
         return entries
     }
 
-    /// The same for every listing with the same names, in any order.
-    var contentsHash: UInt64 {
-        names.reduce(UInt64(names.count)) { $0 &+ TextHash.mix(PathKey($1.name).fastHash, UInt64($1.kind.rawValue) &+ 0x9E37_79B9_7F4A_7C15) }
+    /// The same for every listing with the same names, in any order, and with links that lead to the same places.
+    func contentsHash(in path: String) -> UInt64 {
+        names.reduce(UInt64(names.count)) { hash, entry in
+            let kind = UInt64(entry.kind.rawValue) &+ 0x9E37_79B9_7F4A_7C15
+            let target = entry.kind == .link ? PathKey(Self.target(ofLink: "\(path)/\(entry.name)")).fastHash : 0
+            return hash &+ TextHash.mix(PathKey(entry.name).fastHash ^ target, kind)
+        }
+    }
+
+    private static func target(ofLink path: String) -> String {
+        withUnsafeTemporaryAllocation(of: UInt8.self, capacity: Int(PATH_MAX)) { buffer in
+            let count = readlink(path, buffer.baseAddress!, buffer.count)
+            return String(decoding: buffer[..<max(count, 0)], as: UTF8.self)
+        }
     }
 
     // MARK: Names

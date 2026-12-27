@@ -5,7 +5,7 @@ import Testing
 /// A project in a folder of its own, checked by the command-line tool with a folder of its own for caches.
 ///
 /// It takes a process for each run, because only a program that just started can use what was saved.
-private final class SavedProject {
+final class SavedProject {
     let folder = FileManager.default.temporaryDirectory.appending(path: "tswift-\(UUID().uuidString)")
 
     init() throws {
@@ -47,13 +47,20 @@ private final class SavedProject {
         return (try? FileManager.default.contentsOfDirectory(at: caches, includingPropertiesForKeys: nil)) ?? []
     }
 
-    /// The errors, and whether saved packages were used.
-    func check(_ arguments: String...) throws -> (errors: String, usedSaved: Bool) {
+    struct Run {
+        let errors: String
+        /// How many files there were, how many were not checked again, and whether anything came from an earlier run.
+        let files: Int
+        let known: Int
+        let usedSaved: Bool
+    }
+
+    func check(_ arguments: String...) throws -> Run {
         let caches = folder.appending(path: "home/Library/Caches")
         try FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
         let (process, output, times) = (Process(), Pipe(), Pipe())
         process.executableURL = Self.tool
-        process.arguments = ["check", folder.path, folder.appending(path: "libraries").path] + arguments
+        process.arguments = ["check", "--wait", folder.path, folder.appending(path: "libraries").path] + arguments
         process.environment = ["HOME": folder.appending(path: "home").path]
         (process.standardOutput, process.standardError) = (output, times)
         try process.run()
@@ -61,7 +68,13 @@ private final class SavedProject {
         let summary = String(decoding: times.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
         #expect(process.terminationReason == .exit)
-        return (errors, summary.contains(" saved"))
+        func number(before word: String) -> Int? {
+            summary.split(separator: " \(word)").first.flatMap { $0.split(separator: " ").last }.flatMap { Int($0) }
+        }
+        let files = number(before: "files") ?? 0
+        let isUnchanged = summary.contains("nothing changed")
+        let known = isUnchanged ? files : summary.contains(" known") ? number(before: "known") ?? 0 : 0
+        return Run(errors: errors, files: files, known: known, usedSaved: isUnchanged || summary.contains(" saved"))
     }
 
     /// Checks that the next run uses what was saved or not, and that it makes no difference to the errors.
@@ -106,13 +119,14 @@ private final class SavedProject {
 @Test func damagedSavesAreIgnored() throws {
     let project = try SavedProject()
     try project.expect(usesSaved: false, "the first run")
-    let file = try #require(project.savedFiles.first)
-    let size = try #require(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize)
-    #expect(truncate(file.path, off_t(size / 2)) == 0)
+    for file in project.savedFiles {
+        let size = try #require(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize)
+        #expect(truncate(file.path, off_t(size / 2)) == 0)
+    }
     try project.expect(usesSaved: false, "half of the file is gone")
-    try Data(repeating: 7, count: 100_000).write(to: file)
+    for file in project.savedFiles { try Data(repeating: 7, count: 100_000).write(to: file) }
     try project.expect(usesSaved: false, "something else is in the file")
-    #expect(project.savedFiles.count == 1)
+    #expect(project.savedFiles.count == 2)
 }
 
 @Test func nothingIsSavedWhenTurnedOff() throws {

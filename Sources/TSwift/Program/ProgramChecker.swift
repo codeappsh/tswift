@@ -14,16 +14,23 @@ final class ProgramChecker: @unchecked Sendable {
     private var busyThreads: Int
     private var found: [[Diagnostic]]
     private var global: [[Diagnostic]]
-    private var aboutDeclarations: [[Diagnostic]]
+    /// Nothing for files whose declarations nobody looked at.
+    private var aboutDeclarations: [[Diagnostic]?]
+    private let keepsCheckers: Bool
+    private var checkers: [(Checker, [Int])] = []
+    /// Whether there are errors in files that are not checked now.
+    private let hasOtherErrors: Bool
 
-    private init(_ program: Program, threads: Int, _ reporting: Reporting) {
+    private init(_ program: Program, _ files: [Int], threads: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool) {
         self.program = program
         self.reporting = reporting
+        self.hasOtherErrors = hasOtherErrors
+        self.keepsCheckers = keepsCheckers
         busyThreads = threads
-        shares = FileShares(Self.filesToCheck(program), threads: threads)
+        shares = FileShares(Self.filesToCheck(program, files), threads: threads)
         found = Array(repeating: [], count: program.files.count)
         global = Array(repeating: [], count: threads)
-        aboutDeclarations = found
+        aboutDeclarations = Array(repeating: nil, count: program.files.count)
         pthread_mutex_init(&mutex, nil)
         pthread_cond_init(&allChecked, nil)
     }
@@ -34,9 +41,10 @@ final class ProgramChecker: @unchecked Sendable {
     }
 
     /// Their numbers and lengths. Files that are not checked can still have declarations that are wrong.
-    private static func filesToCheck(_ program: Program) -> [(index: Int, size: Int)] {
+    private static func filesToCheck(_ program: Program, _ files: [Int]) -> [(index: Int, size: Int)] {
         let hasDeclarations = program.options.getEmitDeclarations()
-        return program.files.enumerated().compactMap { index, file in
+        return files.compactMap { index in
+            let file = program.files[index]
             let isSkipped = FileChecker.isSkipped(file, program.options)
             if isSkipped, !hasDeclarations || file.source.isDeclarationFile { return nil }
             return (index, isSkipped ? 0 : file.source.node.end)
@@ -47,10 +55,31 @@ final class ProgramChecker: @unchecked Sendable {
     static func check(
         _ program: Program, threads: Int = 1, reporting: Reporting = .likelyCauses
     ) -> [Diagnostic] {
-        let threads = WorkerThreads.checkerCount(threads)
-        let checker = ProgramChecker(program, threads: threads, reporting)
+        let result = check(program, Array(program.files.indices), threads: threads, reporting: reporting)
+        return result.global + result.files.joined() + result.declarations.lazy.compactMap(\.self).joined()
+    }
+
+    /// What is wrong with some files of a program, by their numbers, and with the program as a whole.
+    struct Result {
+        let global: [Diagnostic]
+        let files: [[Diagnostic]]
+        /// Nothing for files whose declarations nobody looked at, because there are other errors.
+        let declarations: [[Diagnostic]?]
+        /// Every checker with the files it checked, if they were to be kept. Nobody else closes them.
+        let checkers: [(Checker, [Int])]
+    }
+
+    static func check(
+        _ program: Program, _ files: [Int], threads: Int, reporting: Reporting = .likelyCauses, hasOtherErrors: Bool = false,
+        keepsCheckers: Bool = false
+    ) -> Result {
+        // Every checker takes some time to get going.
+        let threads = min(WorkerThreads.checkerCount(threads), max(files.count, 1))
+        let checker = ProgramChecker(program, files, threads: threads, reporting, hasOtherErrors: hasOtherErrors,
+                                     keepsCheckers: keepsCheckers)
         WorkerThreads.run(threads) { checker.run($0) }
-        return Array(checker.global.joined()) + checker.found.joined() + checker.aboutDeclarations.joined()
+        return Result(global: Array(checker.global.joined()), files: checker.found, declarations: checker.aboutDeclarations,
+                      checkers: checker.checkers)
     }
 
     private func run(_ thread: Int) {
@@ -73,7 +102,7 @@ final class ProgramChecker: @unchecked Sendable {
         let diagnostics = checker.run { checker.getGlobalDiagnostics() }
         locked { global[thread] = diagnostics }
         if program.options.getEmitDeclarations() { checkDeclarationFiles(of: checked, checker) }
-        checker.close()
+        if keepsCheckers { locked { checkers.append((checker, checked)) } } else { checker.close() }
     }
 
     /// Stays with the checker that knows the types of these files already.
@@ -93,11 +122,11 @@ final class ProgramChecker: @unchecked Sendable {
             if busyThreads == 0 { pthread_cond_broadcast(&allChecked) }
             while busyThreads > 0 { pthread_cond_wait(&allChecked, &mutex) }
             let others = program.diagnostics + program.files.flatMap { $0.source.diagnostics + $0.source.jsDiagnostics }
-            return !(found + global + [others]).joined().contains { $0.category == .error }
+            return !hasOtherErrors && !(found + global + [others]).joined().contains { $0.category == .error }
         }
     }
 
-    private func locked<Result>(_ body: () -> Result) -> Result {
+    private func locked<Value>(_ body: () -> Value) -> Value {
         pthread_mutex_lock(&mutex)
         defer { pthread_mutex_unlock(&mutex) }
         return body()

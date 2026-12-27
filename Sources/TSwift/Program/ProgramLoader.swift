@@ -32,6 +32,7 @@ struct ProgramLoader {
         diagnostics += OptionChecker.check(options, order.files, roots: paths, directory: directory)
         let program = Program(options: options, files: order.files, copies: order.copies, diagnostics: diagnostics,
                               resolver: resolver, memory: memory)
+        program.savedPackages = saved
         if isForSaving { program.unusedFiles = order.unusedFiles }
         return program
     }

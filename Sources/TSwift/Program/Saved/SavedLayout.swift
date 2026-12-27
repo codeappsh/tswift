@@ -4,7 +4,7 @@
 /// elsewhere is in the words, which are read when somebody asks for it.
 enum SavedLayout {
     /// To be raised with every change of the layout. A rebuilt program never reads what another build saved.
-    static let version: UInt64 = 2
+    static let version: UInt64 = 3
     static let magic: UInt64 = 0x7473_7769_6674_0000 | version
 
     struct Header {

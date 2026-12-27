@@ -4,10 +4,13 @@ import TSwift
 var arguments = Array(CommandLine.arguments.dropFirst())
 let usesSaved = !arguments.contains("--no-cache") && getenv("TSWIFT_NO_CACHE") == nil
 arguments.removeAll { $0 == "--no-cache" }
+let waitsForSave = arguments.contains("--wait")
+arguments.removeAll { $0 == "--wait" }
 let usage = """
 usage: tswift check <project> <libraries> [threads]   check a project, given the folder of the standard library
-                                                 packages are kept in ~/Library/Caches/tswift to load faster
-                                                 next time, unless --no-cache or TSWIFT_NO_CACHE is given
+                                                 packages and results are kept in ~/Library/Caches/tswift to be
+                                                 faster next time, unless --no-cache or TSWIFT_NO_CACHE is given
+                                                 with --wait, it only ends when they are written
        tswift files <project> <libraries>       list the files of a project
        tswift scan <file>                       print the tokens
        tswift tree <file>                       print the syntax tree
@@ -54,7 +57,7 @@ case ("check", 3), ("check", 4):
     print(report.errors, terminator: "")
     fflush(stdout)
     fputs(report.times + "\n", stderr)
-    report.save()
+    report.save(waits: waitsForSave)
 case ("files", 3): ProjectTool(path: arguments[1], threads: 0, libraryDirectory: arguments[2]).files().forEach { print($0) }
 case ("bind-errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1]), fromBinder: true), terminator: "")
 case ("errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1])), terminator: "")

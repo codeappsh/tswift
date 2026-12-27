@@ -28,14 +28,25 @@ package struct ProjectTool {
         package let errors: String
         /// How long each step took.
         package let times: String
-        /// Saves the packages of the project for later runs, if there is something to save.
-        package let save: () -> Void
+        /// Saves what later runs can use. Nothing if there is nothing new.
+        fileprivate let save: (() -> Void)?
+
+        /// Saves what later runs can use. Unless `waits`, that goes on after this process has ended.
+        package func save(waits: Bool) {
+            guard let save else { return }
+            if waits { save() } else { BackgroundCopy.run(save) }
+        }
     }
 
     package func check() -> Report? {
         var clock = StepClock()
         let started = UInt64(clock_gettime_nsec_np(CLOCK_REALTIME))
         let savedPath = savedPrograms?.path(for: path, libraryDirectory)
+        let checks = savedPath.flatMap { savedPrograms?.openChecks($0, directory: Self.currentDirectory, threads: threads) }
+        if let known = checks?.report {
+            clock.finish("compare")
+            return Report(errors: known.errors, times: "\(known.fileCount) files, nothing changed: \(clock.summary)", save: nil)
+        }
         let saved = savedPath.flatMap { savedPrograms?.open($0, threads: threads) }
         let fileSystem = DiskFileSystem()
         guard let configuration = ConfigurationReader.read(path, fileSystem) else { return nil }
@@ -50,15 +61,22 @@ package struct ProjectTool {
         let program = loader.load(configuration.fileNames)
         clock.finish("load")
         let extent = SavedWriter.Extent(started: started)
-        let found = errors(in: program)
+        let run = CheckRun(program, checks, threads: threads, keepsCheckers: savedPrograms != nil)
         clock.finish("check")
-        let errors = text(of: configuration.diagnostics + found)
+        let errors = Self.text(of: Self.lines(configuration.diagnostics) + run.errors)
         // The process is about to end, which is the quickest way to give memory back.
         _ = Unmanaged.passRetained(program)
         let source = saved == nil ? "" : ", \(saved!.fileCount) saved"
-        return Report(errors: errors, times: "\(program.files.count) files\(source), \(threads) threads: \(clock.summary)") {
-            guard let savedPath, loader.isForSaving else { return }
-            savedPrograms?.save(program, fileSystem, extent, at: savedPath)
+        let known = run.knownCount == 0 ? "" : ", \(run.knownCount) known"
+        let times = "\(program.files.count) files\(source)\(known), \(threads) threads: \(clock.summary)"
+        guard let savedPath, let savedPrograms else { return Report(errors: errors, times: times, save: nil) }
+        return Report(errors: errors, times: times) {
+            var run = run
+            if let files = run.filesForSaving(program) {
+                SavedChecksWriter(program: program, fileSystem: fileSystem, started: started, directory: Self.currentDirectory, errors: errors)
+                    .save(files, at: savedPrograms.checksPath(savedPath))
+            }
+            if loader.isForSaving { savedPrograms.save(program, fileSystem, extent, at: savedPath) }
         }
     }
 
@@ -72,33 +90,26 @@ package struct ProjectTool {
         return loader.load(configuration.fileNames).files.map(\.path)
     }
 
-    /// Files are only checked once their syntax and the options are right, because one mistake there can cause many errors.
-    private func errors(in program: Program) -> [Diagnostic] {
-        let syntaxErrors = syntaxErrors(program)
-        if !syntaxErrors.isEmpty { return syntaxErrors }
-        if !program.diagnostics.isEmpty { return program.diagnostics }
-        return ProgramChecker.check(program, threads: threads)
-    }
+    // MARK: Text
 
-    private func syntaxErrors(_ program: Program) -> [Diagnostic] {
-        program.files.flatMap { $0.source.diagnostics + $0.source.jsDiagnostics }
-    }
-
-    private func text(of diagnostics: [Diagnostic]) -> String {
+    private static func text(of lines: [String]) -> String {
         var seen: Set<String> = []
-        return diagnostics.filter { $0.category == .error }.map(line).sorted().filter { seen.insert($0).inserted }.joined()
+        return lines.sorted().filter { seen.insert($0).inserted }.joined()
     }
 
-    private func line(_ diagnostic: Diagnostic) -> String {
+    /// The errors as they are written, one for each.
+    static func lines(_ diagnostics: [Diagnostic]) -> [String] { diagnostics.filter { $0.category == .error }.map(line) }
+
+    private static func line(_ diagnostic: Diagnostic) -> String {
         let message = "error TS\(diagnostic.code): \(diagnostic.text)\n" + chain(diagnostic.chain, depth: 1)
         guard diagnostic.file.exists else { return message }
         let file = diagnostic.file.file
         let (line, column) = file.lineMap.position(diagnostic.range.pos, in: file.source)
-        let name = Text(file.options.fileName).relative(toDirectory: Text(Self.currentDirectory)).string
+        let name = Text(file.options.fileName).relative(toDirectory: Text(currentDirectory)).string
         return "\(name.hasPrefix("./") ? String(name.dropFirst(2)) : name)(\(line + 1),\(column + 1)): \(message)"
     }
 
-    private func chain(_ diagnostics: [Diagnostic], depth: Int) -> String {
+    private static func chain(_ diagnostics: [Diagnostic], depth: Int) -> String {
         diagnostics.map { String(repeating: "  ", count: depth) + $0.text + "\n" + chain($0.chain, depth: depth + 1) }.joined()
     }
 }

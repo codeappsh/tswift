@@ -20,6 +20,16 @@ struct SavedPrograms {
         return "\(folder)/\(String(hash, radix: 16)).program"
     }
 
+    /// Where the errors of a project are saved, given the path of the rest.
+    func checksPath(_ path: String) -> String { String(path.dropLast("program".count)) + "checks" }
+
+    func openChecks(_ path: String, directory: String, threads: Int) -> SavedChecks? {
+        let path = checksPath(path)
+        guard let checks = SavedChecks.open(path, directory: directory, threads: threads) else { return nil }
+        utimes(path, nil)
+        return checks
+    }
+
     func open(_ path: String, threads: Int) -> SavedProgram? {
         guard let saved = SavedProgram.open(path, threads: threads) else { return nil }
         // Tells when it was last used.
@@ -29,7 +39,6 @@ struct SavedPrograms {
 
     @discardableResult
     func save(_ program: Program, _ fileSystem: DiskFileSystem, _ extent: SavedWriter.Extent, at path: String) -> Bool {
-        mkdir(folder, 0o700)
         guard SavedWriter.save(program, fileSystem, extent, at: path) else { return false }
         removeOldest(except: path)
         return true

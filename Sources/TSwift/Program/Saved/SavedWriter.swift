@@ -141,11 +141,7 @@ struct SavedWriter {
 
     // MARK: The file
 
-    /// Writes to another name first, so that nobody ever finds half a file.
     private mutating func write(_ path: String) -> Bool {
-        let temporary = "\(path).\(getpid())"
-        let file = Darwin.open(temporary, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
-        guard file >= 0 else { return false }
         let page = Int(Heap.pageBytes)
         let texts = InternTable.shared.saved(upTo: UInt32(header.heapEnd >> 2))
         header.heap = page
@@ -154,25 +150,12 @@ struct SavedWriter {
         header.strings = header.words + words.words.count * 4
         header.totalBytes = header.strings + words.strings.count
 
-        let isWritten = withUnsafeBytes(of: header) { Self.put($0, file, at: 0) }
-            && Self.put(UnsafeRawBufferPointer(start: UnsafeRawPointer(bitPattern: Heap.base + Heap.pageBytes), count: header.heapEnd - page),
-                        file, at: header.heap)
-            && texts.withUnsafeBytes { Self.put($0, file, at: header.texts) }
-            && words.words.withUnsafeBytes { Self.put($0, file, at: header.words) }
-            && words.strings.withUnsafeBytes { Self.put($0, file, at: header.strings) }
-        close(file)
-        if isWritten, rename(temporary, path) == 0 { return true }
-        unlink(temporary)
-        return false
-    }
-
-    private static func put(_ bytes: UnsafeRawBufferPointer, _ file: Int32, at offset: Int) -> Bool {
-        var written = 0
-        while written < bytes.count {
-            let count = pwrite(file, bytes.baseAddress! + written, min(bytes.count - written, 1 << 30), off_t(offset + written))
-            if count <= 0 { return false }
-            written += count
+        let heap = UnsafeRawBufferPointer(start: UnsafeRawPointer(bitPattern: Heap.base + Heap.pageBytes), count: header.heapEnd - page)
+        return NewFile.write(path) { file in
+            withUnsafeBytes(of: header) { file.put($0, at: 0) } && file.put(heap, at: header.heap)
+                && texts.withUnsafeBytes { file.put($0, at: header.texts) }
+                && words.words.withUnsafeBytes { file.put($0, at: header.words) }
+                && words.strings.withUnsafeBytes { file.put($0, at: header.strings) }
         }
-        return true
     }
 }
