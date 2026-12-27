@@ -33,7 +33,7 @@ func isAmbientModule(_ node: Node) -> Bool {
     return node.kind == .moduleDeclaration && (node.asModuleDeclaration.name.kind == .stringLiteral || isGlobalScopeAugmentation(node))
 }
 
-func nodeKindIs(_ node: Node, _ kinds: Slice<Kind>) -> Bool {
+func nodeKindIs(_ node: Node, _ kinds: [Kind]) -> Bool {
     return kinds.contains(node.kind)
 }
 
@@ -348,7 +348,7 @@ func isModuleWithStringLiteralName(_ node: Node) -> Bool {
 }
 
 func getModuleInstanceState(_ node: Node) -> ModuleInstanceState {
-    return getModuleInstanceState(node, .none, .none)
+    return node.moduleInstanceState
 }
 
 func getImportAttributes(_ node: Node) -> Node {
@@ -602,7 +602,7 @@ func isBooleanLiteral(_ node: Node) -> Bool {
 }
 
 func isLiteralExpression(_ node: Node) -> Bool {
-    return isLiteralKind(node.kind)
+    return (Kind.firstLiteralToken...Kind.lastLiteralToken).contains(node.kind)
 }
 
 // Returns true if the node is a CallExpression to the identifier 'require' with
@@ -702,7 +702,7 @@ func isJsxOpeningLikeElement(_ node: Node) -> Bool {
 }
 
 func isUnterminatedLiteral(_ node: Node) -> Bool {
-    return isLiteralKind(node.kind) && node.tokenFlags.has(.unterminated) || isTemplateLiteralKind(node.kind) && node.templateFlags.has(.unterminated)
+    return (Kind.firstLiteralToken...Kind.lastLiteralToken).contains(node.kind) && node.tokenFlags.has(.unterminated) || isTemplateLiteralKind(node.kind) && node.templateFlags.has(.unterminated)
 }
 
 func isJsxCallLike(_ node: Node) -> Bool {
@@ -992,7 +992,7 @@ func isDeprecatedDeclarationWithCachedFlags(_ declaration: Node, _ combinedFlags
 
 // GetJSDocDeprecatedTag returns the first @deprecated JSDoc tag for the given node, or nil if none exists.
 func getJSDocDeprecatedTag(_ node: Node) -> Node {
-    for jsdoc in node.jsDoc(.none) {
+    for jsdoc in node.jsDocComments {
         let tags = jsdoc.asJSDoc.tags
         if tags.exists {
             for tag in tags.nodes {
@@ -1218,7 +1218,7 @@ func isTypeNodeKind(_ kind: Kind) -> Bool {
 
 func isCheckJSEnabledForFile(_ sourceFile: SourceFileNode, _ compilerOptions: CompilerOptions!) -> Bool {
     if sourceFile.checkJsDirective != nil {
-        return sourceFile.checkJsDirective.enabled
+        return sourceFile.checkJsDirective!.isEnabled
     }
     return compilerOptions.checkJs == .true
 }
@@ -1516,7 +1516,7 @@ func getNodeAtPosition(_ file: SourceFileNode, _ position: Int, _ includeJSDoc: 
     while true {
         var child: Node = .none
         if includeJSDoc {
-            for jsdoc in current.jsDoc(file) {
+            for jsdoc in current.jsDocComments {
                 if nodeContainsPosition(jsdoc, position) {
                     child = jsdoc
                     break
@@ -1586,21 +1586,18 @@ func isTypeDeclarationName(_ name: Node) -> Bool {
 // If the given node is part of a subtree of JSDoc nodes that have been cloned into a reparsed construct,
 // return the corresponding reparsed clone in the subtree. Otherwise, just return the node.
 func getReparsedNodeForNode(_ node: Node) -> Node {
-    if node.exists && node.flags.has(.jsDoc) && !node.flags.has(.reparsed) {
-        if case let file = node.sourceFile, file.exists, !file.reparsedClones.isEmpty {
-            var (pos, found) = file.reparsedClones.binarySearch(node, compareNodePositions)
-            if !found && pos > 0 {
-                pos -= 1
-            }
-            let candidate = file.reparsedClones[pos]
-            if node.loc.containedBy(candidate.loc) {
-                if case let reparsed = findCloneInNode(candidate, node), reparsed.exists {
-                    return reparsed
-                }
-            }
-        }
+    guard node.exists, node.flags.has(.jsDoc), !node.flags.has(.reparsed), node.sourceFile.exists else { return node }
+    let clones = node.sourceFile.file.reparsedClones
+    // The last clone that starts no later than the node, or else the first.
+    var (low, high) = (0, clones.count)
+    while low < high {
+        let middle = (low + high) / 2
+        if compareNodePositions(clones[middle], node) <= 0 { low = middle + 1 } else { high = middle }
     }
-    return node
+    guard !clones.isEmpty else { return node }
+    let candidate = clones[max(low - 1, 0)]
+    guard node.loc.containedBy(candidate.loc) else { return node }
+    return findCloneInNode(candidate, node).or(node)
 }
 
 // Gets whether a bound `VariableDeclaration` or `VariableDeclarationList` is part of a `const`, `using` or `await using` declaration.
@@ -1690,7 +1687,7 @@ func getAllAccessorDeclarationsForDeclaration(_ accessor: Node, _ declarationsOf
     } else if accessor.kind == .getAccessor {
         otherKind = .setAccessor
     } else {
-        fatalError("\(format(Text("Unexpected node kind %q"), accessor.kind))")
+        fatalError("Unexpected node kind \(accessor.kind)")
     }
     // otherAccessor := GetDeclarationOfKind(c.getSymbolOfDeclaration(accessor), otherKind)
     var otherAccessor: Node = .none
@@ -1722,7 +1719,7 @@ func getAllAccessorDeclarationsForDeclaration(_ accessor: Node, _ declarationsOf
             setAccessor = otherAccessor.asSetAccessorDeclaration
         }
     }
-    return AllAccessorDeclarations.make(firstAccessor: firstAccessor, secondAccessor: secondAccessor, setAccessor: setAccessor, getAccessor: getAccessor)
+    return AllAccessorDeclarations(firstAccessor: firstAccessor, secondAccessor: secondAccessor, setAccessor: setAccessor, getAccessor: getAccessor)
 }
 
 func isModifier(_ node: Node) -> Bool {
@@ -1836,7 +1833,7 @@ func getPragmaFromSourceFile(_ file: SourceFileNode, _ name: Text) -> Pragma! {
     var result: Pragma!
     if file.exists {
         for i in 0..<file.pragmas.count {
-            if file.pragmas[i].name == name {
+            if file.pragmas[i].name.rawValue == name.string {
                 result = file.pragmas[i]  // Last one wins
             }
         }
@@ -1988,11 +1985,11 @@ func tryGetAmbientModuleNameFromSymbolName(_ s: Text) -> (Text, Bool) {
     if s.hasPrefix(Text("\"")) && s.hasSuffix(Text("\"")) {
         return (s.slice(1, s.count - 1), true)
     }
-    let patternPrefix = SymbolName.prefix + Text("\"")
-    let (rest, ok) = strings_CutPrefix(s, patternPrefix)
-    if !ok {
+    // What comes before the name is a byte that no name has, and a quote.
+    if s.count < 2 || s[0] != SymbolName.internalPrefix || s[1] != 0x22 {
         return (Text.none, false)
     }
+    let rest = s.dropFirst(2)
     let markerIndex = rest.lastIndex(of: Text("\"pattern@"))
     if markerIndex < 1 {
         return (Text.none, false)
@@ -2077,7 +2074,7 @@ func getNonAssignedNameOfDeclaration(_ declaration: Node) -> Node {
                 return name
             }
             return left
-        case .objectDefinePropertyValue, .objectDefinePropertyExports:
+        case .definePropertyValue, .definePropertyExports:
             return declaration.arguments.nodes[1]
         default:
             break
@@ -2150,14 +2147,6 @@ func isModuleAugmentationExternal(_ node: Node) -> Bool {
     return false
 }
 
-func getModuleInstanceState(_ node: Node, _ ancestors: Slice<Node>, _ visited: Map<Int, ModuleInstanceState>) -> ModuleInstanceState {
-    let module = node.asModuleDeclaration
-    if module.body.exists {
-        return getModuleInstanceStateCached(module.body, pushAncestor(ancestors, node), visited)
-    } else {
-        return .instantiated
-    }
-}
 
 func getImportTypeNodeLiteral(_ node: Node) -> Node {
     if node.kind == .importType {
@@ -2474,35 +2463,6 @@ func isElementAccessEntityNameExpression(_ node: Node, _ allowJS: Bool) -> Bool 
     return node.kind == .elementAccessExpression && isStringOrNumericLiteralLike(node.asElementAccessExpression.argumentExpression) && isEntityNameExpressionEx(node.expression, allowJS)
 }
 
-func getModuleInstanceStateCached(_ node: Node, _ ancestors: Slice<Node>, _ visited: Map<Int, ModuleInstanceState>) -> ModuleInstanceState {
-    var visited = visited
-    if visited.isNone {
-        visited = Map<Int, ModuleInstanceState>.make()
-    }
-    let nodeId = Int(node.raw)
-    if case let (cached, ok) = visited.lookup(nodeId), ok {
-        if cached != .unknown {
-            return cached
-        }
-        return .nonInstantiated
-    }
-    visited[nodeId] = .unknown
-    let result = getModuleInstanceStateWorker(node, ancestors, visited)
-    visited[nodeId] = result
-    return result
-}
-
-// GetModuleInstanceState is used during binding as well as in transformations and tests, and therefore may be invoked
-// with a node that does not yet have its `Parent` pointer set. In this case, an `ancestors` represents a stack of
-// virtual `Parent` pointers that can be used to walk up the tree. Since `getModuleInstanceStateForAliasTarget` may
-// potentially walk up out of the provided `Node`, merely setting the parent pointers for a given `ModuleDeclaration`
-// prior to invoking `GetModuleInstanceState` is not sufficient. It is, however, necessary that the `Parent` pointers
-// for all ancestors of the `Node` provided to `GetModuleInstanceState` have been set.
-// Push a virtual parent pointer onto `ancestors` and return it.
-func pushAncestor(_ ancestors: Slice<Node>, _ parent: Node) -> Slice<Node> {
-    return ancestors.appending(parent)
-}
-
 func getLeftmostAccessExpression(_ expr: Node) -> Node {
     var expr = expr
     while isAccessExpression(expr) {
@@ -2546,65 +2506,6 @@ func getHeritageClauses(_ node: Node) -> NodeList {
         break
     }
     return .none
-}
-
-func getModuleInstanceStateWorker(_ node: Node, _ ancestors: Slice<Node>, _ visited: Map<Int, ModuleInstanceState>) -> ModuleInstanceState {
-    var ancestors = ancestors
-    // A module is uninstantiated if it contains only
-    switch node.kind {
-    case .interfaceDeclaration, .typeAliasDeclaration, .jsTypeAliasDeclaration:
-        return .nonInstantiated
-    case .enumDeclaration:
-        if isEnumConst(node) {
-            return .constEnumOnly
-        }
-    case .importDeclaration, .jsImportDeclaration, .importEqualsDeclaration:
-        if !hasSyntacticModifier(node, .export) {
-            return .nonInstantiated
-        }
-    case .exportDeclaration:
-        let decl = node.asExportDeclaration
-        if decl.moduleSpecifier.isNone && decl.exportClause.exists && decl.exportClause.kind == .namedExports {
-            var state = ModuleInstanceState.nonInstantiated
-            ancestors = pushAncestor(ancestors, node)
-            ancestors = pushAncestor(ancestors, decl.exportClause)
-            for specifier in decl.exportClause.elements.nodes {
-                let specifierState = getModuleInstanceStateForAliasTarget(specifier, ancestors, visited)
-                if specifierState > state {
-                    state = specifierState
-                }
-                if state == .instantiated {
-                    return state
-                }
-            }
-            return state
-        }
-    case .moduleBlock:
-        var state = ModuleInstanceState.nonInstantiated
-        ancestors = pushAncestor(ancestors, node)
-        node.forEachChild({ (n: Node) -> Bool in
-            let childState = getModuleInstanceStateCached(n, ancestors, visited)
-            switch childState {
-            case .nonInstantiated:
-                return false
-            case .constEnumOnly:
-                state = .constEnumOnly
-                return false
-            case .instantiated:
-                state = .instantiated
-                return true
-            default:
-                break
-            }
-            fatalError("Unhandled case in getModuleInstanceStateWorker")
-        })
-        return state
-    case .moduleDeclaration:
-        return getModuleInstanceState(node, ancestors, visited)
-    default:
-        break
-    }
-    return .instantiated
 }
 
 func isNullishCoalesce(_ node: Node) -> Bool {

@@ -107,7 +107,7 @@ extension Checker {
         f.sharedFlowStart = sharedFlows.count
         flowInvocationCount += 1
         let evolvedType = getTypeAtFlowNode(f, flowNode).t
-        sharedFlows = sharedFlows.prefix(f.sharedFlowStart)
+        sharedFlows.removeLast(sharedFlows.count - f.sharedFlowStart)
         putFlowState(f)
         // When the reference is 'x' in an 'x.length', 'x.push(value)', 'x.unshift(value)' or x[n] = value' operation,
         // we give type 'any[]' to 'x' instead of using the type determined by control flow analysis such that operations
@@ -1325,7 +1325,7 @@ extension Checker {
                 flowTypeCache = .none
                 flowType = getTypeAtFlowNode(f, list.flow)
                 flowTypeCache = saveFlowTypeCache
-                flowLoopStack = flowLoopStack.prefix(flowLoopStack.count - 1)
+                flowLoopStack.removeLast()
                 // If we see a value appear in the cache it is a sign that control flow analysis
                 // was restarted and completed by checkExpressionCached. We can simply pick up
                 // the resulting type and bail out.
@@ -1519,7 +1519,7 @@ extension Checker {
     func reportFlowControlError(_ node: Node) {
         let block = findAncestor(node, isFunctionOrModuleBlock)
         let sourceFile = node.sourceFile
-        let span = getRangeOfTokenAtPosition(sourceFile, block.statements.pos)
+        let span = sourceFile.rangeOfToken(at: block.statements.pos)
         addDiagnostic(newDiagnostic(sourceFile, span, .the_containing_function_or_module_body_is_too_large_for_control_flow_analysis))
     }
 
@@ -1628,9 +1628,9 @@ extension Checker {
             }
             return true
         case .nonNullExpression, .parenthesizedExpression:
-            return writeFlowCacheKey(b, node.expression, declaredType, initialType, flowContainer)
+            return writeFlowCacheKey(&b, node.expression, declaredType, initialType, flowContainer)
         case .qualifiedName:
-            if !writeFlowCacheKey(b, node.asQualifiedName.left, declaredType, initialType, flowContainer) {
+            if !writeFlowCacheKey(&b, node.asQualifiedName.left, declaredType, initialType, flowContainer) {
                 return false
             }
             b.add(UInt32(0x2e))
@@ -1638,7 +1638,7 @@ extension Checker {
             return true
         case .propertyAccessExpression, .elementAccessExpression:
             if case let (propName, ok) = getAccessedPropertyName(node), ok {
-                if !writeFlowCacheKey(b, node.expression, declaredType, initialType, flowContainer) {
+                if !writeFlowCacheKey(&b, node.expression, declaredType, initialType, flowContainer) {
                     return false
                 }
                 b.add(UInt32(0x2e))
@@ -1648,7 +1648,7 @@ extension Checker {
             if node.kind == .elementAccessExpression && node.asElementAccessExpression.argumentExpression.kind == .identifier {
                 let symbol = getResolvedSymbol(node.asElementAccessExpression.argumentExpression)
                 if isConstantVariable(symbol) || isParameterOrMutableLocalVariable(symbol) && !isSymbolAssigned(symbol) {
-                    if !writeFlowCacheKey(b, node.expression, declaredType, initialType, flowContainer) {
+                    if !writeFlowCacheKey(&b, node.expression, declaredType, initialType, flowContainer) {
                         return false
                     }
                     b.add(Text(".@"))
@@ -2063,7 +2063,7 @@ extension Checker {
                     var prop: Symbol = .none
                     if name.kind == .privateIdentifier {
                         if t.symbol.exists {
-                            prop = getPropertyOfType(t, privateName(name.text, in: t.symbol))
+                            prop = getPropertyOfType(t, t.symbol.privateName(name.text))
                         }
                     } else {
                         prop = getPropertyOfType(t, name.text)

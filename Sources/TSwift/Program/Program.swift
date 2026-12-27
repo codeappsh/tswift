@@ -17,7 +17,6 @@ final class Program: @unchecked Sendable {
         byName = Dictionary(sourceFiles.map { ($0.fileName, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    func bindSourceFiles() {}
     func isSourceFileDefaultLibrary(_ file: SourceFileNode) -> Bool { libraryFiles.contains(file) }
     func fileExists(_ name: Text) -> Bool { byName[name] != nil }
     func getSourceFileForResolvedModule(_ module: ResolvedModule?) -> SourceFileNode { module.flatMap { byName[$0.fileName] } ?? .none }
@@ -28,12 +27,10 @@ final class Program: @unchecked Sendable {
     func getEmitSyntaxForUsageLocation(_ file: SourceFileNode, _ usage: Node) -> ModuleKind { .none }
     func getModeForUsageLocation(_ file: SourceFileNode, _ usage: Node) -> ModuleKind { .none }
     func getDefaultResolutionModeForFile(_ file: SourceFileNode) -> ModuleKind { .none }
-}
 
-/// The file a module name refers to.
-struct ResolvedModule: Sendable {
-    var fileName: Text
-    var fileExtension: Text
-    var isExternalLibrary = false
-    var usesTSExtension = false
+    func getSourceFileMetaData(_ file: SourceFileNode) -> SourceFileMetaData { SourceFileMetaData() }
+    /// The import of the JSX runtime that a file has without writing it.
+    func getJSXRuntimeImportSpecifier(_ file: SourceFileNode) -> Node { .none }
+    /// The same for the functions that emitted code calls.
+    func getImportHelpersImportSpecifier(_ file: SourceFileNode) -> Node { .none }
 }

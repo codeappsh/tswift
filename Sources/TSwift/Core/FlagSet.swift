@@ -8,6 +8,7 @@ protocol FlagSet: Hashable, Sendable, SlotValue {
 extension FlagSet {
     @inline(__always) static func | (a: Self, b: Self) -> Self { Self(raw: a.raw | b.raw) }
     @inline(__always) static func & (a: Self, b: Self) -> Self { Self(raw: a.raw & b.raw) }
+    @inline(__always) static func ^ (a: Self, b: Self) -> Self { Self(raw: a.raw ^ b.raw) }
     @inline(__always) static prefix func ~ (a: Self) -> Self { Self(raw: ~a.raw) }
     @inline(__always) static func |= (a: inout Self, b: Self) { a.raw |= b.raw }
     @inline(__always) static func &= (a: inout Self, b: Self) { a.raw &= b.raw }

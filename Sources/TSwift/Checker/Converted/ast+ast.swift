@@ -62,7 +62,7 @@ func isDeclarationNode(_ node: Node) -> Bool {
     return node.declarationData.exists
 }
 
-func accessKind(_ node: Node) -> Int {
+func accessKind(_ node: Node) -> AccessKind {
     let parent = node.parent
     if parent.isNone {
         return .read
@@ -102,7 +102,7 @@ func accessKind(_ node: Node) -> Int {
         let parentAccess = accessKind(parent.parent)
         // In `({ x: varname }) = { x: 1 }`, the left `x` is a read, the right `x` is a write.
         if node == parent.asPropertyAssignment.name {
-            return reverseAccessKind(parentAccess)
+            return parentAccess.reversed
         }
         return parentAccess
     case .shorthandPropertyAssignment:
@@ -138,20 +138,6 @@ func visitNodeList(_ v: (Node) -> Bool, _ nodeList: NodeList) -> Bool {
     return false
 }
 
-func reverseAccessKind(_ a: Int) -> Int {
-    switch a {
-    case .read:
-        return .write
-    case .write:
-        return .read
-    case .readWrite:
-        return .readWrite
-    default:
-        break
-    }
-    fatalError("Unhandled case in reverseAccessKind")
-}
-
 func visitNodes(_ v: (Node) -> Bool, _ nodes: Slice<Node>) -> Bool {
     for node in nodes {
         if v(node) {
@@ -159,13 +145,6 @@ func visitNodes(_ v: (Node) -> Bool, _ nodes: Slice<Node>) -> Bool {
         }
     }
     return false
-}
-
-extension ModifiersBase {
-    // ModifiersBase
-    var modifiers: NodeList {
-        return modifiers
-    }
 }
 
 extension SourceFileNode {

@@ -77,7 +77,7 @@ extension NameResolver {
                 if isModuleAttributes {
                     break
                 }
-                let moduleSymbol = getSymbolOfDeclaration(location)
+                let moduleSymbol = checker.getSymbolOfDeclaration(location)
                 if moduleSymbol.isNone {
                     break
                 }
@@ -120,7 +120,7 @@ extension NameResolver {
                     }
                 }
             case .enumDeclaration:
-                let enumSymbol = getSymbolOfDeclaration(location)
+                let enumSymbol = checker.getSymbolOfDeclaration(location)
                 if enumSymbol.isNone {
                     break
                 }
@@ -128,7 +128,7 @@ extension NameResolver {
                 if result.exists {
                     if nameNotFoundMessage != nil && compilerOptions.getIsolatedModules() && !location.flags.has(.ambient) && location.sourceFile != result.valueDeclaration.sourceFile {
                         let isolatedModulesLikeFlagName = compilerOptions.verbatimModuleSyntax == .true ? Text("verbatimModuleSyntax") : Text("isolatedModules")
-                        error(originalLocation, .cannot_access_0_from_another_file_without_qualification_when_1_is_enabled_Use_2_instead, [.string(name), .string(isolatedModulesLikeFlagName), .string(enumSymbol.name + Text(".") + name)])
+                        checker.error(originalLocation, .cannot_access_0_from_another_file_without_qualification_when_1_is_enabled_Use_2_instead, [.string(name), .string(isolatedModulesLikeFlagName), .string(enumSymbol.name + Text(".") + name)])
                     }
                     break loop
                 }
@@ -143,7 +143,7 @@ extension NameResolver {
                     }
                 }
             case .classDeclaration, .classExpression, .interfaceDeclaration:
-                result = lookup(getSymbolOfDeclaration(location).members, name, meaning & .type)
+                result = lookup(checker.getSymbolOfDeclaration(location).members, name, meaning & .type)
                 if result.exists {
                     if !isTypeParameterSymbolDeclaredInContainer(result, location) {
                         // ignore type parameters not declared in this container
@@ -155,7 +155,7 @@ extension NameResolver {
                         // The scope of a type parameter extends over the entire declaration with which the type
                         // parameter list is associated, with the exception of static member declarations in classes.
                         if nameNotFoundMessage != nil {
-                            error(originalLocation, .static_members_cannot_reference_class_type_parameters)
+                            checker.error(originalLocation, .static_members_cannot_reference_class_type_parameters)
                         }
                         return .none
                     }
@@ -172,10 +172,10 @@ extension NameResolver {
                 if lastLocation == location.expression && location.parent.kind == .heritageClause && location.parent.asHeritageClause.token == .extendsKeyword {
                     let container = location.parent.parent
                     if container.isClassLike {
-                        result = lookup(getSymbolOfDeclaration(container).members, name, meaning & .type)
+                        result = lookup(checker.getSymbolOfDeclaration(container).members, name, meaning & .type)
                         if result.exists {
                             if nameNotFoundMessage != nil {
-                                error(originalLocation, .base_class_expressions_cannot_reference_class_type_parameters)
+                                checker.error(originalLocation, .base_class_expressions_cannot_reference_class_type_parameters)
                             }
                             return .none
                         }
@@ -192,22 +192,22 @@ extension NameResolver {
                 grandparent = location.parent.parent
                 if grandparent.isClassLike || grandparent.kind == .interfaceDeclaration {
                     // A reference to this grandparent's type parameters would be an error
-                    result = lookup(getSymbolOfDeclaration(grandparent).members, name, meaning & .type)
+                    result = lookup(checker.getSymbolOfDeclaration(grandparent).members, name, meaning & .type)
                     if result.exists {
                         if nameNotFoundMessage != nil {
-                            error(originalLocation, .a_computed_property_name_cannot_reference_a_type_parameter_from_its_containing_type)
+                            checker.error(originalLocation, .a_computed_property_name_cannot_reference_a_type_parameter_from_its_containing_type)
                         }
                         return .none
                     }
                 }
             case .methodDeclaration, .constructor, .getAccessor, .setAccessor, .functionDeclaration:
                 if meaning.has(.variable) && name == "arguments" {
-                    result = argumentsSymbol()
+                    result = argumentsSymbol
                     break loop
                 }
             case .functionExpression:
                 if meaning.has(.variable) && name == "arguments" {
-                    result = argumentsSymbol()
+                    result = argumentsSymbol
                     break loop
                 }
                 if meaning.has(.function) {
@@ -287,9 +287,7 @@ extension NameResolver {
         // If `result === lastSelfReferenceLocation.symbol`, that means that we are somewhere inside `lastSelfReferenceLocation` looking up a name, and resolving to `lastLocation` itself.
         // That means that this is a self-reference of `lastLocation`, and shouldn't count this when considering whether `lastLocation` is used.
         if isUse && result.exists && (lastSelfReferenceLocation.isNone || result != lastSelfReferenceLocation.symbol) {
-            if symbolReferenced != nil {
-                symbolReferenced(result, meaning)
-            }
+            checker.symbolReferenced(result, meaning)
         }
         if result.isNone && !excludeGlobals {
             result = lookup(globals, name, meaning | .globalLookup)
@@ -302,36 +300,20 @@ extension NameResolver {
             }
         }
         if nameNotFoundMessage != nil {
-            if propertyWithInvalidInitializer.exists && onPropertyWithInvalidInitializer != nil && onPropertyWithInvalidInitializer(originalLocation, name, propertyWithInvalidInitializer, result) {
+            if propertyWithInvalidInitializer.exists && !isForSuggestions && checker.checkAndReportErrorForInvalidInitializer(originalLocation, name, propertyWithInvalidInitializer, result) {
                 return .none
             }
             if result.isNone {
-                if onFailedToResolveSymbol != nil {
-                    onFailedToResolveSymbol(originalLocation, name, meaning, nameNotFoundMessage)
+                if !isForSuggestions {
+                    checker.onFailedToResolveSymbol(originalLocation, name, meaning, nameNotFoundMessage)
                 }
             } else {
-                if onSuccessfullyResolvedSymbol != nil {
-                    onSuccessfullyResolvedSymbol(originalLocation, result, meaning, lastLocation, associatedDeclarationForContainingInitializerOrBindingName, withinDeferredContext)
+                if !isForSuggestions {
+                    checker.onSuccessfullyResolvedSymbol(originalLocation, result, meaning, lastLocation, associatedDeclarationForContainingInitializerOrBindingName, withinDeferredContext)
                 }
             }
         }
         return result
-    }
-
-    func lookup(_ symbols: SymbolTable, _ name: Text, _ meaning: SymbolFlags) -> Symbol {
-        if lookup != nil {
-            return lookup(symbols, name, meaning)
-        }
-        // Default implementation does not support following aliases or merged symbols
-        if !meaning.isEmpty {
-            let symbol = symbols[name]
-            if symbol.exists {
-                if symbol.flags.has(meaning) {
-                    return symbol
-                }
-            }
-        }
-        return .none
     }
 
     func useOuterVariableScopeInParameter(_ result: Symbol, _ location: Node, _ lastLocation: Node) -> Bool {
@@ -344,45 +326,15 @@ extension NameResolver {
                 // - nullish coalesce pre-es2020
                 // - spread assignment in binding pattern pre-es2017
                 let functionLocation = location
-                var declarationRequiresScopeChange = Tristate.unknown
-                if getRequiresScopeChangeCache != nil {
-                    declarationRequiresScopeChange = getRequiresScopeChangeCache(functionLocation)
-                }
+                var declarationRequiresScopeChange = checker.getRequiresScopeChangeCache(functionLocation)
                 if declarationRequiresScopeChange == .unknown {
                     declarationRequiresScopeChange = functionLocation.parameters.nodes.some(requiresScopeChange) ? .true : .false
-                    if setRequiresScopeChangeCache != nil {
-                        setRequiresScopeChangeCache(functionLocation, declarationRequiresScopeChange)
-                    }
+                    checker.setRequiresScopeChangeCache(functionLocation, declarationRequiresScopeChange)
                 }
                 return declarationRequiresScopeChange != .true
             }
         }
         return false
-    }
-
-    func getSymbolOfDeclaration(_ node: Node) -> Symbol {
-        if getSymbolOfDeclaration != nil {
-            return getSymbolOfDeclaration(node)
-        }
-        // Default implementation does not support merged symbols
-        return node.symbol
-    }
-
-    func argumentsSymbol() -> Symbol {
-        if argumentsSymbol.isNone {
-            // Default implementation synthesizes a transient symbol for `arguments`
-            argumentsSymbol = newSymbol()
-            argumentsSymbol.name = Text("arguments")
-            argumentsSymbol.flags = .property | .transient
-        }
-        return argumentsSymbol
-    }
-
-    func error(_ location: Node, _ message: Message!, _ args: [LiteralValue] = []) {
-        if error != nil {
-            error(location, message, args)
-        }
-        // Default implementation does not report errors
     }
 
     func requiresScopeChange(_ node: Node) -> Bool {

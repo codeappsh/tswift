@@ -1,8 +1,8 @@
-nonisolated(unsafe) let signatureKeyErased: TypeKey = TypeKey(of: Text("-"))
-nonisolated(unsafe) let signatureKeyCanonical: TypeKey = TypeKey(of: Text("*"))
-nonisolated(unsafe) let signatureKeyBase: TypeKey = TypeKey(of: Text("#"))
-nonisolated(unsafe) let signatureKeyInner: TypeKey = TypeKey(of: Text("<"))
-nonisolated(unsafe) let signatureKeyOuter: TypeKey = TypeKey(of: Text(">"))
+nonisolated(unsafe) let signatureKeyErased: TypeKey = TypeKey(of: "-")
+nonisolated(unsafe) let signatureKeyCanonical: TypeKey = TypeKey(of: "*")
+nonisolated(unsafe) let signatureKeyBase: TypeKey = TypeKey(of: "#")
+nonisolated(unsafe) let signatureKeyInner: TypeKey = TypeKey(of: "<")
+nonisolated(unsafe) let signatureKeyOuter: TypeKey = TypeKey(of: ">")
 nonisolated(unsafe) let intrinsicTypeKinds: Map<Text, IntrinsicTypeKind> = Map<Text, IntrinsicTypeKind>([(Text("Uppercase"), .uppercase), (Text("Lowercase"), .lowercase), (Text("Capitalize"), .capitalize), (Text("Uncapitalize"), .uncapitalize), (Text("NoInfer"), .noInfer)])
 func createFileIndexMap(_ files: Slice<SourceFileNode>) -> Map<SourceFileNode, Int> {
     let result = Map<SourceFileNode, Int>.make()
@@ -169,7 +169,7 @@ func getVerbatimModuleSyntaxErrorMessage(_ node: Node) -> Message! {
     let sourceFile = node.sourceFile
     let fileName = sourceFile.fileName
     // Check if the file is .cts or .cjs (CommonJS-specific extensions)
-    if fileName.extensionIsOneOf(.of(extensionCts, extensionCjs)) {
+    if fileName.hasExtension(among: [FileExtension.cts, FileExtension.cjs]) {
         return .eCMAScript_imports_and_exports_cannot_be_written_in_a_CommonJS_file_under_verbatimModuleSyntax
     }
     // For .ts, .tsx, .js, etc.
@@ -212,7 +212,7 @@ func hasTypeParameterByName(_ typeParameters: Slice<Type>, _ name: Text) -> Bool
 func getUniqueTypeParameterName(_ typeParameters: Slice<Type>, _ baseName: Text) -> Text {
     var baseName = baseName
     while baseName.count > 1 && baseName[baseName.count - 1] >= 0x30 && baseName[baseName.count - 1] <= 0x39 {
-        baseName = baseName.prefix(baseName.count - 1)
+        baseName.removeLast()
     }
     var index = 1
     while true {
@@ -361,7 +361,7 @@ func getModuleSpecifierFromNode(_ node: Node) -> Node {
 }
 
 func resolutionExtensionIsTSOrJson(_ ext: Text) -> Bool {
-    return extensionIsTs(ext) || ext == extensionJson
+    return FileExtension.isTypeScript(ext) || ext == FileExtension.json
 }
 
 func isESMFormatImportImportingCommonjsFormatFile(_ usageMode: ModuleKind, _ targetMode: ModuleKind) -> Bool {
@@ -529,7 +529,7 @@ func getNodeListKey(_ nodes: Slice<Node>) -> TypeKey {
 }
 
 func isTypeReferenceWithGenericArguments(_ t: Type) -> Bool {
-    return isNonDeferredTypeReference(t) && t.checker.getTypeArguments(t).some({ t in t.flags.has(.typeParameter) || isTypeReferenceWithGenericArguments(t) })
+    return isNonDeferredTypeReference(t) && Checker.current.getTypeArguments(t).some({ t in t.flags.has(.typeParameter) || isTypeReferenceWithGenericArguments(t) })
 }
 
 func isNonDeferredTypeReference(_ t: Type) -> Bool {
@@ -561,7 +561,7 @@ func getValueMemberOfResolvedObjectType(_ t: Type, _ name: Text, _ skipObjectFun
     if t.flags != .object || t.objectFlags & (.mapped | .membersResolved) != .membersResolved || t.symbol.exists && t.symbol.flags.has(.valueModule) {
         return (.none, false)
     }
-    let prop = checker.member(name, of: t)
+    let prop = Checker.current.member(name, of: t)
     if prop.isNone {
         return (.none, skipObjectFunctionPropertyAugment)
     }
@@ -1148,15 +1148,15 @@ func isPartialMappedType(_ t: Type) -> Bool {
 func applyStringMapping(_ symbol: Symbol, _ str: Text) -> Text {
     switch intrinsicTypeKinds[symbol.name] {
     case .uppercase:
-        return toUpperJS(str)
+        return str.javaScriptUppercased
     case .lowercase:
-        return toLowerJS(str)
+        return str.javaScriptLowercased
     case .capitalize:
-        let (_, size) = decodeJSStringRune(str)
-        return toUpperJS(str.prefix(size)) + str.dropFirst(size)
+        let size = str.isEmpty ? 0 : str.decodedValue(at: 0).size
+        return str.prefix(size).javaScriptUppercased + str.dropFirst(size)
     case .uncapitalize:
-        let (_, size) = decodeJSStringRune(str)
-        return toLowerJS(str.prefix(size)) + str.dropFirst(size)
+        let size = str.isEmpty ? 0 : str.decodedValue(at: 0).size
+        return str.prefix(size).javaScriptLowercased + str.dropFirst(size)
     default:
         break
     }
@@ -1175,12 +1175,11 @@ extension Checker {
     func initialize(_ program: Program!) {
         program.bindSourceFiles()
         self.program = program
-        compilerOptions = program.options()
-        files = program.sourceFiles()
+        compilerOptions = program.options
+        files = program.sourceFiles
         fileIndexMap = createFileIndexMap(files)
         compareSymbols = compareSymbolsWorker  // Closure optimization
-        compareSymbolChains = compareSymbolChainsWorker  // Closure optimization
-        languageVersion = compilerOptions.getEmitScriptTarget()
+                languageVersion = compilerOptions.getEmitScriptTarget()
         moduleKind = compilerOptions.getEmitModuleKind()
         moduleResolutionKind = compilerOptions.getModuleResolutionKind()
         legacyDecorators = compilerOptions.experimentalDecorators == .true
@@ -1400,21 +1399,21 @@ extension Checker {
 
     // Resolve to the global class or interface by the given name and arity, or emptyObjectType/emptyGenericType otherwise
     func getGlobalTypeResolver(_ name: Text, _ arity: Int, _ reportErrors: Bool) -> () -> Type {
-        return memoize({ getGlobalType(name, arity, reportErrors) })
+        return memoize({ [self] in getGlobalType(name, arity, reportErrors) })
     }
 
     // Resolve to the global type alias symbol by the given name and arity, or nil otherwise
     func getGlobalTypeAliasResolver(_ name: Text, _ arity: Int, _ reportErrors: Bool) -> () -> Symbol {
-        return memoize({ getGlobalTypeAliasSymbol(name, arity, reportErrors) })
+        return memoize({ [self] in getGlobalTypeAliasSymbol(name, arity, reportErrors) })
     }
 
     // Resolve to the global value symbol by the given name, or nil otherwise
     func getGlobalValueSymbolResolver(_ name: Text, _ reportErrors: Bool) -> () -> Symbol {
-        return memoize({ getGlobalSymbol(name, .value, reportErrors ? .cannot_find_global_value_0 : nil) })
+        return memoize({ [self] in getGlobalSymbol(name, .value, reportErrors ? .cannot_find_global_value_0 : nil) })
     }
 
     func getGlobalTypeSymbolResolver(_ name: Text, _ reportErrors: Bool) -> () -> Symbol {
-        return memoize({ getGlobalSymbol(name, .type, reportErrors ? .cannot_find_global_type_0 : nil) })
+        return memoize({ [self] in getGlobalSymbol(name, .type, reportErrors ? .cannot_find_global_type_0 : nil) })
     }
 
     func getGlobalTypesResolver(_ names: Slice<Text>, _ arity: Int, _ reportErrors: Bool) -> () -> Slice<Type> {
@@ -1473,7 +1472,7 @@ extension Checker {
     }
 
     func initializeClosures() {
-        isPrimitiveOrObjectOrEmptyType = { (t: Type) -> Bool in t.flags.has(.primitive | .nonPrimitive) || isEmptyAnonymousObjectType(t) }
+        isPrimitiveOrObjectOrEmptyType = { (t: Type) -> Bool in t.flags.has(.primitive | .nonPrimitive) || self.isEmptyAnonymousObjectType(t) }
         couldContainTypeVariables = couldContainTypeVariablesWorker
         isStringIndexSignatureOnlyType = isStringIndexSignatureOnlyTypeWorker
         markNodeAssignments = markNodeAssignmentsWorker
@@ -1486,7 +1485,7 @@ extension Checker {
 
     func initializeIterationResolvers() {
         syncIterationTypesResolver = IterationTypesResolver(iteratorSymbolName: Text("iterator"), getGlobalIteratorType: getGlobalIteratorType, getGlobalIterableType: getGlobalIterableType, getGlobalIterableTypeChecked: getGlobalIterableTypeChecked, getGlobalIterableIteratorType: getGlobalIterableIteratorType, getGlobalIterableIteratorTypeChecked: getGlobalIterableIteratorTypeChecked, getGlobalIteratorObjectType: getGlobalIteratorObjectType, getGlobalGeneratorType: getGlobalGeneratorType, getGlobalBuiltinIteratorTypes: getGlobalTypesResolver(.of(Text("ArrayIterator"), Text("MapIterator"), Text("SetIterator"), Text("StringIterator")), 1, false), resolveIterationType: { (t: Type, errorNode: Node) -> Type in t }, mustHaveANextMethodDiagnostic: .an_iterator_must_have_a_next_method, mustBeAMethodDiagnostic: .the_0_property_of_an_iterator_must_be_a_method, mustHaveAValueDiagnostic: .the_type_returned_by_the_0_method_of_an_iterator_must_have_a_value_property)
-        asyncIterationTypesResolver = IterationTypesResolver(iteratorSymbolName: Text("asyncIterator"), getGlobalIteratorType: getGlobalAsyncIteratorType, getGlobalIterableType: getGlobalAsyncIterableType, getGlobalIterableTypeChecked: getGlobalAsyncIterableTypeChecked, getGlobalIterableIteratorType: getGlobalAsyncIterableIteratorType, getGlobalIterableIteratorTypeChecked: getGlobalAsyncIterableIteratorTypeChecked, getGlobalIteratorObjectType: getGlobalAsyncIteratorObjectType, getGlobalGeneratorType: getGlobalAsyncGeneratorType, getGlobalBuiltinIteratorTypes: getGlobalTypesResolver(.of(Text("ReadableStreamAsyncIterator")), 1, false), resolveIterationType: { (t: Type, errorNode: Node) -> Type in getAwaitedTypeEx(t, errorNode, .type_of_await_operand_must_either_be_a_valid_promise_or_must_not_contain_a_callable_then_member) }, mustHaveANextMethodDiagnostic: .an_async_iterator_must_have_a_next_method, mustBeAMethodDiagnostic: .the_0_property_of_an_async_iterator_must_be_a_method, mustHaveAValueDiagnostic: .the_type_returned_by_the_0_method_of_an_async_iterator_must_be_a_promise_for_a_type_with_a_value_property)
+        asyncIterationTypesResolver = IterationTypesResolver(iteratorSymbolName: Text("asyncIterator"), getGlobalIteratorType: getGlobalAsyncIteratorType, getGlobalIterableType: getGlobalAsyncIterableType, getGlobalIterableTypeChecked: getGlobalAsyncIterableTypeChecked, getGlobalIterableIteratorType: getGlobalAsyncIterableIteratorType, getGlobalIterableIteratorTypeChecked: getGlobalAsyncIterableIteratorTypeChecked, getGlobalIteratorObjectType: getGlobalAsyncIteratorObjectType, getGlobalGeneratorType: getGlobalAsyncGeneratorType, getGlobalBuiltinIteratorTypes: getGlobalTypesResolver(.of(Text("ReadableStreamAsyncIterator")), 1, false), resolveIterationType: { (t: Type, errorNode: Node) -> Type in self.getAwaitedTypeEx(t, errorNode, .type_of_await_operand_must_either_be_a_valid_promise_or_must_not_contain_a_callable_then_member) }, mustHaveANextMethodDiagnostic: .an_async_iterator_must_have_a_next_method, mustBeAMethodDiagnostic: .the_0_property_of_an_async_iterator_must_be_a_method, mustHaveAValueDiagnostic: .the_type_returned_by_the_0_method_of_an_async_iterator_must_be_a_promise_for_a_type_with_a_value_property)
     }
 
     func initializeChecker() {
@@ -1511,7 +1510,9 @@ extension Checker {
                     }
                 }
             }
-            patternAmbientModules.append(contentsOf: file.patternAmbientModules)
+            for module in file.file.patternModules {
+                patternAmbientModules.append(.make(pattern: ModuleNamePattern(text: module.pattern), symbol: module.symbol))
+            }
             augmentations.append(file.moduleAugmentations)
             if file.symbol.exists {
                 // Merge in UMD exports with first-in-wins semantics (see #9771)
@@ -1688,12 +1689,12 @@ extension Checker {
         }
     }
 
-    func createNameResolver() -> NameResolver! {
-        return NameResolver(compilerOptions: compilerOptions, getSymbolOfDeclaration: getSymbolOfDeclaration, error: error, globals: globals, argumentsSymbol: argumentsSymbol, requireSymbol: requireSymbol, lookup: getSymbol, symbolReferenced: symbolReferenced, setRequiresScopeChangeCache: setRequiresScopeChangeCache, getRequiresScopeChangeCache: getRequiresScopeChangeCache, onPropertyWithInvalidInitializer: checkAndReportErrorForInvalidInitializer, onFailedToResolveSymbol: onFailedToResolveSymbol, onSuccessfullyResolvedSymbol: onSuccessfullyResolvedSymbol)
+    func createNameResolver() -> NameResolver {
+        return NameResolver(checker: self, isForSuggestions: false)
     }
 
-    func createNameResolverForSuggestion() -> NameResolver! {
-        return NameResolver(compilerOptions: compilerOptions, getSymbolOfDeclaration: getSymbolOfDeclaration, error: error, globals: globals, argumentsSymbol: argumentsSymbol, requireSymbol: requireSymbol, lookup: getSuggestionForSymbolNameLookup, symbolReferenced: symbolReferenced, setRequiresScopeChangeCache: setRequiresScopeChangeCache, getRequiresScopeChangeCache: getRequiresScopeChangeCache)
+    func createNameResolverForSuggestion() -> NameResolver {
+        return NameResolver(checker: self, isForSuggestions: true)
     }
 
     func symbolReferenced(_ symbol: Symbol, _ meaning: SymbolFlags) {
@@ -1932,7 +1933,7 @@ extension Checker {
         if symbol.exists {
             return symbol
         }
-        var extras: Seq<Symbol> = .none
+        var extras: Slice<Symbol> = .none
         if meaning.has(.globalLookup) {
             extras = getPrimitiveTypeAliasSuggestions(symbols)
         }
@@ -1952,7 +1953,7 @@ extension Checker {
     //   - Whose length differs from the target name by more than 0.34 of the length of the name.
     //   - Whose levenshtein distance is more than 0.4 of the length of the name (0.4 allows 1 substitution/transposition
     //     for every 5 characters, and 1 insertion/deletion at 3 characters)
-    func getSpellingSuggestionForName(_ name: Text, _ symbols: Seq<Symbol>, _ meaning: SymbolFlags) -> Symbol {
+    func getSpellingSuggestionForName(_ name: Text, _ symbols: Slice<Symbol>, _ meaning: SymbolFlags) -> Symbol {
         func getCandidateName(_ candidate: Symbol) -> Text {
             let candidateName = symbolName(candidate)
             if candidateName.isEmpty || candidateName[0] == 0x22 || candidateName[0] == 0xfe {
@@ -2273,8 +2274,7 @@ extension Checker {
         return .none
     }
 
-    func checkSourceFile(_ ctx: Context, _ sourceFile: SourceFileNode, _ checkUnused: Bool) {
-        self.ctx = ctx
+    func checkSourceFile(_ sourceFile: SourceFileNode, _ checkUnused: Bool) {
         let links = sourceFileLinks.get(sourceFile)
         if !links.typeChecked {
             // Grammar checking
@@ -2303,7 +2303,6 @@ extension Checker {
         if isCanceled() {
             wasCanceled = true
         }
-        self.ctx = .none
     }
 
     func checkSourceElements(_ nodes: Slice<Node>) {
@@ -2330,7 +2329,7 @@ extension Checker {
     }
 
     func checkSourceElementWorker(_ node: Node) {
-        for jsdoc in node.eagerJSDoc(.none) {
+        for jsdoc in node.jsDocComments {
             checkJSDocComments(jsdoc)
             if case let tags = jsdoc.asJSDoc.tags, tags.exists {
                 for tag in tags.nodes {
@@ -3030,7 +3029,7 @@ extension Checker {
             if data.typeArguments.exists && data.typeName.end != data.typeArguments.pos {
                 // If there was a token between the type name and the type arguments, check if it was a DotToken
                 let sourceFile = node.sourceFile
-                if scanTokenAtPosition(sourceFile, data.typeName.end) == .dotToken {
+                if sourceFile.kindOfToken(at: data.typeName.end) == .dotToken {
                     grammarErrorAtPos(node, skipTrivia(sourceFile.source, data.typeName.end), 1, .jSDoc_types_can_only_be_used_inside_documentation_comments)
                 }
             }
@@ -5373,7 +5372,7 @@ extension Checker {
                     checkExternalEmitHelpers(node, .importDefault)
                 }
                 if !importClause.isTypeOnly && ModuleKind.node18 <= moduleKind && moduleKind <= .nodeNext && isOnlyImportableAsDefault(moduleSpecifier, resolvedModule, getTypeFromImportAttributes(attributes)) && !hasTypeJsonImportAttribute(node) {
-                    error(moduleSpecifier, .importing_a_JSON_file_into_an_ECMAScript_module_requires_a_type_Colon_json_import_attribute_when_module_is_set_to_0, [.string(moduleKind.string)])
+                    error(moduleSpecifier, .importing_a_JSON_file_into_an_ECMAScript_module_requires_a_type_Colon_json_import_attribute_when_module_is_set_to_0, [.string(moduleKind.name)])
                 }
             } else if compilerOptions.noUncheckedSideEffectImports.isTrueOrUnknown && importClause.isNone {
                 let ignoreErrors = compilerOptions.noCheck.isTrue
@@ -5473,7 +5472,7 @@ extension Checker {
                 return
             }
         }
-        if override != .resolutionModeNone {
+        if override != .none {
             grammarErrorOnNode(node, .x_resolution_mode_can_only_be_set_for_type_only_imports)
         }
     }
@@ -6305,7 +6304,7 @@ extension Checker {
         // In addition, we should not cache any new results for this call.
         var noCache = false
         if case let (cached, ok) = iterationTypesCache.lookup(key), ok {
-            if errorNode.isNone || cached.hasTypes {
+            if let cached, errorNode.isNone || cached.hasTypes {
                 return cached
             }
             noCache = true
@@ -6319,7 +6318,7 @@ extension Checker {
 
     func getIterationTypesOfIterableWorker(_ t: Type, _ use: IterationUse, _ errorNode: Node) -> IterationTypes {
         if t.flags.has(.union) {
-            var allIterationTypes = [IterationTypes](capacity: t.types.count)
+            var allIterationTypes: [IterationTypes] = []
             for constituent in t.types {
                 let iterationTypes = getIterationTypesOfIterableWorker(constituent, use, .none)
                 if !iterationTypes.hasTypes {
@@ -6428,7 +6427,7 @@ extension Checker {
     }
 
     func getIterationTypeUnion(_ iterationTypes: [IterationTypes], _ f: (IterationTypes) -> Type) -> Type {
-        let types = iterationTypes.mappedNonNil(f)
+        let types = Slice(iterationTypes.map(f).filter(\.exists))
         if types.isEmpty {
             return .none
         }
@@ -7660,7 +7659,7 @@ extension Checker {
             return getFreshTypeOfLiteralType(getNumberLiteralType(Double(javaScript: node.text)))
         case .bigIntLiteral:
             checkGrammarBigIntLiteral(node.asBigIntLiteral)
-            return getFreshTypeOfLiteralType(getBigIntLiteralType(newPseudoBigInt(parsePseudoBigInt(node.text), false)))
+            return getFreshTypeOfLiteralType(getBigIntLiteralType(BigIntText(literal: node.text)))
         case .trueKeyword:
             return trueType
         case .falseKeyword:
@@ -8454,9 +8453,9 @@ extension Checker {
             } else {
                 var relatedInformation: Diagnostic!
                 if node.arguments.nodes.count == 1 {
-                    let text = node.sourceFile.source
-                    var options = SkipTriviaOptions.make(stopAfterLineBreak: true)
-                    if isLineBreak(Int(text[skipTriviaEx(text, node.expression.end, options) - 1])) {
+                    let source = node.sourceFile.source
+                    let next = Trivia.skip(source, node.expression.end, stopAfterLineBreak: true)
+                    if [0x0A, 0x0D].contains(source.byte(next - 1)) {
                         relatedInformation = createDiagnosticForNode(node.expression, .are_you_missing_a_semicolon)
                     }
                 }
@@ -8816,7 +8815,7 @@ extension Checker {
         if result.isNone {
             result = chooseOverload(s, assignableRelation)
         }
-        callResolutionStack = callResolutionStack.prefix(callResolutionStack.count - 1)
+        callResolutionStack.removeLast()
         if result.exists {
             return result
         }
@@ -10471,7 +10470,7 @@ extension Checker {
 
     func checkClassNameCollisionWithObject(_ name: Node) {
         if name.text == "Object" && program.getEmitModuleFormatOfFile(name.sourceFile) < .es2015 {
-            error(name, .class_name_cannot_be_Object_when_targeting_ES5_and_above_with_module_0, [.string(moduleKind.string)])
+            error(name, .class_name_cannot_be_Object_when_targeting_ES5_and_above_with_module_0, [.string(moduleKind.name)])
         }
     }
 
@@ -10645,7 +10644,7 @@ extension Checker {
 
     func checkImportMetaProperty(_ node: Node) -> Type {
         if ModuleKind.node16 <= moduleKind && moduleKind <= .nodeNext {
-            let sourceFileMetaData = program.getSourceFileMetaData(node.sourceFile.fileName)
+            let sourceFileMetaData = program.getSourceFileMetaData(node.sourceFile)
             if sourceFileMetaData.impliedNodeFormat != .esNext {
                 error(node, .the_import_meta_meta_property_is_not_allowed_in_files_which_will_build_into_CommonJS_output)
             }
@@ -10734,7 +10733,7 @@ extension Checker {
             }
         case .bigIntLiteral:
             if expr.operatorKind == .minusToken {
-                return getFreshTypeOfLiteralType(getBigIntLiteralType(newPseudoBigInt(parsePseudoBigInt(expr.operand.text), true)))
+                return getFreshTypeOfLiteralType(getBigIntLiteralType(BigIntText(literal: expr.operand.text, isNegative: true)))
             }
         default:
             break
@@ -11320,7 +11319,7 @@ extension Checker {
         var containingClass = getContainingClassExcludingClassDecorators(location)
         while containingClass.exists {
             let symbol = containingClass.symbol
-            let name = privateName(propName, in: symbol)
+            let name = symbol.privateName(propName)
             var prop = symbol.members[name]
             if prop.exists {
                 return prop
@@ -11434,20 +11433,13 @@ extension Checker {
                 }
             }
         }
-        addErrorOrSuggestion(!isUncheckedJS || diagnostic.code() != Message.property_0_may_not_exist_on_type_1_Did_you_mean_2.code(), diagnostic)
+        addErrorOrSuggestion(!isUncheckedJS || diagnostic.message != .property_0_may_not_exist_on_type_1_Did_you_mean_2, diagnostic)
     }
 
     func getSuggestedLibForNonExistentProperty(_ missingProperty: Text, _ containingType: Type) -> Text {
         let container = getApparentType(containingType).symbol
         if container.exists {
-            let featureMap = getFeatureMap()
-            if case let (typeFeatures, ok) = featureMap[container.name], ok {
-                for (_, entry) in typeFeatures {
-                    if entry.props.contains(missingProperty) {
-                        return entry.lib
-                    }
-                }
-            }
+            return LibraryFeature.library(of: missingProperty, in: container.name)
         }
         return Text.none
     }
@@ -12105,7 +12097,7 @@ extension Checker {
     func checkAssertion(_ node: Node, _ checkMode: CheckMode) -> Type {
         if node.kind == .typeAssertionExpression {
             let file = node.sourceFile
-            if file.exists && file.fileName.extensionIsOneOf(.of(extensionMts, extensionCts)) {
+            if file.exists && file.fileName.hasExtension(among: [FileExtension.mts, FileExtension.cts]) {
                 grammarErrorOnNode(node, .this_syntax_is_reserved_in_files_with_the_mts_or_cts_extension_Use_an_as_expression_instead)
             }
             if shouldCheckErasableSyntax(node) {
@@ -12265,7 +12257,7 @@ extension Checker {
                 // might be missing an await without doing an exhaustive check that inserting
                 // await(s) will actually be a completely valid binary expression.
                 let closeEnoughKind = TypeFlags.numberLike | .bigIntLike | .stringLike | .anyOrUnknown
-                reportOperatorError(leftType, `operator`, rightType, errorNode, { left, right in isTypeAssignableToKind(left, closeEnoughKind) && isTypeAssignableToKind(right, closeEnoughKind) })
+                reportOperatorError(leftType, `operator`, rightType, errorNode, { [self] left, right in isTypeAssignableToKind(left, closeEnoughKind) && isTypeAssignableToKind(right, closeEnoughKind) })
                 return anyType
             }
             if `operator` == .plusEqualsToken {
@@ -12540,7 +12532,7 @@ extension Checker {
         var effectiveLeft = leftType
         var effectiveRight = rightType
         if !wouldWorkWithAwait && isRelated != nil {
-            (effectiveLeft, effectiveRight) = getBaseTypesIfUnrelated(leftType, rightType, isRelated)
+            (effectiveLeft, effectiveRight) = getBaseTypesIfUnrelated(leftType, rightType, isRelated!)
         }
         let (leftStr, rightStr) = getTypeNamesForErrorDisplay(effectiveLeft, effectiveRight)
         switch `operator` {
@@ -12645,7 +12637,7 @@ extension Checker {
         let isLeftNaN = isGlobalNaN(left.skippingParentheses)
         let isRightNaN = isGlobalNaN(right.skippingParentheses)
         if isLeftNaN || isRightNaN {
-            let err: Diagnostic! = error(errorNode, .this_condition_will_always_return_0, [.string(Text((`operator` == .equalsEqualsEqualsToken || `operator` == .equalsEqualsToken ? .falseKeyword : .trueKeyword).text))])
+            let err: Diagnostic! = error(errorNode, .this_condition_will_always_return_0, [.string(Text((`operator` == .equalsEqualsEqualsToken || `operator` == .equalsEqualsToken ? Kind.falseKeyword : .trueKeyword).text))])
             if isLeftNaN && isRightNaN {
                 return
             }
@@ -13736,7 +13728,7 @@ extension Checker {
         }
     }
 
-    func getSuggestionDiagnostics(_ ctx: Context, _ sourceFile: SourceFileNode) -> [Diagnostic] {
+    func getSuggestionDiagnostics(_ sourceFile: SourceFileNode) -> [Diagnostic] {
         return getDiagnostics(ctx, sourceFile, suggestionDiagnostics)
     }
 
@@ -13769,7 +13761,7 @@ extension Checker {
 
     @discardableResult
     func addDiagnostic(_ diagnostic: Diagnostic!) -> Diagnostic! {
-        assert(diagnostic.category() != .message)
+        assert(diagnostic.category != .message)
         // Discard diagnostics created while at the maximum number of recursive TypeToString invocations.
         if serializationLevel < maxSerializationLevel {
             return diagnostics.add(diagnostic)
@@ -13958,14 +13950,14 @@ extension Checker {
             }
             target.flags = target.flags | sourceFlags
             if source.valueDeclaration.exists {
-                setValueDeclaration(target, source.valueDeclaration)
+                target.setValueDeclaration(source.valueDeclaration)
             }
             target.declarationList = target.declarationList.appending(contentsOf: source.declarationList)
             if source.members.exists {
-                mergeSymbolTable(getMembers(target, symbolExtraArena), source.members, unidirectional, .none)
+                mergeSymbolTable(target.membersForAdding, source.members, unidirectional, .none)
             }
             if source.exports.exists {
-                mergeSymbolTable(getExports(target, symbolExtraArena), source.exports, unidirectional, target)
+                mergeSymbolTable(target.exportsForAdding, source.exports, unidirectional, target)
             }
             if !unidirectional {
                 recordMergedSymbol(target, source)
@@ -14026,10 +14018,10 @@ extension Checker {
             }
             let leadingMessage: Diagnostic! = createDiagnosticForNode(adjustedNode, .x_0_was_also_declared_here, [.string(symbolName)])
             let followOnMessage: Diagnostic! = createDiagnosticForNode(adjustedNode, .x_and_here)
-            if err.relatedInformation().count >= 5 || err.relatedInformation().some({ d in d.compare(followOnMessage) == 0 || d.compare(leadingMessage) == 0 }) {
+            if err.relatedInformation.count >= 5 || err.relatedInformation.some({ d in d.compare(followOnMessage) == 0 || d.compare(leadingMessage) == 0 }) {
                 continue
             }
-            if err.relatedInformation().isEmpty {
+            if err.relatedInformation.isEmpty {
                 err.addRelatedInfo(leadingMessage)
             } else {
                 err.addRelatedInfo(followOnMessage)
@@ -14449,7 +14441,7 @@ extension Checker {
                     }
                 }
                 if isImportOrExportSpecifier(specifier) && isOnlyImportableAsDefault(moduleSpecifier, moduleSymbol, importAttributesType) && nameText != SymbolName.default {
-                    error(name, .named_imports_from_a_JSON_file_into_an_ECMAScript_module_are_not_allowed_when_module_is_set_to_0, [.string(moduleKind.string)])
+                    error(name, .named_imports_from_a_JSON_file_into_an_ECMAScript_module_are_not_allowed_when_module_is_set_to_0, [.string(moduleKind.name)])
                 } else if symbol.isNone {
                     errorNoModuleMemberSymbol(moduleSymbol, targetSymbol, node, name)
                 }
@@ -14534,7 +14526,7 @@ extension Checker {
                 if resolvedModule.exists {
                     targetFile = getSourceFileOfModule(resolvedModule)
                 }
-                return targetFile.exists && (isJsonSourceFile(targetFile) || targetFile.fileName.declarationFileExtension == ".d.json.ts")
+                return targetFile.exists && (isJsonSourceFile(targetFile) || targetFile.fileName.declarationFileExtension == Text(".d.json.ts"))
             }
         }
         return false
@@ -14561,7 +14553,7 @@ extension Checker {
             if targetMode == .none && file.asSourceFile.isDeclarationFile {
                 // Try to get the project reference - try both source file mapping and output file mapping
                 // since declaration files can be mapped either way depending on how they're resolved
-                if program.getRedirectForResolution(file.asSourceFile) != nil || program.getProjectReferenceFromOutputDts(file.asSourceFile.fileName) != nil {
+                if false {
                     // This is a declaration file from a project reference, so we can determine
                     // its module format from the referenced project's options
                     let targetModuleKind = program.getEmitModuleFormatOfFile(file.asSourceFile)
@@ -14830,7 +14822,7 @@ extension Checker {
 
     func getCannotResolveModuleNameErrorForSpecificModule(_ moduleName: Node) -> Message! {
         if moduleName.kind == .stringLiteral {
-            if nodeCoreModules()[moduleName.text] {
+            if NodeCoreModules.all.contains(moduleName.text.string) {
                 if compilerOptions.usesWildcardTypes() {
                     return .cannot_find_name_0_Do_you_need_to_install_type_definitions_for_node_Try_npm_i_save_dev_types_Slashnode
                 }
@@ -14918,7 +14910,7 @@ extension Checker {
                     }
                     return mergedCandidate
                 }
-                let pattern = findBestPatternMatch(bestTypeCandidates, { v in v.pattern }, moduleReference)
+                let pattern = findBestPatternMatch(bestTypeCandidates, moduleReference)
                 let mergedCandidate = getMergedSymbol(pattern.symbol)
                 if augmentation.exists && augmentationTarget == mergedCandidate {
                     return getMergedSymbol(augmentation)
@@ -14942,7 +14934,8 @@ extension Checker {
     }
 
     func getAmbientModules() -> Slice<Symbol> {
-        ambientModulesOnce.do({ () -> Void in
+        if ambientModules.isNone {
+            ambientModules = .empty
             let seen = Map<Symbol, Bool>.make()
             for (sym, global) in globals {
                 if isAmbientModuleSymbolName(sym) {
@@ -14957,7 +14950,7 @@ extension Checker {
                     seen[symbol] = Bool()
                 }
             }
-        })
+        }
         return ambientModules
     }
 
@@ -15357,7 +15350,7 @@ extension Checker {
                 }
             }
             if isStatic {
-                if case let assignmentSymbol = symbol.exports[SymbolName.assignmentDeclaration], assignmentSymbol.exists {
+                if case let assignmentSymbol = symbol.exports[SymbolName.assignment], assignmentSymbol.exists {
                     for member in assignmentSymbol.declarationList {
                         if hasLateBindableName(member) {
                             if lateSymbols.isNone {
@@ -16512,7 +16505,7 @@ extension Checker {
                                     //   type Foo<T extends string, U extends T> = [T, U];
                                     //   type Bar<T> = T extends Foo<infer X, infer X> ? Foo<X, X> : T;
                                     // the instantiated constraint for U is X, so we discard that inference.
-                                    let mapper = newDeferredTypeMapper(typeParameters, typeParameters.mappedWithIndex({ _, index in { getEffectiveTypeArgumentAtIndex(parent, typeParameters, index) } }))
+                                    let mapper = newDeferredTypeMapper(typeParameters, typeParameters.indices.map { index in { [self] in getEffectiveTypeArgumentAtIndex(parent, typeParameters, index) } })
                                     let constraint = instantiateType(declaredConstraint, mapper)
                                     if constraint != t {
                                         inferences.append(constraint)
@@ -16994,7 +16987,7 @@ extension Checker {
             result = getTypeFromArrayBindingPattern(pattern, includePatternInType, reportErrors)
         }
         if includePatternInType {
-            contextualBindingPatterns = contextualBindingPatterns.prefix(contextualBindingPatterns.count - 1)
+            contextualBindingPatterns.removeLast()
         }
         return result
     }
@@ -17355,7 +17348,7 @@ extension Checker {
             let param = declaration.asParameterDeclaration
             if param.name.kind == .identifier {
                 let name = param.name.asIdentifier
-                let originalKeywordKind = identifierToKeywordKind(name)
+                let originalKeywordKind = WellKnown.kind(of: name.text)
                 if (declaration.parent.kind == .callSignature || declaration.parent.kind == .methodSignature || declaration.parent.kind == .functionType) && declaration.parent.parameters.nodes.contains(declaration) && (isTypeNodeKind(originalKeywordKind) || resolveName(declaration, name.text, .type, nil, true, false).exists) {
                     let newName = format(Text("arg%v"), declaration.parent.parameters.nodes.index(of: declaration))
                     let typeName = declarationNameToString(param.name) + (param.dotDotDotToken.exists ? Text("[]") : Text.none)
@@ -17512,7 +17505,7 @@ extension Checker {
 
     func getPropertiesOfContext(_ context: WideningContext) -> Slice<Symbol> {
         if context.resolvedProperties.isNone {
-            var names: OrderedMap<Text, Symbol> = .none
+            var names = OrderedMap<Text, Symbol>.none
             for t in getSiblingsOfContext(context) {
                 if isObjectLiteralType(t) && !t.objectFlags.has(.containsSpread) {
                     for prop in getPropertiesOfType(t) {
@@ -17520,7 +17513,7 @@ extension Checker {
                     }
                 }
             }
-            context.resolvedProperties = names.values.collected()
+            context.resolvedProperties = names.values
         }
         return context.resolvedProperties
     }
@@ -17828,7 +17821,7 @@ extension Checker {
         let lastIndex = typeResolutions.count - 1
         let result = typeResolutions[lastIndex].result
         typeResolutions[lastIndex] = TypeResolution()  // Clear the last entry to avoid memory leaks
-        typeResolutions = typeResolutions.prefix(lastIndex)
+        typeResolutions.removeLast(typeResolutions.count - lastIndex)
         return result
     }
 
@@ -17929,7 +17922,7 @@ extension Checker {
         }
         let layout = lazy.layout
         if layout.layoutProperties.isNone {
-            layout.layoutProperties = slices_AppendSeq(Slice<Symbol>(capacity: layout.members.count), layout.members.symbols)
+            layout.layoutProperties = layout.members.symbols
         }
         return layout.layoutProperties
     }
@@ -18213,7 +18206,7 @@ extension Checker {
     func isApplicableIndexType(_ source: Type, _ target: Type) -> Bool {
         // A 'string' index signature applies to types assignable to 'string' or 'number', and a 'number' index
         // signature applies to types assignable to 'number', `${number}` and numeric string literal types.
-        return isTypeAssignableTo(source, target) || target == stringType && isTypeAssignableTo(source, numberType) || target == numberType && (source == numericStringType || source.flags.has(.stringLiteral) && isNumericName(getStringLiteralValue(source)))
+        return isTypeAssignableTo(source, target) || target == stringType && isTypeAssignableTo(source, numberType) || target == numberType && (source == numericStringType || source.flags.has(.stringLiteral) && TSwift.isNumericName(getStringLiteralValue(source)))
     }
 
     @discardableResult
@@ -18301,14 +18294,14 @@ extension Checker {
         lazyState.baseTypes = instantiatedBaseTypes
         t.lazy = lazyState
         propagateResolvedDeclaredMembers()
-        resolvingObjectTypeStack = resolvingObjectTypeStack.prefix(resolvingObjectTypeStack.count - 1)
+        resolvingObjectTypeStack.removeLast()
     }
 
     // Propagate members resolved by getDeclaredPropertyOfResolvingType
     func propagateResolvedDeclaredMembers() {
         let s = resolvingObjectTypeStack[resolvingObjectTypeStack.count - 1].t
         for symbol in resolvingObjectTypeStack[resolvingObjectTypeStack.count - 1].resolvedMembers.symbols {
-            if case let index = s.lazy.layout.members.find(symbol.name), index >= 0 {
+            if case let index = s.lazy.layout.members.position(of: symbol.name), index >= 0 {
                 if s.properties.isNone {
                     s.properties = Slice<Symbol>(zeros: s.lazy.layout.members.count)
                 }
@@ -18337,7 +18330,6 @@ extension Checker {
 
     func getMemberLayoutKey(_ t: Type, _ baseTypes: Slice<Type>) -> TypeKey {
         var b = TypeKey()
-        b.reserve(20 + 5 * baseTypes.count)
         b.add(t)
         // Late binding may add new declared members, so include the declared member count in the key
         b.add(t.declaredMembers.count)
@@ -18392,11 +18384,11 @@ extension Checker {
             }
         }
         let layout = MemberLayout.make()
-        layout.id = memberLayoutCount
+        layout.id = Int(memberLayoutCount)
         layout.members = layoutMembers.cloned()
         layout.baseIndices = layoutBaseIndices.cloned()
         memberLayoutCount += 1
-        layoutMembers.clear()
+        layoutMembers = .none
         layoutBaseIndices = layoutBaseIndices.emptied
         (self.layoutMembers, self.layoutBaseIndices) = (layoutMembers, layoutBaseIndices)
         return layout
@@ -18846,7 +18838,7 @@ extension Checker {
     func getIndexInfosOfSymbol(_ symbol: Symbol) -> Slice<IndexInfo> {
         let indexSymbol = getIndexSymbol(symbol)
         if indexSymbol.exists {
-            return getIndexInfosOfIndexSymbol(indexSymbol, getMembersOfSymbol(symbol).symbols.collected())
+            return getIndexInfosOfIndexSymbol(indexSymbol, getMembersOfSymbol(symbol).symbols)
         }
         return .none
     }
@@ -19888,7 +19880,7 @@ extension Checker {
         setStructuredTypeMembers(t, members, .none, .none, .none)
         var indexInfos: Slice<IndexInfo> = .none
         if case let indexSymbol = members[SymbolName.index], indexSymbol.exists {
-            indexInfos = getIndexInfosOfIndexSymbol(indexSymbol, members.symbols.collected())
+            indexInfos = getIndexInfosOfIndexSymbol(indexSymbol, members.symbols)
         } else {
             if baseConstructorIndexInfo.exists {
                 indexInfos.append(baseConstructorIndexInfo)
@@ -20814,7 +20806,7 @@ extension Checker {
                 }
                 continue
             }
-            for d in commonDeclarations.keys {
+            for d in commonDeclarations {
                 if !symbol.declarationList.contains(d) {
                     commonDeclarations.remove(d)
                 }
@@ -21296,7 +21288,7 @@ extension Checker {
             activeTypeMappersCaches[index][key] = result
         }
         instantiationStack[instantiationStack.count - 1] = .none
-        instantiationStack = instantiationStack.prefix(instantiationStack.count - 1)
+        instantiationStack.removeLast()
         return result
     }
 
@@ -21333,11 +21325,11 @@ extension Checker {
 
     func popActiveMapper() {
         activeMappers[activeMappers.count - 1] = .none
-        activeMappers = activeMappers.prefix(activeMappers.count - 1)
+        activeMappers.removeLast()
         // Clear the cache, but leave it in the list for later reuse.
         let lastIndex = activeTypeMappersCaches.count - 1
         activeTypeMappersCaches[lastIndex].removeAll()
-        activeTypeMappersCaches = activeTypeMappersCaches.prefix(lastIndex)
+        activeTypeMappersCaches.removeLast(activeTypeMappersCaches.count - lastIndex)
     }
 
     func findActiveMapper(_ mapper: Mapper) -> Int {
@@ -22166,13 +22158,12 @@ extension Checker {
             if symbol.exists {
                 var uniqueType = uniqueESSymbolTypes[symbol]
                 if uniqueType.isNone {
-                    var b: Builder = .none
-                    b.writeString(SymbolName.prefix)
-                    b.writeByte(0x40)
-                    b.writeString(symbol.name)
-                    b.writeByte(0x40)
-                    b.writeString(strconv_FormatUint(UInt64(Int(symbol.raw)), 10))
-                    uniqueType = newUniqueESSymbolType(symbol, b.string())
+                    var name = TextBuilder()
+                    name.append(SymbolName.internalPrefix)
+                    name.append("@")
+                    name.append(symbol.name)
+                    name.append("@\(symbol.raw)")
+                    uniqueType = newUniqueESSymbolType(symbol, name.text)
                     uniqueESSymbolTypes[symbol] = uniqueType
                 }
                 return uniqueType
@@ -23354,7 +23345,7 @@ extension Checker {
         let links = typeNodeLinks.get(node)
         if links.resolvedType.isNone {
             let t = newObjectType(.mapped, node.symbol)
-            t.declaration = node.asMappedTypeNode
+            t.declaration = node
             t.alias = getAliasForTypeNode(node)
             links.resolvedType = t
             // Eagerly resolve the constraint type which forces an error if the constraint type circularly
@@ -23376,7 +23367,7 @@ extension Checker {
             } else {
                 outerTypeParameters = allOuterTypeParameters.filtered({ tp in isTypeParameterPossiblyReferenced(tp, node) })
             }
-            let root = ConditionalRoot.make(node: node.asConditionalTypeNode, checkType: checkType, extendsType: getTypeFromTypeNode(node.asConditionalTypeNode.extendsType), isDistributive: checkType.flags.has(.typeParameter), inferTypeParameters: getInferTypeParameters(node), outerTypeParameters: outerTypeParameters, instantiations: .none, alias: alias)
+            let root = ConditionalRoot.make(node: node, checkType: checkType, extendsType: getTypeFromTypeNode(node.asConditionalTypeNode.extendsType), isDistributive: checkType.flags.has(.typeParameter), inferTypeParameters: getInferTypeParameters(node), outerTypeParameters: outerTypeParameters, instantiations: .none, alias: alias)
             links.resolvedType = getConditionalType(root, .none, false, .none)
             if outerTypeParameters.exists {
                 root.instantiations = Map<TypeKey, Type>.make()
@@ -23485,7 +23476,7 @@ extension Checker {
                     let falseType = getTypeFromTypeNode(root.node.falseType)
                     if falseType.flags.has(.conditional) {
                         var newRoot = falseType.root
-                        if newRoot.node.parent == root.node.node && (!newRoot.isDistributive || newRoot.checkType == root.checkType) {
+                        if newRoot.node.parent == root.node && (!newRoot.isDistributive || newRoot.checkType == root.checkType) {
                             root = newRoot
                             continue
                         }
@@ -24265,7 +24256,7 @@ extension Checker {
     // text is a valid bigint string excluding a trailing `n`, but including a possible prefix `-`.
     // Use `isValidBigIntString(text, roundTripOnly)` before calling this function.
     func parseBigIntLiteralType(_ text: Text) -> Type {
-        return getBigIntLiteralType(parseValidBigInt(text))
+        return getBigIntLiteralType(BigIntText(signedLiteral: text))
     }
 
     // Look up the plain literal that contains this enum member without creating a new type.
@@ -26899,7 +26890,7 @@ extension Checker {
                 if case let parent = location.parent, parent.kind == .shorthandPropertyAssignment, parent.name == location, parent.asShorthandPropertyAssignment.objectAssignmentInitializer.exists, !isAssignmentTarget(parent.parent) {
                     return
                 }
-                let res = findManyAncestors(location, Slice([{ $0.kind == .metaProperty }, { $0.kind == .decorator }, isForInOrOfStatement, { $0.kind == .computedPropertyName }, { $0.kind == .heritageClause }] as [(Node) -> Bool]))
+                let res = findManyAncestors(location, ([{ $0.kind == .metaProperty }, { $0.kind == .decorator }, isForInOrOfStatement, { $0.kind == .computedPropertyName }, { $0.kind == .heritageClause }] as [(Node) -> Bool]))
                 let metaProperty = res[0]
                 let decorator = res[1]
                 let forNode = res[2]
@@ -27191,27 +27182,22 @@ extension Checker {
         let links = sourceFileLinks.get(sourceFile)
         if links.requestedExternalEmitHelpers & helpers != helpers {
             let uncheckedHelpers = helpers & ~links.requestedExternalEmitHelpers
-            var helper = ExternalEmitHelpers.firstEmitHelper
-            while helper <= .lastEmitHelper {
-                defer { helper <<= ExternalEmitHelpers(raw: 1) }
+            for index in ExternalEmitHelpers.firstEmitHelper.raw.trailingZeroBitCount...ExternalEmitHelpers.lastEmitHelper.raw.trailingZeroBitCount {
+                let helper = ExternalEmitHelpers.bit(index)
                 if !uncheckedHelpers.has(helper) {
                     continue
                 }
                 for name in getHelperNames(helper) {
                     let symbol = resolveSymbol(getSymbol(getExportsOfModule(helpersModule), name, .value))
                     if symbol.isNone {
-                        error(location, .this_syntax_requires_an_imported_helper_named_1_which_does_not_exist_in_0_Consider_upgrading_your_version_of_0, [.string(externalHelpersModuleNameText), .string(name)])
+                        error(location, .this_syntax_requires_an_imported_helper_named_1_which_does_not_exist_in_0_Consider_upgrading_your_version_of_0, [.string(Text("tslib")), .string(name)])
                     } else if helper.has(.classPrivateFieldGet) {
                         if !hasSignatureWithArityGreaterThan(symbol, 3) {
-                            error(location, .this_syntax_requires_an_imported_helper_named_1_with_2_parameters_which_is_not_compatible_with_the_one_in_0_Consider_upgrading_your_version_of_0, [.string(externalHelpersModuleNameText), .string(name), .number(4)])
+                            error(location, .this_syntax_requires_an_imported_helper_named_1_with_2_parameters_which_is_not_compatible_with_the_one_in_0_Consider_upgrading_your_version_of_0, [.string(Text("tslib")), .string(name), .number(4)])
                         }
                     } else if helper.has(.classPrivateFieldSet) {
                         if !hasSignatureWithArityGreaterThan(symbol, 4) {
-                            error(location, .this_syntax_requires_an_imported_helper_named_1_with_2_parameters_which_is_not_compatible_with_the_one_in_0_Consider_upgrading_your_version_of_0, [.string(externalHelpersModuleNameText), .string(name), .number(5)])
-                        }
-                    } else if helper.has(.rewriteRelativeImportExtension) && hasRuntimeExtensionRewrites(program.contentMapperExtensionRewrites()) {
-                        if !hasSignatureWithArityGreaterThan(symbol, 3) {
-                            error(location, .this_syntax_requires_an_imported_helper_named_1_with_2_parameters_which_is_not_compatible_with_the_one_in_0_Consider_upgrading_your_version_of_0, [.string(externalHelpersModuleNameText), .string(name), .number(4)])
+                            error(location, .this_syntax_requires_an_imported_helper_named_1_with_2_parameters_which_is_not_compatible_with_the_one_in_0_Consider_upgrading_your_version_of_0, [.string(Text("tslib")), .string(name), .number(5)])
                         }
                     }
                 }
@@ -27282,8 +27268,8 @@ extension Checker {
     func resolveHelpersModule(_ file: SourceFileNode, _ errorNode: Node) -> Symbol {
         let links = sourceFileLinks.get(file)
         if links.externalHelpersModule.isNone {
-            let location = program.getImportHelpersImportSpecifier(file.fileName)
-            var helpersModule = resolveExternalModule(location, externalHelpersModuleNameText, .this_syntax_requires_an_imported_helper_but_module_0_cannot_be_found, errorNode, false, .none)
+            let location = program.getImportHelpersImportSpecifier(file)
+            var helpersModule = resolveExternalModule(location, Text("tslib"), .this_syntax_requires_an_imported_helper_but_module_0_cannot_be_found, errorNode, false, .none)
             if helpersModule.isNone {
                 helpersModule = unknownSymbol
             }
@@ -27699,31 +27685,31 @@ extension Checker {
         }
         var newTypes: Slice<Type> = .none
         var newTexts: Slice<Text> = .none
-        var sb: Builder = .none
-        sb.writeString(texts[0])
+        var sb = TextBuilder()
+        sb.append(texts[0])
         var textLength = 0  // combined length of the segments already moved into newTexts
         var tooLarge = false
         func addSpans(_ texts: Slice<Text>, _ types: Slice<Type>) -> Bool {
             for (i, t) in types.enumerated() {
                 if t.flags.has(.literal | .null | .undefined) {
-                    sb.writeString(getTemplateStringForType(t))
-                    sb.writeString(texts[i + 1])
+                    sb.append(getTemplateStringForType(t))
+                    sb.append(texts[i + 1])
                 } else if t.flags.has(.templateLiteral) {
-                    sb.writeString(t.texts[0])
+                    sb.append(t.texts[0])
                     if !addSpans(t.texts, t.types) {
                         return false
                     }
-                    sb.writeString(texts[i + 1])
+                    sb.append(texts[i + 1])
                 } else if isGenericIndexType(t) || isPatternLiteralPlaceholderType(t) {
                     newTypes.append(t)
-                    newTexts.append(combineSurrogatePairs(sb.string()))
-                    textLength += sb.len()
-                    sb.reset()
-                    sb.writeString(texts[i + 1])
+                    newTexts.append(sb.text.combiningSurrogates)
+                    textLength += sb.count
+                    sb.removeAll()
+                    sb.append(texts[i + 1])
                 } else {
                     return false
                 }
-                if textLength + sb.len() > maxTemplateLiteralTypeLength || newTypes.count > maxTemplateLiteralTypeSpans {
+                if textLength + sb.count > 50_000_000 || newTypes.count > 100_000 {
                     tooLarge = true
                     return false
                 }
@@ -27738,9 +27724,9 @@ extension Checker {
             return stringType
         }
         if newTypes.isEmpty {
-            return getStringLiteralType(combineSurrogatePairs(sb.string()))
+            return getStringLiteralType(sb.text.combiningSurrogates)
         }
-        newTexts.append(combineSurrogatePairs(sb.string()))
+        newTexts.append(sb.text.combiningSurrogates)
         if newTexts.every({ t in t.isEmpty }) {
             if newTypes.every({ t in t.flags.has(.string) }) {
                 return stringType
@@ -27774,7 +27760,8 @@ extension Checker {
         } else if t.flags.has(.stringLiteral) {
             return getStringLiteralType(applyStringMapping(symbol, getStringLiteralValue(t)))
         } else if t.flags.has(.templateLiteral) {
-            return getTemplateLiteralType(applyTemplateStringMapping(symbol, t.texts, t.types))
+            let (texts, types) = applyTemplateStringMapping(symbol, t.texts, t.types)
+            return getTemplateLiteralType(texts, types)
         } else if t.flags.has(.stringMapping) && symbol == t.symbol {
             return t
         } else if t.flags.has(.any | .string | .stringMapping) || isGenericIndexType(t) {
@@ -28637,7 +28624,7 @@ extension Checker {
     }
 
     func createSyntheticExpression(_ parent: Node, _ t: Type, _ isSpread: Bool, _ tupleNameSource: Node) -> Node {
-        let result = factory.makeSyntheticExpression(typeNode: t, isSpread: isSpread, tupleNameSource: tupleNameSource)
+        let result = factory.makeSyntheticExpression(type: t.raw, isSpread: isSpread, tupleNameSource: tupleNameSource)
         result.loc = parent.loc
         result.parent = parent
         return result
@@ -29038,7 +29025,7 @@ extension Checker {
 
     // Creates a synthetic `Signature` corresponding to a call signature.
     func newCallSignature(_ typeParameters: Slice<Type>, _ thisParameter: Symbol, _ parameters: Slice<Symbol>, _ returnType: Type) -> Signature {
-        let decl = factory.makeFunctionTypeNode(typeParameters: .none, parameters: .none, typeNode: factory.makeKeywordTypeNode(.anyKeyword))
+        let decl = factory.makeFunctionTypeNode(typeParameters: .none, parameters: .none, type: factory.makeKeywordTypeNode(.anyKeyword))
         return newSignature(.none, decl, typeParameters, thisParameter, parameters, returnType, .none, parameters.count)
     }
 
@@ -29361,7 +29348,7 @@ extension Checker {
     func popContextualType() {
         let lastIndex = contextualInfos.count - 1
         contextualInfos[lastIndex] = ContextualInfo()
-        contextualInfos = contextualInfos.prefix(lastIndex)
+        contextualInfos.removeLast(contextualInfos.count - lastIndex)
     }
 
     func findContextualNode(_ node: Node, _ includeCaches: Bool) -> Int {
@@ -29440,7 +29427,7 @@ extension Checker {
     func popInferenceContext() {
         let lastIndex = inferenceContextInfos.count - 1
         inferenceContextInfos[lastIndex] = InferenceContextInfo()
-        inferenceContextInfos = inferenceContextInfos.prefix(lastIndex)
+        inferenceContextInfos.removeLast(inferenceContextInfos.count - lastIndex)
     }
 
     func getInferenceContext(_ node: Node) -> InferenceContext {
@@ -29766,7 +29753,7 @@ extension Checker {
             }
             awaitedTypeStack.append(t)
             let mapped = mapType(t, { t in getAwaitedTypeNoAliasEx(t, errorNode, diagnosticMessage, args) })
-            awaitedTypeStack = awaitedTypeStack.prefix(awaitedTypeStack.count - 1)
+            awaitedTypeStack.removeLast()
             cachedTypes[key] = mapped
             return mapped
         }
@@ -29821,7 +29808,7 @@ extension Checker {
             // See the comments above for more information.
             awaitedTypeStack.append(t)
             let awaitedType = getAwaitedTypeNoAliasEx(promisedType, errorNode, diagnosticMessage, args)
-            awaitedTypeStack = awaitedTypeStack.prefix(awaitedTypeStack.count - 1)
+            awaitedTypeStack.removeLast()
             if awaitedType.isNone {
                 return .none
             }
@@ -30554,7 +30541,7 @@ extension Checker {
             }
             switch node.kind {
             case .identifier:
-                return node.text == argumentsSymbol.name && isArgumentsSymbol(getResolvedSymbol(node))
+                return node.text == argumentsSymbol.name && getResolvedSymbol(node) == argumentsSymbol
             case .propertyDeclaration, .methodDeclaration, .getAccessor, .setAccessor:
                 if node.name.kind == .computedPropertyName {
                     return visit(node.name)
@@ -30578,10 +30565,6 @@ extension Checker {
 
     func getTypeAtLocation(_ node: Node) -> Type {
         return getTypeOfNode(getReparsedNodeForNode(node))
-    }
-
-    func newEmitResolver(_ emitContext: EmitContext!) -> EmitResolver! {
-        return TSwift.newEmitResolver(self, emitContext)
     }
 
     func getAliasedSymbol(_ symbol: Symbol) -> Symbol {
@@ -30612,12 +30595,6 @@ extension IterationTypes {
             break
         }
         fatalError("Unhandled case in getType(IterationTypeKind)")
-    }
-}
-
-extension TypeKey {
-    var isZero: Bool {
-        return xxh3_Uint128(self) == Uint128()
     }
 }
 

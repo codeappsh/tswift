@@ -3,7 +3,7 @@ func newDiagnosticForNode(_ node: Node, _ message: Message!, _ args: [LiteralVal
     var loc: TextRange = .none
     if node.exists {
         file = node.sourceFile
-        loc = getErrorRangeForNode(file, node)
+        loc = file.errorRange(of: node)
     }
     return newDiagnostic(file, loc, message, args)
 }
@@ -21,7 +21,7 @@ func findInMap<K: Handle & MapKey, V: Handle & MapKey>(_ m: Map<K, V>, _ predica
             return value
         }
     }
-    return V().value
+    return .none
 }
 
 func tokenIsIdentifierOrKeyword(_ token: Kind) -> Bool {
@@ -618,7 +618,7 @@ func compareTypeMappers(_ m1: Mapper, _ m2: Mapper) -> Int {
     let kind1 = comparableMapperKind(m1.kind)
     let kind2 = comparableMapperKind(m2.kind)
     if kind1 != kind2 {
-        return Int(kind1.raw) - Int(kind2.raw)
+        return Int(kind1.rawValue) - Int(kind2.rawValue)
     }
     switch kind1 {
     case .simple:
@@ -819,31 +819,6 @@ func isValidNumberString(_ s: Text, _ roundTripOnly: Bool) -> Bool {
     return !n.isNaN && !n.isInfinite && (!roundTripOnly || Text(number: n) == s)
 }
 
-func isValidBigIntString(_ s: Text, _ roundTripOnly: Bool) -> Bool {
-    if s.isEmpty {
-        return false
-    }
-    let scanner: Scanner! = newScanner()
-    scanner.setSkipTrivia(false)
-    var success = true
-    scanner.setOnError({ (diagnostic: Message!, start: Int, length: Int, args: LiteralValue) -> Void in
-        success = false
-    })
-    scanner.setText(s + Text("n"))
-    var result = scanner.scan()
-    let negative = result == .minusToken
-    if negative {
-        result = scanner.scan()
-    }
-    let flags = scanner.tokenFlags()
-    // validate that
-    // * scanning proceeded without error
-    // * a bigint can be scanned, and that when it is scanned, it is
-    // * the full length of the input string (so the scanner is one character beyond the augmented input length)
-    // * it does not contain a numeric separator (the `BigInt` constructor does not accept a numeric separator in its input)
-    return success && result == .bigIntLiteral && scanner.tokenEnd() == s.count + 1 && !flags.has(.containsSeparator) && (!roundTripOnly || s == pseudoBigIntToString(newPseudoBigInt(parsePseudoBigInt(scanner.tokenValue()), negative)))
-}
-
 func isValidESSymbolDeclaration(_ node: Node) -> Bool {
     if node.kind == .variableDeclaration {
         return isVarConst(node) && node.asVariableDeclaration.name.kind == .identifier && isVariableDeclarationInVariableStatement(node)
@@ -1040,10 +1015,6 @@ func expressionResultIsUnused(_ node: Node) -> Bool {
     }
 }
 
-func pseudoBigIntToString(_ value: BigIntText) -> Text {
-    return value.text
-}
-
 func getSuperContainer(_ node: Node, _ stopOnFunctions: Bool) -> Node {
     var node = node
     while true {
@@ -1114,7 +1085,7 @@ func forEachYieldExpression(_ body: Node, _ visitor: (Node) -> Bool) -> Bool {
 }
 
 func getEnclosingContainer(_ node: Node) -> Node {
-    return findAncestor(node.parent, { n in getContainerFlags(n) & .isContainer != 0 })
+    return findAncestor(node.parent, { n in n.containerFlags.has(.isContainer) })
 }
 
 func getDeclarationsOfKind(_ symbol: Symbol, _ kind: Kind) -> Slice<Node> {
@@ -1127,22 +1098,6 @@ func hasType(_ node: Node) -> Bool {
 
 func getNonRestParameterCount(_ sig: Signature) -> Int {
     return sig.parameters.count - (signatureHasRestParameter(sig) ? 1 : 0)
-}
-
-func minAndMax<T: Handle & MapKey>(_ slice: Slice<T>, _ getValue: (T) -> Int) -> (Int, Int) {
-    var minValue: Int = 0
-    var maxValue: Int = 0
-    for (i, element) in slice.enumerated() {
-        let value = getValue(element)
-        if i == 0 {
-            minValue = value
-            maxValue = value
-        } else {
-            minValue = min(minValue, value)
-            maxValue = max(maxValue, value)
-        }
-    }
-    return (minValue, maxValue)
 }
 
 func rangeOfTypeParameters(_ sourceFile: SourceFileNode, _ typeParameters: NodeList) -> TextRange {
@@ -1251,7 +1206,7 @@ func isExternalModuleSymbol(_ moduleSymbol: Symbol) -> Bool {
 func valueToString(_ value: LiteralValue) -> Text {
     switch value {
     case .string(let value):
-        return Text("\"") + escapeString(value, 0x22) + Text("\"")
+        return Text("\"") + value.escaped(quote: 0x22) + Text("\"")
     case .number(let value):
         return Text(number: value)
     case .bool(let value):
@@ -1272,51 +1227,6 @@ func nodeStartsNewLexicalEnvironment(_ node: Node) -> Bool {
         break
     }
     return false
-}
-
-// CreateModuleNotFoundChain computes the diagnostic message and arguments for a module-not-found
-// error chain entry. This is shared between the checker (initial diagnostic creation) and the
-// incremental builder (repopulation of cached diagnostics).
-// Mirrors createModuleNotFoundChain in the TypeScript compiler's utilities.ts.
-func createModuleNotFoundChain(_ program: Program!, _ file: SourceFileNode, _ moduleReference: Text, _ mode: ModuleKind, _ packageName: Text) -> DiagnosticDetails {
-    var packageName = packageName
-    let resolvedModule: ResolvedModule! = program.getResolvedModule(file, moduleReference, mode)
-    if resolvedModule != nil && !resolvedModule.alternateResult.isEmpty {
-        if resolvedModule.alternateResult.containsLowercaseDirectorySequence(Text("/node_modules/@types/")) {
-            packageName = Text("@types/") + mangleScopedPackageName(packageName)
-        }
-        return DiagnosticDetails(message: .there_are_types_at_0_but_this_result_could_not_be_resolved_when_respecting_package_json_exports_The_1_library_may_need_to_update_its_package_json_or_typings, args: .of(.string(resolvedModule.alternateResult), .string(packageName)))
-    }
-    let packagesMap = program.getPackagesMap()
-    if case let (_, ok) = packagesMap.lookup(getTypesPackageName(packageName)), ok {
-        return DiagnosticDetails(message: .if_the_0_package_actually_exposes_this_module_consider_sending_a_pull_request_to_amend_https_Colon_Slash_Slashgithub_com_SlashDefinitelyTyped_SlashDefinitelyTyped_Slashtree_Slashmaster_Slashtypes_Slash_1, args: .of(.string(packageName), .string(mangleScopedPackageName(packageName))))
-    }
-    if packagesMap[packageName] {
-        return DiagnosticDetails(message: .if_the_0_package_actually_exposes_this_module_try_adding_a_new_declaration_d_ts_file_containing_declare_module_1, args: .of(.string(packageName), .string(moduleReference)))
-    }
-    return DiagnosticDetails(message: .try_npm_i_save_dev_types_Slash_1_if_it_exists_or_add_a_new_declaration_d_ts_file_containing_declare_module_0, args: .of(.string(moduleReference), .string(mangleScopedPackageName(packageName))))
-}
-
-// CreateModeMismatchDetails computes the diagnostic message and arguments for a mode-mismatch
-// error chain entry. This is shared between the checker (initial diagnostic creation) and the
-// incremental builder (repopulation of cached diagnostics).
-// Mirrors createModeMismatchDetails in the TypeScript compiler's utilities.ts.
-func createModeMismatchDetails(_ program: Program!, _ file: SourceFileNode) -> DiagnosticDetails {
-    let ext = file.fileName.extension
-    let targetExt = ext == extensionTs ? extensionMts : ext == extensionJs ? extensionMjs : Text.none
-    let meta = program.getSourceFileMetaData(file.fileName)
-    let packageJsonType = meta.packageJsonType
-    let packageJsonDirectory = meta.packageJsonDirectory
-    if !packageJsonDirectory.isEmpty && packageJsonType.isEmpty {
-        if !targetExt.isEmpty {
-            return DiagnosticDetails(message: .to_convert_this_file_to_an_ECMAScript_module_change_its_file_extension_to_0_or_add_the_field_type_Colon_module_to_1, args: .of(.string(targetExt), .string(packageJsonDirectory.resolveFile(Text("package.json")).asString)))
-        }
-        return DiagnosticDetails(message: .to_convert_this_file_to_an_ECMAScript_module_add_the_field_type_Colon_module_to_0, args: .of(.string(packageJsonDirectory.resolveFile(Text("package.json")).asString)))
-    }
-    if !targetExt.isEmpty {
-        return DiagnosticDetails(message: .to_convert_this_file_to_an_ECMAScript_module_change_its_file_extension_to_0_or_create_a_local_package_json_file_with_type_Colon_module, args: .of(.string(targetExt)))
-    }
-    return DiagnosticDetails(message: .to_convert_this_file_to_an_ECMAScript_module_create_a_local_package_json_file_with_type_Colon_module, args: .none)
 }
 
 func walkUpOuterExpressions(_ node: Node) -> Node {
@@ -1439,11 +1349,11 @@ extension Checker {
         if set.values.capacity > set.inline.count {
             set.inline.removeAll()
         }
-        set.valuesByKey.removeAll()
+        set.orderedSet.valuesByKey.removeAll()
         // Do not retain arbitrarily large temporary unions and their dedup maps.
         if set.values.capacity > 4096 {
             set.values = set.inline.emptied
-            set.valuesByKey = .none
+            set.orderedSet.valuesByKey = .none
         } else {
             set.values = set.values.emptied
         }
@@ -1495,41 +1405,13 @@ extension Checker {
         return isCallOrNewExpression(node) || node.kind == .taggedTemplateExpression || isJsxOpeningLikeElement(node)
     }
 
-    func isCanceled() -> Bool {
-        return ctx.exists && ctx.err().exists
-    }
+    /// Checking always runs to the end for now.
+    func isCanceled() -> Bool { false }
 
     func checkNotCanceled() {
         if wasCanceled {
             fatalError("Checker was previously cancelled")
         }
-    }
-
-    func getPackagesMap() -> Map<Text, Bool> {
-        if packagesMap.isNone {
-            packagesMap = Map<Text, Bool>.make()
-            let resolvedModules = program.getResolvedModules()
-            for (_, resolvedModulesInFile) in resolvedModules {
-                for (_, module) in resolvedModulesInFile {
-                    if !module.packageId.name.isEmpty {
-                        packagesMap[module.packageId.name] = packagesMap[module.packageId.name] || module.extension == extensionDts
-                    }
-                }
-            }
-        }
-        return packagesMap
-    }
-
-    func typesPackageExists(_ packageName: Text) -> Bool {
-        let packagesMap = getPackagesMap()
-        let (_, ok) = packagesMap.lookup(getTypesPackageName(packageName))
-        return ok
-    }
-
-    func packageBundlesTypes(_ packageName: Text) -> Bool {
-        let packagesMap = getPackagesMap()
-        let (hasTypes, _) = packagesMap.lookup(packageName)
-        return hasTypes
     }
 
     // Determines whether a did-you-mean error should be a suggestion in an unchecked JS file.
@@ -1616,44 +1498,5 @@ extension TemporaryPropertyCounts {
         entries.removeAll()
         entries = entries.emptied
         indices.removeAll()
-    }
-}
-
-extension OrderedSet {
-    func contains(_ value: T) -> Bool {
-        if valuesByKey.isNone {
-            return values.contains(value)
-        }
-        let (_, ok) = valuesByKey.lookup(value)
-        return ok
-    }
-
-    func add(_ value: T) {
-        values.append(value)
-        // Small sets are served by a linear scan over values; only materialize the map once the set
-        // grows large enough for hashing to win.
-        if valuesByKey.isNone {
-            if values.count <= orderedSetMapThreshold {
-                return
-            }
-            valuesByKey = Map<T, Bool>.make()
-            for v in values.prefix(values.count - 1) {
-                valuesByKey[v] = Bool()
-            }
-        }
-        valuesByKey[value] = Bool()
-    }
-
-    // replace preserves order. The caller must ensure newValue is not already in the set.
-    func replace(_ oldValue: T, _ newValue: T) -> Bool {
-        if !contains(oldValue) {
-            return false
-        }
-        values[values.index(of: oldValue)] = newValue
-        if valuesByKey.exists {
-            valuesByKey.remove(oldValue)
-            valuesByKey[newValue] = Bool()
-        }
-        return true
     }
 }

@@ -4,6 +4,13 @@ extension SymbolTable {
 
     func set(_ name: Text, _ symbol: Symbol) { CurrentArena.use { set(name, symbol, in: &$0) } }
 
+    /// Returns whether the name is new.
+    func addIfAbsent(_ name: Text, _ symbol: Symbol) -> Bool {
+        if position(of: name) >= 0 { return false }
+        CurrentArena.use { add(name, symbol, in: &$0) }
+        return true
+    }
+
     func lookup(_ name: Text) -> (Symbol, Bool) {
         let symbol = self[name]
         return (symbol, symbol.exists)

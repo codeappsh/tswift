@@ -293,7 +293,7 @@ extension Checker {
         return reportedError
     }
 
-    func generateJsxChildren(_ node: Node, _ getInvalidTextDiagnostic: () -> (Message?, [LiteralValue])) -> Seq<JsxElaborationElement> {
+    func generateJsxChildren(_ node: Node, _ getInvalidTextDiagnostic: () -> (Message?, [LiteralValue])) -> [JsxElaborationElement] {
         return { (yield: (JsxElaborationElement) -> Bool) -> Void in
             var memberOffset = 0
             for (i, child) in node.children.nodes.enumerated() {
@@ -334,7 +334,7 @@ extension Checker {
         fatalError("Unhandled case in getElaborationElementForJsxChild")
     }
 
-    func elaborateIterableOrArrayLikeTargetElementwise(_ iterator: Seq<JsxElaborationElement>, _ source: Type, _ target: Type, _ relation: Relation!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
+    func elaborateIterableOrArrayLikeTargetElementwise(_ iterator: [JsxElaborationElement], _ source: Type, _ target: Type, _ relation: Relation!, _ diagnosticOutput: Out<[Diagnostic]>!) -> Bool {
         let tupleOrArrayLikeTargetParts = filterType(target, isArrayOrTupleLikeType)
         let nonTupleOrArrayLikeTargetParts = filterType(target, { t in !isArrayOrTupleLikeType(t) })
         // If `nonTupleOrArrayLikeTargetParts` is not `never`, then that should mean `Iterable` is defined.
@@ -442,7 +442,7 @@ extension Checker {
             links.jsxFragmentType = errorType
             return links.jsxFragmentType
         }
-        if jsxFactorySymbol.name == reactNames.fragment {
+        if jsxFactorySymbol.name == Text("Fragment") {
             links.jsxFragmentType = getTypeOfSymbol(jsxFactorySymbol)
             return links.jsxFragmentType
         }
@@ -451,7 +451,7 @@ extension Checker {
             resolvedAlias = resolveAlias(jsxFactorySymbol)
         }
         let reactExports = getExportsOfSymbol(resolvedAlias)
-        let typeSymbol = getSymbol(reactExports, reactNames.fragment, .blockScopedVariable)
+        let typeSymbol = getSymbol(reactExports, Text("Fragment"), .blockScopedVariable)
         if typeSymbol.exists {
             links.jsxFragmentType = getTypeOfSymbol(typeSymbol)
         } else {
@@ -1347,7 +1347,7 @@ extension Checker {
     }
 
     func parseIsolatedEntityName(_ name: Text) -> Node {
-        let result = parser_ParseIsolatedEntityName(name)
+        let result = TSwift.parseIsolatedEntityName(name)
         if result.exists {
             markAsSynthetic(result)
         }
@@ -1394,7 +1394,7 @@ extension Checker {
     func getJSXRuntimeImportSpecifier(_ file: SourceFileNode) -> (Text, Node) {
         var moduleReference: Text = .none
         var specifier: Node = .none
-        return program.getJSXRuntimeImportSpecifier(file.fileName)
+        return program.getJSXRuntimeImportSpecifier(file)
     }
 }
 

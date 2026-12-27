@@ -17,6 +17,7 @@ final class CompilerOptions {
     var exactOptionalPropertyTypes: Tristate = .unknown
     var experimentalDecorators: Tristate = .unknown
     var forceConsistentCasingInFileNames: Tristate = .unknown
+    var importHelpers: Tristate = .unknown
     var isolatedModules: Tristate = .unknown
     var isolatedDeclarations: Tristate = .unknown
     var ignoreDeprecations: Text = .none

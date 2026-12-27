@@ -517,7 +517,7 @@ extension Checker {
                                     allTypeFlags &= ~.numberLike
                                 }
                                 // If the type contains `bigint` or a bigint literal and the string isn't a valid bigint, exclude bigints
-                                if allTypeFlags.has(.bigIntLike) && !isValidBigIntString(str, true) {
+                                if allTypeFlags.has(.bigIntLike) && !str.isBigInt(roundTrips: true) {
                                     allTypeFlags &= ~.bigIntLike
                                 }
                                 func choose(_ left: Type, _ right: Type) -> Type {
@@ -557,7 +557,7 @@ extension Checker {
                                         return parseBigIntLiteralType(str)
                                     } else if left.flags.has(.bigIntLiteral) {
                                         return left
-                                    } else if right.flags.has(.bigIntLiteral) && pseudoBigIntToString(getBigIntLiteralValue(right)) == str {
+                                    } else if right.flags.has(.bigIntLiteral) && getBigIntLiteralValue(right).text == str {
                                         return right
                                     } else if left.flags.has(.boolean) {
                                         return left
@@ -871,7 +871,8 @@ extension Checker {
         if constraintType.flags.has(.union) || constraintType.flags.has(.intersection) {
             var result = false
             for t in constraintType.types {
-                result = inferToMappedType(n, source, target, t).or(result)
+                let inferred = inferToMappedType(n, source, target, t)
+            result = inferred || result
             }
             return result
         }

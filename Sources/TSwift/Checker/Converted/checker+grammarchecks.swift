@@ -616,7 +616,7 @@ extension Checker {
             let body = node.body
             var useStrictDirective: Node = .none
             if body.exists && body.kind == .block {
-                useStrictDirective = findUseStrictPrologue(node.sourceFile, body.statements.nodes)
+                useStrictDirective = node.sourceFile.useStrictDirective(in: body.statements.nodes)
             }
             if useStrictDirective.exists {
                 let nonSimpleParameters = node.parameters.nodes.filtered({ (n: Node) -> Bool in
@@ -669,7 +669,7 @@ extension Checker {
             let typeParamNodes = typeParameters.nodes
             let hasConstraint = !typeParamNodes.isEmpty && typeParamNodes[0].asTypeParameterDeclaration.constraint.exists
             if !(typeParamNodes.count > 1 || typeParameters.hasTrailingComma || hasConstraint) {
-                if file.fileName.extensionIsOneOf(.of(extensionMts, extensionCts)) {
+                if file.fileName.hasExtension(among: [FileExtension.mts, FileExtension.cts]) {
                     // TODO(danielr): should we return early here?
                     grammarErrorOnNode(typeParameters.nodes[0], .this_syntax_is_reserved_in_files_with_the_mts_or_cts_extension_Add_a_trailing_comma_or_explicit_constraint)
                 }
@@ -677,7 +677,7 @@ extension Checker {
         }
         let equalsGreaterThanToken = arrowFunc.equalsGreaterThanToken
         let arrowFullText = file.source.slice(equalsGreaterThanToken.pos, equalsGreaterThanToken.end)
-        return strings_ContainsFunc(arrowFullText, isLineBreak) && grammarErrorOnNode(equalsGreaterThanToken, .line_terminator_not_permitted_before_arrow)
+        return arrowFullText.string.unicodeScalars.contains { Char(Int32($0.value)).isLineBreak } && grammarErrorOnNode(equalsGreaterThanToken, .line_terminator_not_permitted_before_arrow)
     }
 
     func checkGrammarIndexSignatureParameters(_ node: IndexSignatureDeclaration) -> Bool {
@@ -1862,7 +1862,7 @@ extension Checker {
         // 2) otherwise, although `node.text` may be imprecise string representation, its mathematical value and consequently `value` cannot be less than 2 ** 53,
         //    thus the result of the predicate won't be affected.
         let value = Double(javaScript: node.text)
-        if value <= .maxSafeInteger {
+        if value <= 9_007_199_254_740_991 {
             return
         }
         addErrorOrSuggestion(false, createDiagnosticForNode(node.node, .numeric_literals_with_absolute_values_equal_to_2_53_or_greater_are_too_large_to_be_represented_accurately_as_integers))
@@ -2030,7 +2030,7 @@ extension Checker {
             if propertySignature.type.isNone {
                 return grammarErrorOnNode(member, .an_import_attributes_property_must_have_a_type_annotation)
             }
-            if propertySignature.questionToken.exists {
+            if propertySignature.postfixToken.exists {
                 return grammarErrorOnNode(member, .an_import_attributes_property_cannot_be_optional)
             }
             let name = propertySignature.name

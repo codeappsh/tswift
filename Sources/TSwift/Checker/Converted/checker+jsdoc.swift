@@ -68,7 +68,7 @@ extension Checker {
             return
         }
         let file = node.sourceFile
-        for j in node.eagerJSDoc(file) {
+        for j in node.jsDocComments {
             if j.asJSDoc.tags.isNone {
                 continue
             }
@@ -100,7 +100,7 @@ func getAllJSDocTags(_ node: Node) -> Slice<Node> {
         var current = node
         while current.exists {
             defer { current = getNextJSDocCommentLocation(current) }
-            let jsdocs = current.jsDoc(.none)
+            let jsdocs = current.jsDocComments
             if jsdocs.isEmpty {
                 continue
             }

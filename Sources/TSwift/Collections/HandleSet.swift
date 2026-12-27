@@ -5,6 +5,8 @@ struct HandleSet<Element: MapKey & Sendable>: SlotValue, Sendable {
     @inline(__always) init(slot: UInt32) { map = Map(slot: slot) }
     @inline(__always) var slot: UInt32 { map.slot }
     @inline(__always) static var none: HandleSet { HandleSet(slot: 0) }
+    /// An empty set that copies share. Adding to a copy of `none` leaves the original empty.
+    static func make() -> HandleSet { HandleSet(slot: Map<Element, Bool>.make().slot) }
 
     @inline(__always) var count: Int { map.count }
     @inline(__always) var isEmpty: Bool { map.isEmpty }
@@ -24,6 +26,8 @@ struct HandleSet<Element: MapKey & Sendable>: SlotValue, Sendable {
 }
 
 extension HandleSet: Sequence where Element: SlotValue {
+    var keys: Slice<Element> { map.keys }
+
     struct Iterator: IteratorProtocol {
         fileprivate var entries: Map<Element, Bool>.Iterator
         mutating func next() -> Element? { entries.next()?.0 }

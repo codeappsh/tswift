@@ -710,7 +710,7 @@ struct MemberInfo: Handle {
 }
 
 final class TypeResolution {
-    var target: Entity = .none
+    var target = Entity()
     var propertyName: TypeSystemPropertyName = .none
     var result: Bool = false
 
@@ -1941,8 +1941,8 @@ struct ContainingSymbolLinks: LinkRecord {
         nonmutating set { Heap.store(raw, 0, newValue.slot) }
     }
     /// Containers (other than the parent) which this symbol is aliased in
-    @inline(__always) var extendedContainers: Out<Slice<Symbol>> {
-        get { Out<Slice<Symbol>>(slot: Heap.load(raw, 1)) }
+    @inline(__always) var extendedContainers: Slice<Symbol> {
+        get { Slice<Symbol>(slot: Heap.load(raw, 1)) }
         nonmutating set { Heap.store(raw, 1, newValue.slot) }
     }
     @inline(__always) var accessibleChainCache: Map<AccessibleChainCacheKey, Slice<Symbol>> {
@@ -2031,23 +2031,16 @@ struct SourceFileLinks: LinkRecord {
     static let slotCount = 11
 }
 
-final class OrderedSet<T: Handle & MapKey> {
-    var valuesByKey: Map<T, Bool> = .none
-    var values: Slice<T> = .none
-
-    init(valuesByKey: Map<T, Bool> = .none, values: Slice<T> = .none) {
-        self.valuesByKey = valuesByKey
-        self.values = values
-    }
-}
-
 final class TemporaryTypeSet {
-    var orderedSet: OrderedSet<Type> = OrderedSet<Type>()
+    var values: Slice<Type> {
+        get { orderedSet.values }
+        set { orderedSet.values = newValue }
+    }
+    var orderedSet = OrderedSet<Type>()
     var inline: Slice<Type> = .none
     var next: TemporaryTypeSet!
 
-    init(orderedSet: OrderedSet<Type> = OrderedSet<Type>(), inline: Slice<Type> = .none, next: TemporaryTypeSet! = nil) {
-        self.orderedSet = orderedSet
+    init(inline: Slice<Type> = .none, next: TemporaryTypeSet! = nil) {
         self.inline = inline
         self.next = next
     }
@@ -2125,6 +2118,9 @@ struct FeatureMapEntry: Handle {
 }
 
 final class Checker {
+    /// For scanning source again, to say where an error is.
+    let scanCache = TextCache()
+    var jsDocCommentsByFile: [SourceFileNode: [Node: Slice<Node>]] = [:]
     let results = Results()
     let arena: UnsafeMutablePointer<Arena>
     var factory: NodeFactory
@@ -2141,7 +2137,6 @@ final class Checker {
     var files: Slice<SourceFileNode> = .none
     var fileIndexMap: Map<SourceFileNode, Int> = .none
     var compareSymbols: ((Symbol, Symbol) -> Int)!
-    var compareSymbolChains: ((Slice<Symbol>, Slice<Symbol>) -> Int)!
     var totalInstantiationCount: UInt32 = 0
     var instantiationCount: UInt32 = 0
     var memberLayoutCount: UInt32 = 0
@@ -2223,7 +2218,6 @@ final class Checker {
     var freeTypeSets: TemporaryTypeSet!
     var freePropertyCounts: TemporaryPropertyCounts = .none
     var mergedExportsChecked: HandleSet<Symbol> = .none
-    var externalModuleContainers: ExternalModuleContainerIndex = .none
     var regExpScanner: Scanner!
     var patternForType: Map<Type, Node> = .none
     var contextFreeTypes: Map<Node, Type> = .none
@@ -2414,7 +2408,6 @@ final class Checker {
     var isStringIndexSignatureOnlyType: ((Type) -> Bool)!
     var markNodeAssignments: ((Node) -> Bool)!
     var compareTypesAssignable: ((Type, Type, Bool) -> Ternary)!
-    var emitResolverLinks: EmitResolverLinks = EmitResolverLinks()
     var _jsxNamespace: Text = .none
     var _jsxFactoryEntity: Node = .none
     var skipDirectInferenceNodes: HandleSet<Node> = .none
@@ -2426,5 +2419,4 @@ final class Checker {
     var reportedUnreachableNodes: HandleSet<Node> = .none
     var nonExistentProperties: HandleSet<NonExistentPropertyKey> = .none
     var deferredDiagnosticCallbacks: [() -> Void] = .none
-    var typeToStringNodebuilder: NodeBuilder!
 }

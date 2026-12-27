@@ -5,6 +5,7 @@ enum ScriptTarget: Int32, Comparable, Sendable {
     case json = 100
 
     static let latest = ScriptTarget.esnext
+    static let latestStandard = ScriptTarget.es2026
 
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     var name: String { self == .esnext ? "esnext" : "\(self)" }

@@ -503,7 +503,7 @@ extension Checker {
         var issuedElaboration = false
         if targetProp.isNone {
             let indexInfo = getApplicableIndexInfo(target, nameType)
-            if indexInfo.exists && indexInfo.declaration.exists && !program.isSourceFileDefaultLibrary(indexInfo.declaration.sourceFile.fileName) {
+            if indexInfo.exists && indexInfo.declaration.exists && !program.isSourceFileDefaultLibrary(indexInfo.declaration.sourceFile) {
                 issuedElaboration = true
                 diagnostic.addRelatedInfo(createDiagnosticForNode(indexInfo.declaration, .the_expected_type_comes_from_this_index_signature))
             }
@@ -518,7 +518,7 @@ extension Checker {
             if propertyName.isEmpty || nameType.flags.has(.uniqueESSymbol) {
                 propertyName = typeToString(nameType)
             }
-            if !program.isSourceFileDefaultLibrary(targetNode.sourceFile.fileName) {
+            if !program.isSourceFileDefaultLibrary(targetNode.sourceFile) {
                 diagnostic.addRelatedInfo(createDiagnosticForNode(targetNode, .the_expected_type_comes_from_property_0_which_is_declared_here_on_type_1, [.string(propertyName), .string(typeToString(target))]))
             }
         }
@@ -1152,7 +1152,7 @@ extension Checker {
                 if links.variances.isEmpty {
                     links.variances = variances
                 }
-                varianceStack = varianceStack.prefix(varianceStack.count - 1)
+                varianceStack.removeLast()
                 if varianceStack.isEmpty {
                     resolutionStart = saveResolutionStart
                 }
@@ -1289,7 +1289,7 @@ extension Checker {
             let targetThisType = getThisTypeOfSignature(target)
             if targetThisType.exists {
                 // void sources are assignable to anything.
-                var related: Ternary = 0
+                var related = Ternary.false
                 if !strictVariance {
                     related = compareTypes(sourceThisType, targetThisType, false)
                 }
@@ -1348,7 +1348,7 @@ extension Checker {
                     targetSig = getSingleCallSignature(getNonNullableType(targetType))
                 }
                 let callbacks = sourceSig.exists && targetSig.exists && getTypePredicateOfSignature(sourceSig).isNone && getTypePredicateOfSignature(targetSig).isNone && getTypeFacts(sourceType, .isUndefinedOrNull) == getTypeFacts(targetType, .isUndefinedOrNull)
-                var related: Ternary = 0
+                var related = Ternary.false
                 if callbacks {
                     related = compareSignaturesRelated(targetSig, sourceSig, checkMode & .strictArity | (strictVariance ? .strictCallback : .bivariantCallback), reportErrors, errorReporter, compareTypes, reportUnreliableMarkers)
                 } else {
@@ -1396,7 +1396,7 @@ extension Checker {
                 // When relating callback signatures, we still need to relate return types bi-variantly as otherwise
                 // the containing type wouldn't be co-variant. For example, interface Foo<T> { add(cb: () => T): void }
                 // wouldn't be co-variant for T without this rule.
-                var related: Ternary = 0
+                var related = Ternary.false
                 if checkMode.has(.bivariantCallback) {
                     related = compareTypes(targetReturnType, sourceReturnType, false)
                 }
@@ -1437,7 +1437,7 @@ extension Checker {
                 return .false
             }
         }
-        var related: Ternary = 0
+        var related = Ternary.false
         if source.type == target.type {
             related = .true
         } else if source.type.exists && target.type.exists {
@@ -2228,7 +2228,7 @@ extension Checker {
         func addMatch(_ s: Int, _ p: Int) {
             var matchType: Type = .none
             if s == seg {
-                matchType = getStringLiteralType(combineSurrogatePairs(getSourceText(s).slice(pos, p)))
+                matchType = getStringLiteralType(getSourceText(s).slice(pos, p).combiningSurrogates)
             } else {
                 let matchTexts = Slice<Text>(zeros: s - seg + 1)
                 matchTexts[0] = sourceTexts[seg].dropFirst(pos)
@@ -2276,7 +2276,7 @@ extension Checker {
                 // helper (the inverse of CombineSurrogatePairs) and decode by code
                 // unit here; the CombineSurrogatePairs call in addMatch already
                 // recombines captured halves back into canonical form.
-                let (_, size) = decodeJSStringRune(sourceText.dropFirst(pos))
+                let size = sourceText.decodedValue(at: pos).size
                 addMatch(seg, pos + size)
             } else if seg < lastSourceIndex {
                 addMatch(seg + 1, 0)
@@ -2302,7 +2302,7 @@ extension Checker {
             return true
         } else if source.flags.has(.stringLiteral) {
             let value = getStringLiteralValue(source)
-            return target.flags.has(.number) && isValidNumberString(value, false) || target.flags.has(.bigInt) && isValidBigIntString(value, false) || target.flags.has(.booleanLiteral | .nullable) && value == target.name || target.flags.has(.stringMapping) && isMemberOfStringMapping(source, target) || target.flags.has(.templateLiteral) && isTypeMatchedByTemplateLiteralType(source, target, compareTypes)
+            return target.flags.has(.number) && isValidNumberString(value, false) || target.flags.has(.bigInt) && value.isBigInt(roundTrips: false) || target.flags.has(.booleanLiteral | .nullable) && value == target.name || target.flags.has(.stringMapping) && isMemberOfStringMapping(source, target) || target.flags.has(.templateLiteral) && isTypeMatchedByTemplateLiteralType(source, target, compareTypes)
         } else if source.flags.has(.templateLiteral) {
             let texts = source.texts
             return texts.count == 2 && texts[0].isEmpty && texts[1].isEmpty && compareTypes(source.types[0], target, false) != .false
@@ -2471,7 +2471,7 @@ extension Checker {
 
 func createDiagnosticChainFromErrorChain(_ chain: ErrorChain!, _ errorNode: Node, _ relatedInfo: [Diagnostic]) -> Diagnostic! {
     var chain: ErrorChain! = chain
-    while chain != nil && chain.message.elidedInCompatibilityPyramid() {
+    while chain != nil && chain.message.isElided {
         chain = chain.next
     }
     if chain == nil {
@@ -3167,10 +3167,10 @@ extension Relater {
         let propagatingVarianceFlags = c.reliabilityFlags
         c.reliabilityFlags |= saveReliabilityFlags
         if recursionFlags.has(.source) {
-            sourceStack = sourceStack.prefix(sourceStack.count - 1)
+            sourceStack.removeLast()
         }
         if recursionFlags.has(.target) {
-            targetStack = targetStack.prefix(targetStack.count - 1)
+            targetStack.removeLast()
         }
         expandingFlags = saveExpandingFlags
         if result != .false {
@@ -3206,7 +3206,7 @@ extension Relater {
             }
             i += 1
         }
-        maybeKeys = maybeKeys.prefix(maybeStart)
+        maybeKeys.removeLast(maybeKeys.count - maybeStart)
     }
 
     func getErrorState() -> ErrorState {
@@ -3285,7 +3285,7 @@ extension Relater {
 
     // relateVariances relates type arguments according to the given variances. The boolean result
     // reports whether the returned Ternary is final; otherwise a structural comparison should follow.
-    func relateVariances(_ sourceTypeArguments: Slice<Type>, _ targetTypeArguments: Slice<Type>, _ variances: Slice<VarianceFlags>, _ reportErrors: Bool, _ intersectionState: IntersectionState, _ saveErrorState: ErrorState, _ varianceCheckFailed: Out<Bool>!, _ originalErrorChain: Out<ErrorChain>!) -> (Ternary, Bool) {
+    func relateVariances(_ sourceTypeArguments: Slice<Type>, _ targetTypeArguments: Slice<Type>, _ variances: Slice<VarianceFlags>, _ reportErrors: Bool, _ intersectionState: IntersectionState, _ saveErrorState: ErrorState, _ varianceCheckFailed: Out<Bool>!, _ originalErrorChain: Out<ErrorChain?>!) -> (Ternary, Bool) {
         if case let result = typeArgumentsRelatedTo(sourceTypeArguments, targetTypeArguments, variances, reportErrors, intersectionState), result != .false {
             return (result, true)
         }
@@ -3332,7 +3332,7 @@ extension Relater {
         var source = source
         var result: Ternary = 0
         let varianceCheckFailed = Out<Bool>(false)
-        let originalErrorChain = Out<ErrorChain>(nil)
+        let originalErrorChain = Out<ErrorChain?>(nil)
         let saveErrorState = getErrorState()
         if relation === c.identityRelation {
             // We've already checked that source.flags and target.flags are identical
@@ -3946,7 +3946,7 @@ extension Relater {
             if variance != .independent {
                 let s = sources[i]
                 let t = targets[i]
-                var related: Ternary = 0
+                var related = Ternary.false
                 if varianceFlags.has(.unmeasurable) {
                     // Even an `Unmeasurable` variance works out without a structural check if the source and target are _identical_.
                     // We can't simply assume invariance, because `Unmeasurable` marks nonlinear relations, for example, a relation tainted by
@@ -4367,7 +4367,7 @@ extension Relater {
         // give specific error in case where private names have the same description
         if unmatchedProperty.valueDeclaration.exists && unmatchedProperty.valueDeclaration.name.exists && unmatchedProperty.valueDeclaration.name.kind == .privateIdentifier && source.symbol.exists && source.symbol.flags.has(.class) {
             let privateIdentifierDescription = unmatchedProperty.valueDeclaration.name.text
-            let symbolTableKey = privateName(privateIdentifierDescription, in: source.symbol)
+            let symbolTableKey = source.symbol.privateName(privateIdentifierDescription)
             if c.getPropertyOfType(source, symbolTableKey).exists {
                 reportError(.property_0_in_type_1_refers_to_a_different_member_that_cannot_be_accessed_from_within_type_2, [.string(privateIdentifierDescription), .string(c.symbolToString(source.symbol)), .string(c.symbolToString(target.symbol))])
                 return
@@ -4595,7 +4595,7 @@ extension Relater {
         let targetHasStringIndex = indexInfos.some({ info in info.keyType == c.stringType })
         var result = Ternary.true
         for targetInfo in indexInfos {
-            var related: Ternary = 0
+            var related = Ternary.false
             if relation !== c.strictSubtypeRelation && !sourceIsPrimitive && targetHasStringIndex && targetInfo.valueType.flags.has(.any) {
                 related = .true
             } else if c.isGenericMappedType(source) && targetHasStringIndex {

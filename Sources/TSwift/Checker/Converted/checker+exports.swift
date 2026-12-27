@@ -86,10 +86,6 @@ extension Checker {
         return .none
     }
 
-    func wasCanceled() -> Bool {
-        return wasCanceled
-    }
-
     func getTrueTypeOfConditionalType(_ t: Type) -> Type {
         return getTrueTypeFromConditionalType(t)
     }
