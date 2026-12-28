@@ -14,10 +14,12 @@ let package = Package(
         .executable(name: "tswift", targets: ["tswift-cli"]),
     ],
     targets: [
+        // A C header, which is the supported way to the chip's own instructions.
+        .target(name: "ChipInstructions"),
         // One module on purpose: the optimizer sees every hot path at once.
         // The checks for overlapping access to variables cost about a tenth of the time. Debug builds keep them.
         // The machine code is made in one piece as well, as inlining across files saves another tenth.
-        .target(name: "TSwift", swiftSettings: [
+        .target(name: "TSwift", dependencies: ["ChipInstructions"], swiftSettings: [
             .unsafeFlags(["-enforce-exclusivity=unchecked", "-Xfrontend", profile,
                           "-Xfrontend", "-enable-single-module-llvm-emission"],
                          .when(configuration: .release)),
