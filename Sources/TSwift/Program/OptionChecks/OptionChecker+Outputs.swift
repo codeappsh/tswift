@@ -43,10 +43,12 @@ extension OptionChecker {
     /// Checks that all files are where the layout of the output starts from.
     private mutating func checkSourceDirectory() {
         if options.rootDir.isEmpty && options.configuration == nil { return }
-        for file in outputs.emittedFiles 
-        where file.path != outputs.sourceDirectory && Path.relative(file.path, below: outputs.sourceDirectory) == nil {
+        // Capitals do not matter, but hardly any path differs only in those.
+        let folder = outputs.sourceDirectory
+        for file in outputs.emittedFiles
+        where !Path.contains(folder, file.path) && !Path.contains(folder.lowercased(), file.path.lowercased()) {
             let message = Message.file_0_is_not_under_rootDir_1_rootDir_is_expected_to_contain_all_source_files
-            report(message, [file.path, outputs.sourceDirectory], about: file)
+            report(message, [file.path, folder], about: file)
         }
     }
 

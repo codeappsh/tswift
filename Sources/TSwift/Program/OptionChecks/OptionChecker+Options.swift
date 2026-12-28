@@ -165,6 +165,8 @@ extension OptionChecker {
                 if !Text(target).isRelativePath && !Text(target).isRootedPath {
                     let message = Message.non_relative_paths_are_not_allowed_Did_you_forget_a_leading_Slash
                     reportPath(message, [], pattern, target: index)
+                } else if target.hasPrefix("//") || Path.isOnNetwork(Path.join("/", target)) {
+                    reportPath(.network_path_0_is_not_supported, [target], pattern, target: index)
                 }
             }
         }

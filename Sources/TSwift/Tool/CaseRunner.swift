@@ -57,6 +57,8 @@ package final class CaseRunner {
         }
         let options = options(variant, configuration, in: directory)
         if let reason = Self.unsupported(options) { return print("skipped: \(reason)") }
+        let order = CheckOrder(variant)
+        if order == .editorFirst { return print("skipped: what editors ask for") }
         let paths = configuration.map { configuration in
             test.units.map { Path.join(directory, $0.name) }.filter(configuration.fileNames.contains)
         } ?? test.rootUnits.map { Path.join(directory, $0.name) }
@@ -68,19 +70,23 @@ package final class CaseRunner {
         let fileSystem = MemoryFileSystem(files, links: links, fallback: LibraryOnly(disk, libraryDirectory))
         let loader = ProgramLoader(options: options, fileSystem: fileSystem, directory: configuration?.file.folder ?? directory,
                                    libraryDirectory: libraryDirectory, threads: 1, libraryCache: cache)
-        withExtendedLifetime(configuration) { report(loader.load(roots), configuration?.diagnostics ?? []) }
+        var programs = [loader.load(roots)]
+        report(programs[0], configuration?.diagnostics ?? [], order) {
+            programs.append(loader.load(roots))
+            return programs.last.unsafelyUnwrapped
+        }
+        extendLifetime((programs, configuration))
     }
 
-    private func report(_ program: Program, _ problems: [Diagnostic]) {
+    private func report(_ program: Program, _ problems: [Diagnostic], _ order: CheckOrder, load: () -> Program) {
         var lines: Set<String> = []
         for file in program.files {
             for diagnostic in file.source.diagnostics + file.source.jsDiagnostics { lines.insert(line(diagnostic, file.source)) }
         }
-        for diagnostic in problems + program.diagnostics + ProgramChecker.check(program, reporting: .everything) where diagnostic.category == .error {
+        for diagnostic in problems + program.diagnostics + order.check(program, load: load) where diagnostic.category == .error {
             lines.insert(line(diagnostic, diagnostic.file.exists ? diagnostic.file.file : nil))
         }
         for line in lines.sorted() { print(line) }
-        extendLifetime(program)
     }
 
     private func line(_ diagnostic: Diagnostic, _ file: SourceFile?) -> String {
