@@ -3,10 +3,13 @@ import Darwin
 /// What one checker found out about nodes and symbols.
 ///
 /// Trees and symbols are shared by all checkers, so results cannot go into them. Instead every checker has a
-/// directory with one entry for every 8 slots of the heap. It leads to a block of 8 slots with the results for
-/// whatever is at that place in the heap. Finding them takes two trips to memory where a hash table would take a
-/// search. Few nodes have results, so blocks as large as pages were nearly empty and took twice the memory.
-/// The system adds memory page by page, only where something is written.
+/// directory with one entry for every 8 slots of the heap. It leads to a block with the results for whatever is at
+/// that place in the heap. Finding them takes few trips to memory where a hash table would take a search. The system
+/// adds the directory page by page, only where something is written.
+///
+/// Most blocks hold one or two results, so they only have room for those. They live in the heap. Their first slot is
+/// a map with 4 bits for each of the 8 places: where in the block its result is, or 0 if there is none. A block with
+/// `count` results takes the next power of two above that.
 ///
 /// Nodes and symbols are at least 5 and 10 slots long. What is asked for most has a slot of its own.
 /// The rest is in records, found through one more slot.
@@ -21,15 +24,8 @@ struct Results: ~Copyable {
 
     deinit { munmap(UnsafeMutableRawPointer(bitPattern: base), Self.bytes) }
 
-    // MARK: Layout
-
     fileprivate static let blockShift: UInt32 = 3
-    /// The blocks come after the directory. Block 0 stays empty, for all that has no results.
-    fileprivate static let directoryBytes = Heap.reservedBytes >> blockShift
-    private static let bytes = Int(directoryBytes + Heap.reservedBytes)
-    /// The entry that counts the blocks. It is the last one for the first page of the heap, where nothing is. Not the
-    /// first one, which is where results for nothing are looked for.
-    fileprivate static let counter = ((Heap.pageBytes / 4) >> UInt(blockShift)) - 1
+    private static let bytes = Int(Heap.reservedBytes >> blockShift)
 }
 
 /// Where a checker keeps its results for one node or symbol.
@@ -41,51 +37,84 @@ struct ResultPlace {
     subscript(_ slot: Int) -> UInt32 {
         get {
             let place = handle &+ UInt32(truncatingIfNeeded: slot)
-            return Self.pointer(base &+ Results.directoryBytes)[Self.slot(place, inBlock: entry(for: place).pointee)]
+            let block = entry(for: place).pointee
+            let position = Self.position(of: place, in: Heap.load(block, 0))
+            // The first slot of nothing is zero.
+            return Heap.load(position == 0 ? 0 : block, position)
         }
         nonmutating set {
             let place = handle &+ UInt32(truncatingIfNeeded: slot)
             let entry = entry(for: place)
-            if entry.pointee == 0 {
-                if newValue == 0 { return }
-                addBlock(entry)
-            }
-            Self.pointer(base &+ Results.directoryBytes)[Self.slot(place, inBlock: entry.pointee)] = newValue
+            let map = Heap.load(entry.pointee, 0)
+            let position = Self.position(of: place, in: map)
+            if position != 0 { return Heap.store(entry.pointee, position, newValue) }
+            if newValue == 0 { return }
+            let count = Self.count(map)
+            // A block is full when all its slots, with the one for the map, are a power of two.
+            if (count &+ 1) & count == 0 { entry.pointee = Self.grown(entry.pointee, slots: count &+ 1) }
+            Heap.store(entry.pointee, count &+ 1, newValue)
+            Heap.store(entry.pointee, 0, map | UInt32(truncatingIfNeeded: count &+ 1) &<< Self.shift(place))
         }
     }
 
+    /// The first three results after the one in slot 0, for symbols. A checker knows them for nearly all symbols it
+    /// makes, and nobody else can see those, so there they come right behind the symbol.
     @inline(__always)
-    private static func pointer(_ address: UInt) -> UnsafeMutablePointer<UInt32> {
-        UnsafeMutablePointer(bitPattern: address).unsafelyUnwrapped
+    subscript(ofSymbol slot: Int) -> UInt32 {
+        get { handle >= Heap.checkerSymbols ? Heap.load(handle, Symbol.slotCount &+ slot &- 1) : self[slot] }
+        nonmutating set {
+            if handle >= Heap.checkerSymbols { Heap.store(handle, Symbol.slotCount &+ slot &- 1, newValue) } else { self[slot] = newValue }
+        }
     }
+    static let slotsInSymbols = 3
 
     @inline(__always)
     private func entry(for place: UInt32) -> UnsafeMutablePointer<UInt32> {
-        Self.pointer(base) + Int(place >> Results.blockShift)
+        UnsafeMutablePointer(bitPattern: base).unsafelyUnwrapped + Int(place >> Results.blockShift)
     }
+
+    // MARK: Blocks
+
+    /// By how much the map of a block is shifted to get to the bits of a place.
+    @inline(__always)
+    private static func shift(_ place: UInt32) -> UInt32 { (place & (1 &<< Results.blockShift &- 1)) &* 4 }
 
     @inline(__always)
-    private static func slot(_ place: UInt32, inBlock block: UInt32) -> Int {
-        Int(block) &<< Int(Results.blockShift) | Int(place & (1 &<< Results.blockShift &- 1))
+    private static func position(of place: UInt32, in map: UInt32) -> Int { Int(map &>> shift(place) & 15) }
+
+    /// How many of the 8 groups of 4 bits are not zero.
+    @inline(__always)
+    private static func count(_ map: UInt32) -> Int {
+        let pairs = map | map &>> 2
+        let lowest = (pairs | pairs &>> 1) & 0x1111_1111
+        return Int((lowest &* 0x1111_1111) &>> 28)
     }
 
-    private func addBlock(_ entry: UnsafeMutablePointer<UInt32>) {
-        let counter = Self.pointer(base) + Int(Results.counter)
-        counter.pointee += 1
-        entry.pointee = counter.pointee
+    @inline(never)
+    private static func grown(_ block: UInt32, slots: Int) -> UInt32 {
+        CurrentArena.use { arena in
+            let grown = arena.allocateShort(slots: slots &* 2)
+            for slot in 0..<slots { Heap.store(grown, slot, Heap.load(block, slot)) }
+            if block != 0 { arena.reuseShort(block, slots: slots) }
+            return grown
+        }
     }
 
-    /// The record at `index` of this place's extra records.
-    func record<Links: LinkRecord>(_ index: Int, moreSlot: Int, moreCount: Int, creating: Bool) -> Links {
-        if self[moreSlot] == 0 {
-            if !creating { return .none }
-            self[moreSlot] = CurrentArena.allocateZeroed(slots: moreCount)
+    /// The record of one kind, out of those that `moreSlot` leads to. Each has two slots in front: the next one and
+    /// its kind. Hardly any node or symbol has more than one.
+    func record<Links: LinkRecord>(_ kind: Int, moreSlot: Int, creating: Bool) -> Links {
+        let first = self[moreSlot]
+        var record = first
+        while record != 0 {
+            if Heap.load(record, 1) == kind { return Links(raw: record &+ 2) }
+            record = Heap.load(record, 0)
         }
-        let more = self[moreSlot]
-        if Heap.load(more, index) == 0, creating {
-            Heap.store(more, index, CurrentArena.allocateZeroed(slots: Links.slotCount))
-        }
-        return Links(raw: Heap.load(more, index))
+        if !creating { return .none }
+        record = CurrentArena.allocateZeroed(slots: Links.slotCount + 2)
+        Heap.store(record, 0, first)
+        Heap.store(record, 1, UInt32(truncatingIfNeeded: kind))
+        self[moreSlot] = record
+        return Links(raw: record &+ 2)
     }
 }
 
@@ -97,17 +126,16 @@ protocol LinkRecord: Handle {
 /// One kind of result about nodes or symbols, kept in records that are made when first needed.
 struct LinkStore<Key: Handle, Links: LinkRecord> {
     fileprivate let base: UInt
-    fileprivate let index: Int
+    fileprivate let kind: Int
     fileprivate let moreSlot: Int
-    fileprivate let moreCount: Int
 
-    init(_ results: borrowing Results, index: Int, moreSlot: Int, moreCount: Int) {
-        (base, self.index, self.moreSlot, self.moreCount) = (results.base, index, moreSlot, moreCount)
+    init(_ results: borrowing Results, kind: Int, moreSlot: Int) {
+        (base, self.kind, self.moreSlot) = (results.base, kind, moreSlot)
     }
 
     @inline(__always)
     private func find(_ key: Key, creating: Bool) -> Links {
-        ResultPlace(base: base, handle: key.raw).record(index, moreSlot: moreSlot, moreCount: moreCount, creating: creating)
+        ResultPlace(base: base, handle: key.raw).record(kind, moreSlot: moreSlot, creating: creating)
     }
 
     func get(_ key: Key) -> Links { find(key, creating: true) }

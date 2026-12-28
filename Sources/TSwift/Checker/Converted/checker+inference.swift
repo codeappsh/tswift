@@ -63,24 +63,20 @@ extension Checker {
             return
         }
         if target.flags.has(.union) {
-            var sourceTypes: Slice<Type> = .none
-            if source.flags.has(.union) {
-                sourceTypes = source.types
-            } else {
-                sourceTypes = .of(source)
-            }
+            var (sources, targets) = (PassingTypes(of: source, .union), PassingTypes(of: target, .union))
+            defer { sources.release(); targets.release() }
             // First, infer between identically matching source and target constituents and remove the
             // matching types.
-            let (tempSources, tempTargets) = inferFromMatchingTypes(n, sourceTypes, target.types, { $0!.isTypeOrBaseIdenticalTo($1, $2) }, false)
+            inferFromMatchingTypes(n, &sources, &targets, { $0!.isTypeOrBaseIdenticalTo($1, $2) }, false)
             // Next, infer between closely matching source and target constituents and remove
             // the matching types. Types closely match when they are instantiations of the same
             // object type or instantiations of the same type alias.
-            let (sources, targets) = inferFromMatchingTypes(n, tempSources, tempTargets, { $0!.isTypeCloselyMatchedBy($1, $2) }, true)
-            if targets.isEmpty {
+            inferFromMatchingTypes(n, &sources, &targets, { $0!.isTypeCloselyMatchedBy($1, $2) }, true)
+            if targets.types.isEmpty {
                 return
             }
-            target = getUnionType(targets)
-            if sources.isEmpty {
+            target = getUnionType(targets.types)
+            if sources.types.isEmpty {
                 // All source constituents have been matched and there is nothing further to infer from.
                 // However, simply making no inferences is undesirable because it could ultimately mean
                 // inferring a type parameter constraint. Instead, make a lower priority inference from
@@ -89,26 +85,22 @@ extension Checker {
                 inferWithPriority(n, source, target, .nakedTypeVariable)
                 return
             }
-            source = getUnionType(sources)
+            source = getUnionType(sources.types)
         } else if target.flags.has(.intersection) && !target.types.every(isNonGenericObjectType) {
             // We reduce intersection types unless they're simple combinations of object types. For example,
             // when inferring from 'string[] & { extra: any }' to 'string[] & T' we want to remove string[] and
             // infer { extra: any } for T. But when inferring to 'string[] & Iterable<T>' we want to keep the
             // string[] on the source side and infer string for T.
             if !source.flags.has(.union) {
-                var sourceTypes: Slice<Type> = .none
-                if source.flags.has(.intersection) {
-                    sourceTypes = source.types
-                } else {
-                    sourceTypes = .of(source)
-                }
+                var (sources, targets) = (PassingTypes(of: source, .intersection), PassingTypes(of: target, .intersection))
+                defer { sources.release(); targets.release() }
                 // Infer between identically matching source and target constituents and remove the matching types.
-                let (sources, targets) = inferFromMatchingTypes(n, sourceTypes, target.types, { $0!.isTypeIdenticalTo($1, $2) }, false)
-                if sources.isEmpty || targets.isEmpty {
+                inferFromMatchingTypes(n, &sources, &targets, { $0!.isTypeIdenticalTo($1, $2) }, false)
+                if sources.types.isEmpty || targets.types.isEmpty {
                     return
                 }
-                source = getIntersectionType(sources)
-                target = getIntersectionType(targets)
+                source = getIntersectionType(sources.types)
+                target = getIntersectionType(targets.types)
             }
         }
         if target.flags.has(.indexedAccess | .substitution) {
@@ -343,19 +335,17 @@ extension Checker {
         n.inferencePriority = min(n.inferencePriority, saveInferencePriority)
     }
 
-    func inferFromMatchingTypes(_ n: InferenceState, _ sources: Slice<Type>, _ targets: Slice<Type>, _ matches: (Checker?, Type, Type) -> Bool, _ sort: Bool) -> (Slice<Type>, Slice<Type>) {
-        var sources = sources
-        var targets = targets
-        var matchedSources: Slice<Type> = .none
-        var matchedTargets: Slice<Type> = .none
-        for t in targets {
-            for s in sources {
+    func inferFromMatchingTypes(_ n: InferenceState, _ sources: inout PassingTypes, _ targets: inout PassingTypes, _ matches: (Checker?, Type, Type) -> Bool, _ sort: Bool) {
+        var (matchedSources, matchedTargets) = (PassingTypes(), PassingTypes())
+        defer { matchedSources.release(); matchedTargets.release() }
+        for t in targets.types {
+            for s in sources.types {
                 if matches(self, s, t) {
                     if !sort {
                         inferFromTypes(n, s, t)
                     }
-                    matchedSources = matchedSources.appendingIfUnique(s)
-                    matchedTargets = matchedTargets.appendingIfUnique(t)
+                    matchedSources.insert(s)
+                    matchedTargets.insert(t)
                 }
             }
         }
@@ -366,35 +356,25 @@ extension Checker {
             // when inferring from string[] | string[][] to T[] | T[][], the inference of string we make from
             // relating string[][] to T[][] is of higher quality than the inference of string[] we make relating
             // string[][] to T[].
-            matchedTargets.sort(compareTypesAndDepth)
-            for t in matchedTargets {
-                for s in matchedSources {
+            matchedTargets.types.sort(compareTypesAndDepth)
+            for t in matchedTargets.types {
+                for s in matchedSources.types {
                     if matches(self, s, t) {
                         inferFromTypes(n, s, t)
                     }
                 }
             }
         }
-        if !matchedSources.isEmpty {
-            sources = sources.filtered({ t in !matchedSources.contains(t) })
-        }
-        if !matchedTargets.isEmpty {
-            targets = targets.filtered({ t in !matchedTargets.contains(t) })
-        }
-        return (sources, targets)
+        sources.remove(matchedSources)
+        targets.remove(matchedTargets)
     }
 
     func inferToMultipleTypes(_ n: InferenceState, _ source: Type, _ targets: Slice<Type>, _ targetFlags: TypeFlags) {
         var typeVariableCount = 0
         if targetFlags.has(.union) {
             var nakedTypeVariable: Type = .none
-            var sources: Slice<Type> = .none
-            if source.flags.has(.union) {
-                sources = source.types
-            } else {
-                sources = .of(source)
-            }
-            let matched = Slice<Bool>(zeros: sources.count)
+            var (sources, matched) = (PassingTypes(of: source, .union), PassingTypes())
+            defer { sources.release(); matched.release() }
             var inferenceCircularity = false
             // First infer to types that are not naked type variables. For each source type we
             // track whether inferences were made from that particular type to some target with
@@ -405,12 +385,12 @@ extension Checker {
                     nakedTypeVariable = t
                     typeVariableCount += 1
                 } else {
-                    for i in 0..<sources.count {
+                    for s in sources.types {
                         let saveInferencePriority = n.inferencePriority
                         n.inferencePriority = .maxValue
-                        inferFromTypes(n, sources[i], t)
+                        inferFromTypes(n, s, t)
                         if n.inferencePriority == n.priority {
-                            matched[i] = true
+                            matched.insert(s)
                         }
                         inferenceCircularity = inferenceCircularity || n.inferencePriority == .circularity
                         n.inferencePriority = min(n.inferencePriority, saveInferencePriority)
@@ -432,14 +412,9 @@ extension Checker {
             // types from which no inferences have been made so far and infer from that union to the
             // naked type variable.
             if typeVariableCount == 1 && !inferenceCircularity {
-                var unmatched: Slice<Type> = .none
-                for (i, s) in sources.enumerated() {
-                    if !matched[i] {
-                        unmatched.append(s)
-                    }
-                }
-                if !unmatched.isEmpty {
-                    inferFromTypes(n, getUnionType(unmatched), nakedTypeVariable)
+                sources.remove(matched)
+                if !sources.types.isEmpty {
+                    inferFromTypes(n, getUnionType(sources.types), nakedTypeVariable)
                     return
                 }
             }

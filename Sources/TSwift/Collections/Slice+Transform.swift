@@ -1,9 +1,8 @@
 extension Slice {
-    /// Gives the room of a new list back that turned out not to be needed. Nothing may refer to it any more.
+    /// Lets others use the room of a list. It has to come from this checker, start where it was made, and nothing may
+    /// refer to it any more.
     func discard() {
-        if start <= 1 { return }
-        let first = UInt(bitPattern: Heap.pointer(start &- 1))
-        CurrentArena.use { $0.giveBack(from: first, to: first &+ UInt(capacity &+ 1) &* 4) }
+        if start > 1 { CurrentArena.reuseShort(start &- 1, slots: capacity &+ 1) }
     }
 
     /// A copy with one more element and no room for others, for lists in records: those forget what room they had.

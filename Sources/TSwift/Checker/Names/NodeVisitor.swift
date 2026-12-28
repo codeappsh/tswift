@@ -29,6 +29,7 @@ final class NodeVisitor {
     func visitNodes(_ list: NodeList) -> NodeList {
         if list.isNone { return .none }
         let visited = visitSlice(list.nodes)
+        defer { visited.discard() }
         if visited.elementsEqual(list) { return list }
         return context.factory.makeList(Array(visited), pos: list.pos, end: list.end, flags: list.flags)
     }

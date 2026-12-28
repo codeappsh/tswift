@@ -50,7 +50,7 @@ struct TypeNodeLinks: PlacedLinks {
 extension TypeNodeLinks {
     /// For an anonymous object type, the type parameters around it that it may use.
     private func outer(creating: Bool) -> OuterTypeParameterLinks {
-        place.record(0, moreSlot: 4, moreCount: 10, creating: creating)
+        place.record(0, moreSlot: 4, creating: creating)
     }
     var outerTypeParameters: Slice<Type> { outer(creating: false).list }
     func setOuterTypeParameters(_ list: Slice<Type>) {
@@ -80,7 +80,7 @@ struct SignatureLinks: PlacedLinks {
     }
 
     private func rare(creating: Bool) -> RareSignatureLinks {
-        place.record(8, moreSlot: 4, moreCount: 10, creating: creating)
+        place.record(8, moreSlot: 4, creating: creating)
     }
     /// The signature of a call that may change what is known after it, such as an assertion.
     var effectsSignature: Signature {
@@ -123,20 +123,20 @@ struct MembersAndExportsLinks: LinkRecord {
 struct ValueSymbolLinks: PlacedLinks {
     let place: ResultPlace
     @inline(__always) init(_ place: ResultPlace) { self.place = place }
-    @inline(__always) var hasAny: Bool { place[1] | place[2] | place[3] != 0 }
+    @inline(__always) var hasAny: Bool { place[ofSymbol: 1] | place[ofSymbol: 2] | place[ofSymbol: 3] != 0 }
 
     @inline(__always) var resolvedType: Type {
-        get { Type(raw: place[1]) }
-        nonmutating set { place[1] = newValue.raw }
+        get { Type(raw: place[ofSymbol: 1]) }
+        nonmutating set { place[ofSymbol: 1] = newValue.raw }
     }
     /// What an instantiated symbol was made from.
     @inline(__always) var target: Symbol {
-        get { Symbol(raw: place[2]) }
-        nonmutating set { place[2] = newValue.raw }
+        get { Symbol(raw: place[ofSymbol: 2]) }
+        nonmutating set { place[ofSymbol: 2] = newValue.raw }
     }
     @inline(__always) var mapper: Mapper {
-        get { Mapper(raw: place[3]) }
-        nonmutating set { place[3] = newValue.raw }
+        get { Mapper(raw: place[ofSymbol: 3]) }
+        nonmutating set { place[ofSymbol: 3] = newValue.raw }
     }
     @inline(__always) var writeType: Type {
         get { Type(raw: place[4]) }

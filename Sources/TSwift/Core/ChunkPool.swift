@@ -20,13 +20,17 @@ final class ChunkPool: Sendable {
     private static let smallestReused: UInt = 64 << 10
 
     fileprivate struct State {
-        /// Where the part of the heap that nobody used yet starts.
+        /// Where the part that nobody used yet starts, and where all of it ends.
         var next: UInt
+        let limit: UInt
         /// Sorted by address. No two touch.
         var free: [Chunk] = []
     }
 
+    private static let symbolStart = Heap.base + UInt(Heap.checkerSymbols) * 4
+
     private let state: Mutex<State>
+    private let symbolState = Mutex(State(next: symbolStart, limit: Heap.base + Heap.reservedBytes))
 
     private init() {
         let wanted = UnsafeMutableRawPointer(bitPattern: Heap.base)
@@ -36,26 +40,24 @@ final class ChunkPool: Sendable {
         mprotect(mapped, Int(Heap.pageBytes), PROT_READ)
         if let image = HeapImage.adopted {
             image.map()
-            state = Mutex(State(next: Heap.base + image.end))
+            state = Mutex(State(next: Heap.base + image.end, limit: Self.symbolStart))
         } else {
             WellKnown.writeRecords()
             SlotTable.write()
-            state = Mutex(State(next: Heap.base + SlotTable.end))
+            state = Mutex(State(next: Heap.base + SlotTable.end, limit: Self.symbolStart))
         }
     }
 
-    /// Where the part of the heap that nobody used yet starts, in bytes from the start of the heap.
+    /// Where the part of the heap that nobody used yet starts, in bytes from the start of the heap. Leaves out the
+    /// symbols of checkers.
     var end: UInt { state.withLock { $0.next } - Heap.base }
 
-    func take(atLeast bytes: UInt) -> Chunk {
+    /// - Parameter isForSymbols: Whether the chunk is for the symbols of a checker.
+    func take(atLeast bytes: UInt, isForSymbols: Bool = false) -> Chunk {
         let needed = max(bytes, Self.smallestReused)
         let wanted = max(bytes, Self.preferredBytes)
-        let (chunk, isReused) = state.withLock { state in
-            if let chunk = state.takeFree(atLeast: needed, atMost: wanted) { return (chunk, true) }
-            precondition(state.next + wanted <= Heap.base + Heap.reservedBytes, "TSwift ran out of address space")
-            defer { state.next += wanted }
-            return (Chunk(start: state.next, end: state.next + wanted), false)
-        }
+        let (chunk, isReused) = isForSymbols ? symbolState.withLock { $0.take(atLeast: needed, atMost: wanted) }
+            : state.withLock { $0.take(atLeast: needed, atMost: wanted) }
         if isReused { Self.advise(chunk, MADV_FREE_REUSE) }
         return chunk
     }
@@ -64,7 +66,10 @@ final class ChunkPool: Sendable {
     func give(_ chunks: [Chunk]) {
         for chunk in chunks { Self.advise(chunk, MADV_FREE_REUSABLE) }
         state.withLock { state in
-            for chunk in chunks where chunk.bytes > 0 { state.insert(chunk) }
+            for chunk in chunks where chunk.bytes > 0 && chunk.start < Self.symbolStart { state.insert(chunk) }
+        }
+        symbolState.withLock { state in
+            for chunk in chunks where chunk.bytes > 0 && chunk.start >= Self.symbolStart { state.insert(chunk) }
         }
     }
 
@@ -77,6 +82,14 @@ final class ChunkPool: Sendable {
 }
 
 extension ChunkPool.State {
+    /// Returns a chunk, and whether it was used before.
+    fileprivate mutating func take(atLeast needed: UInt, atMost wanted: UInt) -> (Chunk, Bool) {
+        if let chunk = takeFree(atLeast: needed, atMost: wanted) { return (chunk, true) }
+        precondition(next + wanted <= limit, "TSwift ran out of address space")
+        defer { next += wanted }
+        return (Chunk(start: next, end: next + wanted), false)
+    }
+
     fileprivate mutating func takeFree(atLeast needed: UInt, atMost wanted: UInt) -> Chunk? {
         guard let index = free.lastIndex(where: { $0.bytes >= needed }) else { return nil }
         let chunk = Chunk(start: free[index].start, end: min(free[index].start + wanted, free[index].end))

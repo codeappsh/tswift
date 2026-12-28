@@ -9,10 +9,17 @@ struct Arena: ~Copyable {
     private var full: [Chunk] = []
     /// What maps left behind. Nothing until the first one does.
     private var spare: SpareStorage?
+    /// Short pieces that were given back, by their size: a handle to `shortSizes` slots with the first of each. The
+    /// first slot of a piece leads to the next. As long as there are none, this is nothing, which reads as zeros.
+    private var short: UInt32 = 0
+    private static let shortSizes = 32
     /// Whether this goes on in spare storage, which is part of a chunk that is known already.
     private var isInSpare = false
+    private let isForSymbols: Bool
 
-    init(in chunk: Chunk = .none) {
+    /// - Parameter isForSymbols: Whether this is for the symbols of a checker, which have a part of the heap.
+    init(in chunk: Chunk = .none, isForSymbols: Bool = false) {
+        self.isForSymbols = isForSymbols
         start = chunk.start
         cursor = chunk.start
         limit = chunk.end
@@ -39,7 +46,7 @@ struct Arena: ~Copyable {
         if limit > start, !isInSpare { full.append(Chunk(start: start, end: limit)) }
         let reused = spare?.takeLarge(atLeast: bytes)
         isInSpare = reused != nil
-        let chunk = reused ?? ChunkPool.shared.take(atLeast: bytes)
+        let chunk = reused ?? ChunkPool.shared.take(atLeast: bytes, isForSymbols: isForSymbols)
         start = chunk.start
         cursor = chunk.start &+ bytes
         limit = chunk.end
@@ -50,6 +57,39 @@ struct Arena: ~Copyable {
     @inline(__always)
     mutating func giveBack(from first: UInt, to end: UInt) {
         if end == cursor && first >= start { cursor = first }
+    }
+
+    // MARK: Short pieces
+
+    /// The handle of fresh slots with undefined contents, for what is often given back with `reuseShort`.
+    @inline(__always)
+    mutating func allocateShort(slots: Int) -> UInt32 {
+        if slots < Self.shortSizes {
+            let piece = Heap.load(short, slots)
+            if piece != 0 {
+                Heap.store(short, slots, Heap.load(piece, 0))
+                return piece
+            }
+        }
+        return Heap.handle(allocate(slots &* 4))
+    }
+
+    /// Takes back a piece of this arena that nothing refers to any more. Long ones only if they came last.
+    @inline(__always)
+    mutating func reuseShort(_ handle: UInt32, slots: Int) {
+        if slots >= Self.shortSizes {
+            let start = Heap.base &+ UInt(handle) &<< 2
+            return giveBack(from: start, to: start &+ UInt(bitPattern: slots) &<< 2)
+        }
+        if short == 0 { makeShort() }
+        Heap.store(handle, 0, Heap.load(short, slots))
+        Heap.store(short, slots, handle)
+    }
+
+    @inline(never)
+    private mutating func makeShort() {
+        short = Heap.handle(allocate(Self.shortSizes &* 4))
+        Heap.pointer(short).initializeMemory(as: UInt32.self, repeating: 0, count: Self.shortSizes)
     }
 
     // MARK: Storage of maps
@@ -71,7 +111,7 @@ struct Arena: ~Copyable {
         if isInSpare { (start, cursor, limit) = (0, 0, 0) }
         if cursor > start { full.append(Chunk(start: start, end: cursor)) }
         let result = (full, Chunk(start: cursor, end: limit))
-        self = Arena()
+        self = Arena(isForSymbols: isForSymbols)
         return result
     }
 }

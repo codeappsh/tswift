@@ -3,11 +3,11 @@
 /// Node slots: flags, symbol, type, signature, then the record with everything rarer.
 /// Symbol slots: merged into, six for its type, how it is used, where it comes from, then the same.
 extension Checker {
-    private func nodeRecord<Links: LinkRecord>(_ index: Int) -> LinkStore<Node, Links> {
-        LinkStore(results, index: index, moreSlot: 4, moreCount: 10)
+    private func nodeRecord<Links: LinkRecord>(_ kind: Int) -> LinkStore<Node, Links> {
+        LinkStore(results, kind: kind, moreSlot: 4)
     }
-    private func symbolRecord<Links: LinkRecord>(_ index: Int) -> LinkStore<Symbol, Links> {
-        LinkStore(results, index: index, moreSlot: 9, moreCount: 13)
+    private func symbolRecord<Links: LinkRecord>(_ kind: Int) -> LinkStore<Symbol, Links> {
+        LinkStore(results, kind: kind, moreSlot: 9)
     }
 
     var nodeLinks: PlacedStore<Node, NodeLinks> { PlacedStore(results) }
@@ -22,7 +22,7 @@ extension Checker {
     var switchStatementLinks: LinkStore<Node, SwitchStatementLinks> { nodeRecord(4) }
     var jsxElementLinks: LinkStore<Node, JsxElementLinks> { nodeRecord(5) }
     var computedNameLinks: LinkStore<Node, ComputedNameNodeLinks> { nodeRecord(6) }
-    var sourceFileLinks: LinkStore<SourceFileNode, SourceFileLinks> { LinkStore(results, index: 7, moreSlot: 4, moreCount: 10) }
+    var sourceFileLinks: LinkStore<SourceFileNode, SourceFileLinks> { LinkStore(results, kind: 7, moreSlot: 4) }
     var declarationVisibility: LinkStore<Node, DeclarationVisibility> { nodeRecord(9) }
     var rareSignatureLinks: LinkStore<Node, RareSignatureLinks> { nodeRecord(8) }
 

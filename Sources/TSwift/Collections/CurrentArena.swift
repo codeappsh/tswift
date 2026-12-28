@@ -33,6 +33,14 @@ enum CurrentArena {
         return Heap.handle(arena.assumingMemoryBound(to: Arena.self).pointee.allocate(slots &* 4))
     }
 
+    /// Like `allocate`, but looks first at what `reuseShort` took back.
+    @inline(never)
+    static func allocateShort(slots: Int) -> UInt32 { use { $0.allocateShort(slots: slots) } }
+
+    /// Lets others use slots of this checker that nothing refers to any more.
+    @inline(never)
+    static func reuseShort(_ handle: UInt32, slots: Int) { use { $0.reuseShort(handle, slots: slots) } }
+
     /// For what takes an arena of its own accord.
     static func use<Result>(_ body: (inout Arena) -> Result) -> Result {
         guard let arena = pthread_getspecific(key) else { fatalError("No checker is running on this thread") }

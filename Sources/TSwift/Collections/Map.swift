@@ -109,14 +109,14 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
         Heap.store(entries, position &* 3 &+ 2, value)
     }
 
-    /// Empties the map and lets other maps use its storage.
+    /// Lets others use the storage of a map that nothing refers to any more.
     func discard() {
-        if room == 0 { return }
+        if isNone { return }
         CurrentArena.use {
-            $0.reuse(entries, slots: room &* Self.entrySlots)
+            if room != 0 { $0.reuse(entries, slots: room &* Self.entrySlots) }
             if index != 0 { $0.reuse(index, slots: indexSize) }
+            $0.reuseShort(raw, slots: 5)
         }
-        for slot in 0..<5 { Heap.store(raw, slot, 0) }
     }
 
     /// Moves to twice the room, and leaves out what was removed.

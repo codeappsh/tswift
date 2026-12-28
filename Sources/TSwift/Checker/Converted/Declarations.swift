@@ -1214,7 +1214,7 @@ struct CallState: Handle {
     static let slotCount = 11
 
     static func make(node: Node = .init(slot: 0), typeArguments: Slice<Node> = .init(slot: 0), args: Slice<Node> = .init(slot: 0), candidates: Slice<Signature> = .init(slot: 0), argCheckMode: CheckMode = .init(slot: 0), isSingleNonGenericCandidate: Bool = .init(slot: 0), signatureHelpTrailingComma: Bool = .init(slot: 0), recursiveResolution: Bool = .init(slot: 0), candidatesForArgumentError: Slice<Signature> = .init(slot: 0), candidateForArgumentArityError: Signature = .init(slot: 0), candidateForTypeArgumentError: Signature = .init(slot: 0)) -> Self {
-        let raw = CurrentArena.allocate(slots: 11)
+        let raw = CurrentArena.allocateShort(slots: 11)
         Heap.store(raw, 0, node.slot)
         Heap.store(raw, 1, typeArguments.slot)
         Heap.store(raw, 2, args.slot)
@@ -1228,6 +1228,9 @@ struct CallState: Handle {
         Heap.store(raw, 10, candidateForTypeArgumentError.slot)
         return Self(raw: raw)
     }
+
+    /// Lets others use this record. Nothing may refer to it any more.
+    func discard() { CurrentArena.reuseShort(raw, slots: 11) }
 }
 
 struct ExportCollision: Handle {
@@ -2065,7 +2068,7 @@ final class Checker {
     let arena = UnsafeMutablePointer<Arena>.allocate(capacity: 1)
     /// Symbols are kept together, away from types and lists. `results` has memory for every page with a symbol, and
     /// that would be all pages if they were mixed.
-    var symbolArena = Arena()
+    var symbolArena = Arena(isForSymbols: true)
     var factory: NodeFactory
     var typeCount = 0
     var signatureCount = 0

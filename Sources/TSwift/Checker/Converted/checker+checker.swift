@@ -2535,6 +2535,7 @@ extension Checker {
             }
             checkDeferredNode(node)
         }
+        links.deferredNodes.discard()
         links.deferredNodes = HandleSet<Node>.make()
     }
 
@@ -8696,6 +8697,7 @@ extension Checker {
         let isInstanceof = node.kind == .binaryExpression
         let reportErrors = !isInferencePartiallyBlocked && candidatesOutArray == nil
         let s = CallState.make()
+        defer { s.discard() }
         s.node = node
         if !isDecorator && !isInstanceof && !isSuperCall(node) && !(node.kind == .jsxOpeningFragment) {
             s.typeArguments = node.typeArguments.nodes
@@ -8777,6 +8779,7 @@ extension Checker {
         }
         callResolutionStack.removeLast()
         if result.exists {
+            if candidatesOutArray == nil { s.candidates.discard() }
             return result
         }
         result = getCandidateForOverloadFailure(s.node, s.candidates, s.args, candidatesOutArray != nil, checkMode)
@@ -20522,6 +20525,7 @@ extension Checker {
         var singleProp: Symbol = .none
         var propSet: HandleSet<Symbol> = .none
         var indexTypes: Slice<Type> = .none
+        defer { propSet.discard(); indexTypes.discard() }
         let isUnion = containingType.flags.has(.union)
         // Flags we want to propagate to the result if they exist in all source symbols
         var checkFlags: CheckFlags = .none
@@ -20749,6 +20753,8 @@ extension Checker {
                 links.writeType = getIntersectionType(writeTypes)
             }
         }
+        propTypes.discard()
+        writeTypes.discard()
         return result
     }
 

@@ -50,7 +50,7 @@ struct Slice<Element: SlotValue>: SlotValue, Sendable {
     /// An empty list with room for this many.
     init(capacity: Int) {
         if capacity <= 0 { self = .empty; return }
-        let header = CurrentArena.allocate(slots: capacity &+ 1)
+        let header = CurrentArena.allocateShort(slots: capacity &+ 1)
         Heap.store(header, 0, 0)
         self.init(start: header &+ 1, count: 0, room: UInt32(truncatingIfNeeded: capacity) | Self.headerBit)
     }

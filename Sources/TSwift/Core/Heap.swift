@@ -10,6 +10,8 @@ enum Heap {
     static let base: UInt = 0x1000_0000_0000
     static let reservedBytes: UInt = 16 << 30
     static let pageBytes: UInt = 16 << 10
+    /// From here on, the heap has nothing but symbols that checkers made.
+    static let checkerSymbols: UInt32 = 3 << 30
 
     @inline(__always)
     static func pointer(_ handle: UInt32) -> UnsafeMutableRawPointer {

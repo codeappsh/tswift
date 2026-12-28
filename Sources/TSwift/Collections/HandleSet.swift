@@ -23,6 +23,8 @@ struct HandleSet<Element: MapKey & Sendable>: SlotValue, Sendable {
     }
 
     @inline(__always) func removeAll() { map.removeAll() }
+    /// Lets others use the storage of a set that nothing refers to any more.
+    func discard() { map.discard() }
 }
 
 extension HandleSet: Sequence where Element: SlotValue {
