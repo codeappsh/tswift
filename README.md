@@ -12,7 +12,8 @@ Based on TypeScript 7.1.2, commit `715a8bf8d11b6ffac48be74167ea8caefa09e7a7`.
 | Binder | working |
 | Module resolution and `tsconfig.json` | working, without project references |
 | Checker | working: 13,952 of the 14,133 cases of Microsoft's that are run match, 1,721 are skipped |
-| Errors about declaration files, language service | not started |
+| Completions for editors | working, without names that still need an import |
+| Errors about declaration files, other help for editors | not started |
 
 ## Use
 
@@ -25,6 +26,21 @@ swift build -c release
 As a library: add this folder as a local package and `import TSwift`. It has to be a local one, because release
 builds turn off a runtime check with a compiler flag that Swift does not allow in packages with a version.
 
+### In an editor
+
+```swift
+let session = ProjectSession(path: folder, libraryDirectory: libraries)  // loads the project, so not on the main thread
+session?.setText(text, of: path)                                         // after each edit
+let list = session?.completions(in: path, at: offset)                    // offsets are in UTF-16 units
+```
+
+- Files that were never given with `setText` are read from disk. `close` goes back to that.
+- `list.word` is what an item replaces, unless it has a `replacement` of its own. It puts in `insertText`, or else its `label`.
+- The list has everything that fits the place, whatever is typed of the word so far. The editor filters by the word, with
+  `filterText` or else `label`, and sorts by `sortText` and then by `label`.
+- With `allowsNewNames`, something new can be typed just as well, so only Return and Tab should pick an item.
+- One session is one `tsconfig.json`. A file belongs to the nearest one above it.
+
 ## Layout
 
 - `Sources/TSwift/Core`: the memory region, text and small helpers.
@@ -32,6 +48,7 @@ builds turn off a runtime check with a compiler flag that Swift does not allow i
 - `Sources/TSwift/Symbols`, `Binder`: declarations, scopes and control flow.
 - `Sources/TSwift/Program`: options, finding files and modules, checking on several threads.
 - `Sources/TSwift/Checker`: the type checker. `Converted` started as a machine translation and is edited by hand.
+- `Sources/TSwift/LanguageService`: a project that stays loaded, and what can be typed at a place in it.
 - `Sources/TSwift/*/Generated`: written by `tswift-gen` from Microsoft's own tables. Do not edit.
 
 ```bash

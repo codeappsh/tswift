@@ -17,7 +17,7 @@ extension FileNavigator {
         return comments.first { comment in
             let range = comment.range
             // At its very end, a comment only goes on if the line or the file ends there as well.
-            return range.pos <= pos && pos < range.end || pos == range.end && (!comment.isMultiLine || pos == source.count)
+            return range.pos < pos && pos < range.end || pos == range.end && (!comment.isMultiLine || pos == source.count)
         }
     }
 

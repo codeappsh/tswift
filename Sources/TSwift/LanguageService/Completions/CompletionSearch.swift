@@ -57,7 +57,7 @@ final class CompletionSearch {
         previousToken = navigator.precedingToken(before: position)
         if navigator.isInString(position, after: previousToken) { return stringList() }
         if previousToken.exists, let labels = labelList() { return labels }
-        if navigator.comment(at: position) != nil { return nil }
+        if let comment = navigator.comment(at: position) { return tagList(in: comment.range) }
         contextToken = previousToken
         if isTypingName { contextToken = navigator.precedingToken(before: previousToken.pos) }
         location = navigator.nameTouching(position)
