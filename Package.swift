@@ -10,7 +10,7 @@ let package = Package(
     name: "tswift",
     platforms: [.macOS(.v26)],
     products: [
-        .library(name: "TSwift", targets: ["TSwift"]),
+        .library(name: "TSwift", targets: ["TSwift", "TypeScriptLibrary"]),
         .executable(name: "tswift", targets: ["tswift-cli"]),
     ],
     targets: [
@@ -22,12 +22,14 @@ let package = Package(
                           "-Xfrontend", "-enable-single-module-llvm-emission"],
                          .when(configuration: .release)),
         ]),
+        // Microsoft's lib.*.d.ts files, for editors.
+        .target(name: "TypeScriptLibrary", dependencies: ["TSwift"], resources: [.copy("Declarations")]),
         .executableTarget(name: "tswift-cli", dependencies: ["TSwift"],
                           linkerSettings: [.unsafeFlags(isRecording ? ["-profile-generate"] : ["-Xlinker", "-dead_strip_dylibs"])]),
         // Records how the checker runs, for the release builds after it.
         .executableTarget(name: "tswift-profile"),
         // Writes the AST, kind and diagnostic tables from Microsoft's schema.
         .executableTarget(name: "tswift-gen"),
-        .testTarget(name: "TSwiftTests", dependencies: ["TSwift", "tswift-cli"]),
+        .testTarget(name: "TSwiftTests", dependencies: ["TSwift", "TypeScriptLibrary", "tswift-cli"]),
     ]
 )

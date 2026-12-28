@@ -10,7 +10,7 @@ public final class ProjectSession: @unchecked Sendable {
     private var project: EditedProject
 
     /// `path` is the project's folder or its configuration file, and `libraryDirectory` is where TypeScript's own
-    /// `lib.*.d.ts` files are. Loads all files of the project. Nothing if there is no configuration that can be read.
+    /// `lib.*.d.ts` files are. `import TypeScriptLibrary` for a version without it. Loads all files of the project. Nothing if there is no configuration that can be read.
     public init?(path: String, libraryDirectory: String) {
         WorkerThreads.priority = QOS_CLASS_USER_INITIATED
         let configuration = path.hasSuffix(".json") ? path : Path.join(path, "tsconfig.json")

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import TSwift
+import TypeScriptLibrary
 
 /// A project in a temporary folder. In the text of a file, `‸` is the cursor.
 private final class Example {
@@ -93,4 +94,16 @@ private final class Example {
         #expect(try example.list("const a = 'b‸'")?.items.isEmpty ?? true)
         #expect(try example.labels("/** @‸ */ const a = 1").contains("param"))
     }
+}
+
+@Test func libraryComesWithThePackage() throws {
+    let folder = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try Data(#"{"compilerOptions":{"types":[]}}"#.utf8).write(to: folder.appending(path: "tsconfig.json"))
+    let text = "[1].filte"
+    try Data(text.utf8).write(to: folder.appending(path: "main.ts"))
+    let session = try #require(ProjectSession(path: folder.path))
+    let list = try #require(session.completions(in: folder.appending(path: "main.ts").path, at: text.utf16.count))
+    #expect(list.items.contains { $0.label == "filter" })
 }

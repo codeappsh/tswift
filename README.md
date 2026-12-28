@@ -29,7 +29,10 @@ builds turn off a runtime check with a compiler flag that Swift does not allow i
 ### In an editor
 
 ```swift
-let session = ProjectSession(path: folder, libraryDirectory: libraries)  // loads the project, so not on the main thread
+import TSwift
+import TypeScriptLibrary  // TypeScript's own lib.*.d.ts files, so that `libraryDirectory` can be left out
+
+let session = ProjectSession(path: folder)  // loads the project, so not on the main thread
 session?.setText(text, of: path)                                         // after each edit
 let list = session?.completions(in: path, at: offset)                    // offsets are in UTF-16 units
 ```
@@ -49,6 +52,7 @@ let list = session?.completions(in: path, at: offset)                    // offs
 - `Sources/TSwift/Program`: options, finding files and modules, checking on several threads.
 - `Sources/TSwift/Checker`: the type checker. `Converted` started as a machine translation and is edited by hand.
 - `Sources/TSwift/LanguageService`: a project that stays loaded, and what can be typed at a place in it.
+- `Sources/TypeScriptLibrary`: Microsoft's `lib.*.d.ts` files, unchanged, with their license.
 - `Sources/TSwift/*/Generated`: written by `tswift-gen` from Microsoft's own tables. Do not edit.
 
 ```bash
