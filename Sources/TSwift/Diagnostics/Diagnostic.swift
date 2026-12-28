@@ -27,11 +27,20 @@ final class Diagnostic: @unchecked Sendable {
 
     /// The message with `{0}`, `{1}` and so on filled in.
     var text: String {
-        var text = message.text.description
-        for (index, argument) in arguments.enumerated() {
-            text = text.split(separator: "{\(index)}", omittingEmptySubsequences: false).joined(separator: argument)
+        if arguments.isEmpty { return message.text.description }
+        let pattern = message.text.description.utf8
+        var text = ""
+        var (copied, position) = (pattern.startIndex, pattern.startIndex)
+        while let open = pattern[position...].firstIndex(of: UInt8(ascii: "{")) {
+            position = pattern.index(after: open)
+            guard let close = pattern[position...].firstIndex(of: UInt8(ascii: "}")),
+                  let index = Int(Substring(pattern[position..<close])), arguments.indices.contains(index) else { continue }
+            text += Substring(pattern[copied..<open])
+            text += arguments[index]
+            position = pattern.index(after: close)
+            copied = position
         }
-        return text
+        return text + Substring(pattern[copied...])
     }
 }
 

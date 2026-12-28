@@ -27,7 +27,9 @@ struct CheckRun {
         let result = unknown.isEmpty ? nil : ProgramChecker.check(
             program, unknown, threads: threads, hasOtherErrors: hasKnownErrors, keepsCheckers: keepsCheckers)
         let global = ProjectTool.lines(result?.global ?? [])
-        let files = program.files.indices.map { number in
+        // Writing down thousands of errors takes as long as checking some files.
+        let errorCount = result?.files.reduce(0) { $0 + $1.count } ?? 0
+        let files = WorkerThreads.map(program.files.count, threads: errorCount > 200 ? threads : 1) { [plan] number in
             plan.known[number] ?? Self.file(number, of: program, plan, result.unsafelyUnwrapped)
         }
         let hasErrors = !global.isEmpty || files.contains { !$0.errors.isEmpty }
