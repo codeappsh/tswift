@@ -10,10 +10,14 @@ Based on TypeScript 7.1.2, commit `715a8bf8d11b6ffac48be74167ea8caefa09e7a7`.
 | --- | --- |
 | Scanner and parser | working |
 | Binder | working |
-| Module resolution and `tsconfig.json` | working, without project references |
-| Checker | working: 13,952 of the 14,133 cases of Microsoft's that are run match, 1,721 are skipped |
+| Module resolution and `tsconfig.json` | working, with project references |
+| Checker | working: 14,060 of the 14,115 cases of Microsoft's that are run match, 1,739 are skipped |
 | Completions for editors | working, with names that still need an import |
 | Errors about declaration files, other help for editors | not started |
+
+## Speed
+
+Faster than `tsc` everywhere, and mixed against `tsrs`. See [BENCHMARKS.md](BENCHMARKS.md) for 22 projects.
 
 ## Use
 
