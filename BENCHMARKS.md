@@ -1,10 +1,11 @@
 # Benchmarks
 
-Type checking 22 open source projects with tswift, Microsoft's `tsc` and `tsrs`. One build of each tool, one Mac, one day.
+Type checking 23 open source projects with tswift, Microsoft's `tsc` and `tsrs`. One build of each tool, one Mac, one day.
 Bold is the best in its row.
 
-**In short:** tswift is faster than `tsc` on all 21 projects that are checked in full. Against `tsrs` it is mixed: ahead on most with all threads, about
+**In short:** tswift is faster than `tsc` on all 22 projects that are checked in full. Against `tsrs` it is mixed: ahead on most with all threads, about
 even with one thread, and behind `tsrs --fast` on most. It needs more memory than `tsrs` on nearly all.
+On VS Code, the largest, it is 7% behind `tsrs` on all threads and on one, with 48% more memory.
 
 ## Conditions
 
@@ -13,9 +14,10 @@ even with one thread, and behind `tsrs --fast` on most. It needs more memory tha
 - Time is that of the whole process, as a median of 5 runs. The tools take turns. Memory is the peak footprint that macOS reports, also a median.
 - The runs on all threads and those on one thread were two sessions, one after the other. On all threads, each run was followed by a pause of
   twice its length: without that the chip gets warm and slows down all three tools by up to 40%. A session where that happened was left out.
+- VS Code was added later the same day, with the same builds and settings, in a session of its own.
 - Files were read before, so they come from memory and not from the disk.
 - `tsrs --fast` turns on modes that, in its own words, "may differ from pinned TypeScript behavior".
-- tswift's compiler was tuned with recordings of some projects, but the first five projects here are not among them.
+- tswift's compiler was tuned with recordings of some projects, but VS Code and the first five projects here are not among them.
 
 ## First check, all threads
 
@@ -45,12 +47,13 @@ Nothing is kept from an earlier run. Milliseconds:
 | TanStack Query, React | 172 | 82 | **74** | 82 |
 | TanStack Router, React | 183 | 78 | **73** | 79 |
 | TanStack Start, React | 53 | **29** | **29** | 30 |
+| VS Code | 6,658 | 2,482 | **1,692** | 2,657 |
 
 | Compared with | Speed of tswift | Faster | Same (within 3%) | Slower | Memory of tswift |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| tsc | 2.62× | 21 | 0 | 0 | 0.52× |
-| tsrs | 1.12× | 14 | 4 | 3 | 1.14× |
-| tsrs --fast | 0.93× | 4 | 4 | 13 | 1.05× |
+| tsc | 2.61× | 22 | 0 | 0 | 0.52× |
+| tsrs | 1.11× | 14 | 4 | 4 | 1.15× |
+| tsrs --fast | 0.91× | 4 | 4 | 14 | 1.07× |
 
 Averages are geometric and leave out ¹. Peak memory in MB:
 
@@ -78,6 +81,7 @@ Averages are geometric and leave out ¹. Peak memory in MB:
 | TanStack Query, React | 287 | 137 | **127** | 145 |
 | TanStack Router, React | 283 | 145 | **139** | 155 |
 | TanStack Start, React | 123 | 71 | 64 | **59** |
+| VS Code | 7,506 | **2,703** | 2,802 | 4,013 |
 
 ## The same check again, nothing changed
 
@@ -108,6 +112,7 @@ what it found before. This says nothing about a check after an edit. Millisecond
 | TanStack Query, React | 87 | 50 | **14** |
 | TanStack Router, React | 115 | 60 | **16** |
 | TanStack Start, React | 68 | 35 | **9** |
+| VS Code | 1,502 | 453 | **29** |
 
 ## First check, one thread
 
@@ -137,12 +142,13 @@ Milliseconds:
 | TanStack Query, React | 361 | **182** | **182** | 185 |
 | TanStack Router, React | 394 | 196 | **189** | 195 |
 | TanStack Start, React | 131 | 80 | 78 | **76** |
+| VS Code | 17,797 | 8,159 | **8,025** | 8,769 |
 
 | Compared with | Speed of tswift | Faster | Same (within 3%) | Slower | Memory of tswift |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| tsc | 2.07× | 21 | 0 | 0 | 0.49× |
-| tsrs | 0.99× | 5 | 10 | 6 | 1.11× |
-| tsrs --fast | 0.98× | 2 | 11 | 8 | 1.19× |
+| tsc | 2.07× | 22 | 0 | 0 | 0.49× |
+| tsrs | 0.99× | 5 | 10 | 7 | 1.12× |
+| tsrs --fast | 0.97× | 2 | 11 | 9 | 1.20× |
 
 Peak memory in MB:
 
@@ -170,12 +176,13 @@ Peak memory in MB:
 | TanStack Query, React | 231 | 108 | **97** | 114 |
 | TanStack Router, React | 250 | 123 | **109** | 121 |
 | TanStack Start, React | 113 | 63 | **51** | 53 |
+| VS Code | 7,055 | 2,426 | **2,398** | 3,610 |
 
 ## What changed since the first measurement
 
 An earlier version of this file measured commit `01da21f` the same day, without those pauses. Its times cannot be compared with those above,
 so both builds were run in turn on ten of the projects: this one is 3% faster on average, between 0 and 7%. Svelte was not one of them, and gained
-the most, as finding its files now happens on several threads. Memory of tswift, compared with that build, over the 21 projects:
+the most, as finding its files now happens on several threads. Memory of tswift, compared with that build, over the 21 projects that both have:
 
 | | Before | Now |
 | --- | ---: | ---: |
@@ -210,6 +217,7 @@ the most, as finding its files now happens on several threads. Memory of tswift,
 | TanStack Query, React | TanStack/query `ece0b548e` | packages/react-query, tsconfig.json | 704 | 319,196 | 0 |
 | TanStack Router, React | TanStack/router `7e9e87caa` | packages/react-router, tsconfig.json | 981 | 353,688 | 1,964 |
 | TanStack Start, React | TanStack/router `7e9e87caa` | packages/react-start, tsconfig.json | 706 | 263,780 | 30 |
+| VS Code | microsoft/vscode `de0d409b5` | src, tsconfig.json | 12,869 | 5,160,715 | 19 |
 
 - ¹ Its configuration has an option that TypeScript 7 removed. All three tools report that and stop, so this only measures loading.
 - *Own configuration:* Angular, Solid and Svelte are split into many small projects. Here one `tsconfig.json` with all of
