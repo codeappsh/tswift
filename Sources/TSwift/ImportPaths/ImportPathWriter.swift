@@ -1,6 +1,7 @@
 /// Works out how one file would import another: `./other`, `package/file` or whatever the options allow.
 ///
-/// Only runs when a type has to be named that a file does not import, so clear code matters more than speed here.
+/// Runs for each type that a file has to name but does not import. Projects that write declarations have many of
+/// those, so what is the same for every importing file is kept in the program.
 struct ImportPathWriter {
     let program: Program
     let importer: SourceFileNode

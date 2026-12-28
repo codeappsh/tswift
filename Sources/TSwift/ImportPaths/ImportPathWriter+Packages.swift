@@ -61,7 +61,8 @@ extension ImportPathWriter {
         var file = path
         var isUnreachable = false
         if let table = info.versionPaths {
-            let found = Path.relative(path, below: folder).flatMap { self.name(in: table, for: $0, of: path, folder, endings) }
+            let reversed = ReversedPaths(table, in: folder)
+            let found = Path.relative(path, below: folder).flatMap { self.name(in: reversed, for: $0, of: path, endings) }
             if let found { file = Path.join(folder, found) } else { isUnreachable = true }
         }
         let main = info.typings ?? info.types ?? info.main ?? "index.js"

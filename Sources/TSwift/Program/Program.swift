@@ -19,6 +19,7 @@ final class Program: @unchecked Sendable {
     let resolver: ModuleResolver
     let references: ProjectReferences?
     private let links = Mutex<LinkedFolders?>(nil)
+    let namesFromOptions = NamesFromOptions()
     /// Holds the nodes that no file has, and the list of files.
     let memory: ProgramMemory
 

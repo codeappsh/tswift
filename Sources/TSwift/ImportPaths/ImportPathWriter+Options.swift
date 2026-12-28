@@ -1,27 +1,19 @@
 /// Imports by the names that the `paths` option gives.
 extension ImportPathWriter {
     func pathFromOptions(to path: String) -> String? {
+        if options.paths.isEmpty { return nil }
         let directory = program.resolver.pathsDirectory
-        return name(in: options.paths, for: Path.route(to: path, from: directory), of: path, directory, endings(for: mode))
+        let endings = endings(for: mode)
+        return program.namesFromOptions.name(NamesFromOptions.Key(path: path, endings: endings)) {
+            ReversedPaths(options.paths, in: directory)
+        } find: {
+            name(in: $0, for: Path.route(to: path, from: directory), of: path, endings)
+        }
     }
 
-    /// Reads the table backwards. `relative` is the path as seen from the folder that the targets are relative to.
-    func name(in table: PathMapping, for relative: String, of path: String, _ directory: String, _ endings: [ImportEnding]) -> String? {
-        let candidates = endings.map { withEnding(relative, of: path, [$0]) }
-        for entry in table.entries {
-            for target in entry.targets {
-                let target = Path.route(to: Path.join(directory, target), from: directory)
-                // With an extension of its own, a target is the file itself.
-                let isExact = !Text(target).knownExtension.isEmpty
-                guard let pattern = PathPattern(target) else { continue }
-                for candidate in isExact ? candidates + [relative] : candidates {
-                    guard let star = pattern.match(candidate) else { continue }
-                    if !pattern.hasStar { return entry.pattern }
-                    if !Path.isRelative(String(star)) { return entry.pattern.replacingStar(with: star) }
-                }
-            }
-        }
-        return nil
+    /// `relative` is the path as seen from the folder that the targets are relative to.
+    func name(in table: ReversedPaths, for relative: String, of path: String, _ endings: [ImportEnding]) -> String? {
+        table.name(for: endings.map { withEnding(relative, of: path, [$0]) }, file: relative)
     }
 }
 
