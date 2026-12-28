@@ -76,6 +76,9 @@ enum WorkerThreads {
         return handle!
     }
 
+    /// Runs `body` on a thread of its own, without waiting for it.
+    static func runInBackground(_ body: @escaping () -> Void) { pthread_detach(start(Job(body))) }
+
     /// Runs `body` on `count` threads at once, and returns when all are done. It is given the number of its thread.
     static func run(_ count: Int, _ body: @escaping (Int) -> Void) {
         let handles = (0..<max(1, count)).map { index in start(Job { body(index) }) }

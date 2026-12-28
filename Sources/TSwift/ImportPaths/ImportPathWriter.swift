@@ -35,7 +35,7 @@ struct ImportPathWriter {
     }
 
     /// An import that is in the file and leads to one of the places.
-    private func existingImport(of places: [String]) -> String? {
+    func existingImport(of places: [String]) -> String? {
         for place in places {
             let place = Text(place)
             let existing = importer.imports.first { specifier in
@@ -52,7 +52,7 @@ struct ImportPathWriter {
     // MARK: Where a file is
 
     /// Every path of a file, through links and copies of its package, with the closest to the importing file first.
-    private func places(of path: String) -> [String] {
+    func places(of path: String) -> [String] {
         let targets = [path] + program.copies(of: path)
         let linked = program.linkedFolders.paths(to: targets, from: importer.fileName.string)
         let hidesInternals = !linked.isEmpty || !targets.allSatisfy(Path.isInternal)
@@ -80,7 +80,7 @@ struct ImportPathWriter {
         return Path.isRelative(other) || !leavesProject(path) ? relative : other
     }
 
-    private func relativePath(to path: String) -> String {
+    func relativePath(to path: String) -> String {
         let endings = endings(for: mode)
         let relative = pathBetweenRoots(to: path) ?? Path.relative(path, from: directory)
         return withEnding(relative, of: path, endings)

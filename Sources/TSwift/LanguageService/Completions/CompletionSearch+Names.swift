@@ -6,13 +6,16 @@ extension CompletionSearch {
         allowsNewNames = newNamesAllowed
         let scope = scopeAroundCursor
         let meaning: SymbolFlags = (isTypeExpected ? .none : .value) | .type | .namespace | .alias
-        let needsValue = previousToken.exists && !isValidTypeOnlyAliasUseSite(previousToken)
+        // With nothing typed yet, there is no name whose use could tell.
+        let isTyping = previousToken.exists && previousToken.kind == .identifier
+        let needsValue = isTyping ? !isValidTypeOnlyAliasUseSite(previousToken) : !isTypeExpected
         for symbol in checker.getSymbolsInScope(scope, meaning) {
             let isOwn = checker.isArgumentsSymbol(symbol) || symbol.isDeclared(in: file)
             let isTypeOnly = needsValue && !symbol.flags.has(.value) && symbol.declarationList.some(isTypeOnlyImportDeclaration)
             add(symbol, isOwn ? .normal : .global, isTypeOnly ? .typeOnlyImport : [])
         }
         if scope.kind != .sourceFile { collectMembersOfThis(scope) }
+        takesImports = true
         if isTypeExpected {
             keywords = contextToken.exists && isAssertionExpression(contextToken.parent) ? .assertion : .type
         }

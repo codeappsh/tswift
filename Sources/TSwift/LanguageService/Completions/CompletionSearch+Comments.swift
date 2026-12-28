@@ -25,7 +25,7 @@ extension CompletionSearch {
         var function = navigator.token(at: comment.end)
         while function.exists, !function.isFunctionLike, function.parent.exists, function.parent.pos == function.pos { function = function.parent }
         guard function.exists, function.isFunctionLike, function.pos <= comment.pos else { return [] }
-        let documented = file.source.string(comment.pos, position).ranges(of: "@param ").count
+        let documented = min(file.source.string(comment.pos, position).ranges(of: "@param ").count, function.parameters.nodes.count)
         return function.parameters.nodes.dropFirst(documented).compactMap { parameter in
             guard parameter.name.kind == .identifier else { return nil }
             let name = parameter.name.text.string

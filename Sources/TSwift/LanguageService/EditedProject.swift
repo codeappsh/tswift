@@ -13,6 +13,8 @@ final class EditedProject {
     /// The same for the files that came with each load.
     private var loadedMemories: [ProgramMemory] = []
 
+    private let catalog: ExportCatalog
+
     init?(_ configurationPath: String, libraryDirectory: String) {
         files = EditedFiles(DiskFileSystem())
         guard let configuration = ConfigurationReader.read(configurationPath, files) else { return nil }
@@ -24,9 +26,14 @@ final class EditedProject {
         program = loader.load(roots)
         loader.resolver = program.resolver
         loadedMemories = [program.memory]
+        catalog = ExportCatalog(files, directory: configuration.file.folder)
+        catalog.start(program, holding: loadedMemories)
     }
 
-    deinit { checker?.close() }
+    deinit {
+        catalog.stop()
+        checker?.close()
+    }
 
     func file(_ path: String) -> ProgramFile? { program.file(at: path) }
 
@@ -38,6 +45,7 @@ final class EditedProject {
         guard let old = file(path) else { return reload() }
         guard let text = text ?? files.read(path) else { return reload(without: path) }
         if text.isSame(as: old.source.source) { return }
+        catalog.fileChanged(path)
         let memory = ProgramMemory()
         let new = load(old, text, memory)
         forgetChecker()
@@ -59,6 +67,7 @@ final class EditedProject {
 
     /// Follows all references again, as files may have come or gone. Only new files are read.
     private func reload(without path: String? = nil, with file: ProgramFile? = nil) {
+        catalog.programChanged()
         forgetChecker()
         var known: PathMap<ProgramFile> = [:]
         for file in program.files + program.unusedFiles {
@@ -80,12 +89,21 @@ final class EditedProject {
 
     // MARK: Asking
 
+    func waitForImports() { catalog.wait() }
+
+    func edits(for fix: ImportFix, in file: ProgramFile) -> [TextEdit] {
+        let checker = checker ?? makeChecker()
+        return checker.run {
+            ImportEditor.edits(for: fix, navigator(for: file, checker), isVerbatim: program.options.verbatimModuleSyntax.isTrue)
+        }
+    }
+
     func completions(in file: ProgramFile, at position: Int) -> CompletionList? {
         let checker = checker ?? makeChecker()
         return checker.run {
             file.source.bindIfNeeded(checker.scanCache)
             let navigator = navigator(for: file, checker)
-            return CompletionSearch(program: program, checker: checker, navigator: navigator, position: position).run()
+            return CompletionSearch(program: program, checker: checker, navigator: navigator, position: position, catalog: catalog).run()
         }
     }
 

@@ -21,6 +21,37 @@ extension FileNavigator {
         }
     }
 
+    /// The quotes that the file uses, going by its first import.
+    var quote: UInt8 {
+        guard let first = file.imports.first(where: { $0.kind == .stringLiteral && !$0.flags.has(.reparsed) }) else {
+            return UInt8(ascii: "\"")
+        }
+        return source[start(of: first)]
+    }
+
+    // MARK: Lines
+
+    func startOfLine(at pos: Int) -> Int {
+        var start = pos
+        while start > 0, !source[start - 1].isLineBreak { start -= 1 }
+        return start
+    }
+
+    /// Before the line break.
+    func endOfLine(at pos: Int) -> Int {
+        var end = pos
+        while end < source.count, !source[end].isLineBreak { end += 1 }
+        return end
+    }
+
+    /// The blanks that the line starts with.
+    func indentation(at pos: Int) -> String {
+        let start = startOfLine(at: pos)
+        var end = start
+        while end < pos, source[end] == UInt8(ascii: " ") || source[end] == UInt8(ascii: "\t") { end += 1 }
+        return source.string(start, end)
+    }
+
     // MARK: Missing semicolons
 
     /// Whether a statement could end at `pos` although there is no semicolon.
@@ -85,5 +116,12 @@ extension Kind {
              .importEqualsDeclaration, .exportDeclaration, .namespaceExportDeclaration, .exportAssignment: .always
         default: nil
         }
+    }
+}
+
+extension Text {
+    func quoted(with quote: UInt8) -> Text {
+        let mark = Text(String(UnicodeScalar(quote)))
+        return mark + escaped(quote: quote) + mark
     }
 }

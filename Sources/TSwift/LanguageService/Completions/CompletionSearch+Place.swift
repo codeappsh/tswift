@@ -16,7 +16,7 @@ extension CompletionSearch {
                 return false
             }
         }
-        if statement.replacement != nil, completesImports {
+        if statement.replacement != nil, catalog != nil {
             importStatement = statement
             allowsNewNames = statement.allowsNewNames
         } else if statement.replacement == nil, isBlocked {

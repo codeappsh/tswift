@@ -113,10 +113,10 @@ extension SourceFile {
     }
 
     private func noteNodePrefix(_ name: Text) {
-        if usesNodePrefix == true { return }
+        if usesNodePrefix == true || isDeclarationFile { return }
         if name.hasPrefix("node:") {
-            if !ModuleNames.onlyWithNodePrefix.contains(name.string) { usesNodePrefix = true }
-        } else if usesNodePrefix == nil, ModuleNames.nodeCore.contains(name.string) {
+            if !NodeCoreModules.isOnlyPrefixed(name.string) { usesNodePrefix = true }
+        } else if usesNodePrefix == nil, NodeCoreModules.names.contains(name.string) {
             usesNodePrefix = false
         }
     }
@@ -134,9 +134,4 @@ enum ModuleNames {
         }
         return isSlash(0) || Char(first).isASCIILetter && bytes.count > 1 && bytes[1] == 0x3A && (bytes.count == 2 || isSlash(2))
     }
-
-    static let onlyWithNodePrefix: Set<String> = ["node:quic", "node:sea", "node:sqlite", "node:test", "node:test/reporters"]
-    static let nodeCore: Set<String> = [
-       
-    ]
 }

@@ -4,7 +4,9 @@ extension CompletionSearch {
         if file.scriptKind != .ts, let closing = closingTagList { return closing }
         removeUsedCases()
         if isChecked, !allowsNewNames, candidates.isEmpty, keywords == .none { return nil }
-        var (items, names) = itemsForCandidates()
+        var (items, seen) = itemsForCandidates()
+        let isComplete = addImports(to: &items, &seen)
+        var names = Set(seen.keys)
         for item in keywordItems where !names.contains(item.name) || showsAlways(item.kind) {
             names.insert(item.name)
             items.append(item.item)
@@ -16,7 +18,7 @@ extension CompletionSearch {
         }
         if !isChecked { addPlainIdentifiers(to: &items, except: names) }
         if let missingCases { items.append(missingCases) }
-        return CompletionList(items: items, word: wordAtCursor, allowsNewNames: allowsNewNames)
+        return CompletionList(items: items, word: wordAtCursor, allowsNewNames: allowsNewNames, isComplete: isComplete)
     }
 
     func keywordList() -> CompletionList {
@@ -47,11 +49,11 @@ extension CompletionSearch {
 
     // MARK: Parts of the list
 
-    private func itemsForCandidates() -> ([CompletionItem], Set<Text>) {
+    /// Also returns the names in the list, and whether they hide others of the same name.
+    private func itemsForCandidates() -> ([CompletionItem], [Text: Bool]) {
         let declaration = declarationAroundCursor
         var items: [CompletionItem] = []
         items.reserveCapacity(candidates.count + WellKnown.keywords.count)
-        /// Names in the list, and whether they hide others of the same name.
         var seen: [Text: Bool] = [:]
         seen.reserveCapacity(candidates.count)
         for candidate in candidates {
@@ -63,7 +65,7 @@ extension CompletionSearch {
             let hides = candidate.origin.isEmpty || candidate.origin == .typeOnlyImport
             seen[name.text] = hides && (candidate.symbol.parent.exists || candidate.symbol.isDeclared(in: file))
         }
-        return (items, Set(seen.keys))
+        return (items, seen)
     }
 
     private func isOnlyType(_ symbol: Symbol) -> Bool {
@@ -125,16 +127,6 @@ extension CompletionSearch {
         }
     }
 
-    /// The quotes that the file uses, going by its first import.
-    private var quote: UInt8 {
-        guard let first = navigator.file.imports.first(where: { $0.kind == .stringLiteral && !$0.flags.has(.reparsed) }) else {
-            return UInt8(ascii: "\"")
-        }
-        return file.source[navigator.start(of: first)]
-    }
-
-    func quoted(_ text: Text) -> Text {
-        let mark = Text(String(UnicodeScalar(quote)))
-        return mark + text.escaped(quote: quote) + mark
-    }
+    var quote: UInt8 { navigator.quote }
+    func quoted(_ text: Text) -> Text { text.quoted(with: quote) }
 }

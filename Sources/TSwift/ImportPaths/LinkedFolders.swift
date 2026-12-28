@@ -31,6 +31,16 @@ struct LinkedFolders: Sendable {
         }
     }
 
+    /// Whether some package leads to a file through a link.
+    func isInPackage(_ path: String) -> Bool {
+        var folder = Path.directory(of: path)
+        while folder != "/", !folder.isEmpty {
+            if links[folder]?.contains(where: Path.isInPackages) == true { return true }
+            folder = Path.directory(of: folder)
+        }
+        return false
+    }
+
     private mutating func addPackage(_ name: String, _ directory: String, _ fileSystem: any FileSystem) {
         var folder = directory
         while true {

@@ -104,6 +104,7 @@ extension CompletionSearch {
     func collectImportStatements() -> Outcome {
         guard importStatement != nil else { return .notThisPlace }
         allowsNewNames = true
+        takesImports = true
         return .found
     }
 

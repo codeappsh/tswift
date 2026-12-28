@@ -35,6 +35,7 @@ extension CompletionSearch {
         }
         guard writeAccess(candidate, name, &item) else { return nil }
         writeImport(name.text, &item)
+        if candidate.origin == .typeOnlyImport { item.fix = ImportFix(kind: .dropType, name: name.text.string, path: "") }
         if isJSXValueExpected {
             item.insertText = "{" + (item.insertText ?? item.label) + "}"
             if startedJSXValue.exists { item.replacement = navigator.start(of: startedJSXValue)..<startedJSXValue.end }

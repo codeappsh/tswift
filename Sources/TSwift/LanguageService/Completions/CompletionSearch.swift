@@ -31,8 +31,8 @@ final class CompletionSearch {
     var isJSXValueExpected = false
     /// What is typed of that value so far.
     var startedJSXValue = Node.none
-    /// Whether to suggest whole import statements where one starts. That needs the names of other modules.
-    let completesImports = false
+    /// What other modules export. Without it, only what is in the file already is suggested.
+    let catalog: ExportCatalog?
     var importStatement: ImportStatement?
     var isTypeExpected = false
 
@@ -44,8 +44,11 @@ final class CompletionSearch {
     var allowsNewNames = false
     var literals: [LiteralValue] = []
     var recommended = Symbol.none
+    /// Whether names that need an import fit here too.
+    var takesImports = false
 
-    init(program: Program, checker: Checker, navigator: FileNavigator, position: Int) {
+    init(program: Program, checker: Checker, navigator: FileNavigator, position: Int, catalog: ExportCatalog? = nil) {
+        self.catalog = catalog
         self.program = program
         self.checker = checker
         self.navigator = navigator

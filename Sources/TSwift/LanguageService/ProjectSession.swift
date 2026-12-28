@@ -37,6 +37,22 @@ public final class ProjectSession: @unchecked Sendable {
         }
     }
 
+    /// What else has to change in a file when somebody picks an item, such as an import to add. The places are those in the
+    /// text that the session has, from before the item is put in. They come in order and do not overlap.
+    public func edits(for item: CompletionItem, in path: String) -> [TextEdit] {
+        guard let fix = item.fix else { return [] }
+        return withProject { project in
+            guard let file = project.file(path) else { return [] }
+            let offsets = TextOffsets(file.source.source)
+            return project.edits(for: fix, in: file).map {
+                TextEdit(range: offsets.utf16($0.range.lowerBound)..<offsets.utf16($0.range.upperBound), text: $0.text)
+            }
+        }
+    }
+
+    /// Waits until it is known what all files and packages export. Lists made before that lack some names.
+    public func waitForImports() { withProject { $0.waitForImports() } }
+
     /// Checking can go deep, so it gets a thread with a large stack.
     private func withProject<Result>(_ body: @escaping (EditedProject) -> Result) -> Result {
         lock.lock()

@@ -14,5 +14,9 @@ enum NodeCoreModules {
         "node:quic", "node:sea", "node:sqlite", "node:test", "node:test/reporters",
     ]
 
+    /// Those that can be written with and without `node:` in front, in the short form.
+    static let names = Set(plain)
+    static func isOnlyPrefixed(_ name: String) -> Bool { prefixed.contains(name) }
+
     nonisolated(unsafe) static let all = HandleSet<Text>.shared(plain + plain.map { "node:" + $0 } + prefixed)
 }

@@ -24,6 +24,11 @@ public struct CompletionItem: Sendable {
     public var filterText: String?
     /// The bytes of the file to replace, if not just the word at the cursor.
     public var replacement: Range<Int>?
+    /// Where the name is imported from, if it is not in the file yet.
+    public var importPath: String?
+    /// Whether picking the item takes more changes than putting it in: see `ProjectSession.edits(for:in:)`.
+    public var needsEdits: Bool { fix != nil }
+    var fix: ImportFix?
 
     /// Sorting by this and then by label gives the order that other editors show.
     public var sortText: String { (isDeprecated ? "z" : "") + String(rank.rawValue) }
@@ -36,4 +41,6 @@ public struct CompletionList: Sendable {
     public var word: Range<Int>
     /// Whether something new can be typed here just as well, so that a comma or dot should not pick an item.
     public var allowsNewNames = false
+    /// False while other files and packages are still being read, so that names from there are missing. Ask again later.
+    public var isComplete = true
 }
