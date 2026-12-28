@@ -1,4 +1,4 @@
-import ChipInstructions
+import _Builtin_intrinsics.arm.neon
 
 typealias ByteBlock = SIMD16<UInt8>
 
