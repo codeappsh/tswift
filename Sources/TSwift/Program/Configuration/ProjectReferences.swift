@@ -37,15 +37,16 @@ final class ProjectReferences: Sendable {
 
 extension ProjectReferences {
     /// Nothing if the project refers to no other.
-    static func read(for configuration: Configuration, _ fileSystem: any FileSystem) -> ProjectReferences? {
+    static func read(for configuration: Configuration, _ fileSystem: any FileSystem, threads: Int = WorkerThreads.coreCount) -> ProjectReferences? {
         if configuration.references.isEmpty { return nil }
-        var reader = Reader(fileSystem: fileSystem, seen: [PathKey(configuration.file.path)])
+        var reader = Reader(fileSystem: fileSystem, threads: threads, seen: [PathKey(configuration.file.path)])
         reader.follow(configuration)
         return ProjectReferences(reader)
     }
 
     private struct Reader {
         let fileSystem: any FileSystem
+        let threads: Int
         var seen: Set<PathKey>
         var projects: [Project] = []
         var outputs: PathMap<Counterpart> = [:]
@@ -58,7 +59,7 @@ extension ProjectReferences {
             for reference in parent.references {
                 let path = reference.path.hasSuffix(".json") ? reference.path : Path.join(reference.path, "tsconfig.json")
                 guard seen.insert(PathKey(path)).inserted else { continue }
-                guard let project = ConfigurationReader.read(path, fileSystem) else {
+                guard let project = ConfigurationReader.read(path, fileSystem, threads: threads) else {
                     diagnostics.append(parent.file.diagnostic(.file_0_not_found, [reference.path], at: reference.node))
                     configurationPaths.append(path)
                     continue

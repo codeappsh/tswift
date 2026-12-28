@@ -2,6 +2,7 @@
 struct ConfigurationReader {
     private let fileSystem: any FileSystem
     private let root: ConfigurationFile
+    private let threads: Int
     private var diagnostics: [Diagnostic] = []
 
     /// A path or a pattern: as seen from the root of the disk, and as somebody wrote it.
@@ -29,13 +30,15 @@ struct ConfigurationReader {
     }
 
     /// Nothing if the file cannot be read.
-    static func read(_ path: String, _ fileSystem: any FileSystem) -> Configuration? {
+    static func read(_ path: String, _ fileSystem: any FileSystem, threads: Int = WorkerThreads.coreCount) -> Configuration? {
         guard let text = fileSystem.read(path) else { return nil }
-        var reader = ConfigurationReader(fileSystem: fileSystem, root: ConfigurationFile(text, at: path))
+        var reader = ConfigurationReader(fileSystem: fileSystem, root: ConfigurationFile(text, at: path), threads: threads)
         return reader.read()
     }
 
-    private init(fileSystem: any FileSystem, root: ConfigurationFile) { (self.fileSystem, self.root) = (fileSystem, root) }
+    private init(fileSystem: any FileSystem, root: ConfigurationFile, threads: Int) {
+        (self.fileSystem, self.root, self.threads) = (fileSystem, root, threads)
+    }
 
     private mutating func read() -> Configuration {
         let contents = contents(of: root, extendedBy: [])
@@ -197,7 +200,7 @@ struct ConfigurationReader {
         var names = (contents.files ?? []).map(\.path).filter { seen.insert($0).inserted }
         if !include.isEmpty {
             names += FileFinder(fileSystem: fileSystem, directory: root.folder, options: options, include: include.map(\.path),
-                                exclude: exclude.map(\.path)).find(except: seen)
+                                exclude: exclude.map(\.path), threads: threads).find(except: seen)
         }
         if names.isEmpty, contents.files == nil, root.member("references") == nil {
             func list(_ patterns: [Pattern]) -> String { "[" + patterns.map { "\"\($0.text)\"" }.joined(separator: ",") + "]" }

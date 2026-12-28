@@ -8,15 +8,10 @@ import Synchronization
 /// everything about what is in it is answered from memory. Changes on disk after that are not seen: use a new
 /// one for every program.
 final class DiskFileSystem: FileSystem {
-    private static let shardCount = 32
-    private let shards = (0..<shardCount).map { _ in Shard() }
+    private let folders = OnceMap<DiskFolder>()
 
     /// Settled by the first folder, as a program is seldom spread over disks of both kinds.
     private let caseSensitivity = Mutex<Bool?>(nil)
-
-    private final class Shard: Sendable {
-        let folders = Mutex<PathMap<DiskFolder>>([:])
-    }
 
     func fileExists(_ path: String) -> Bool {
         let (parent, name) = split(path)
@@ -41,6 +36,8 @@ final class DiskFileSystem: FileSystem {
 
     func realPath(_ path: String) -> String {
         let (parent, name) = split(path)
+        // Nothing has to be listed for a folder that knows where it is.
+        if let known = folders.known(path)?.realPath.withLock({ $0 }) { return known }
         let folder = folder(parent)
         guard folder.exists, let entry = folder.entry(name), entry.kind == .file || entry.kind == .folder else { return resolved(path) }
         let start = realPath(ofFolder: folder, parent)
@@ -56,27 +53,37 @@ final class DiskFileSystem: FileSystem {
 
     // MARK: Folders
 
-    private func shard(of path: String) -> Shard { shards[Int(PathKey(path).fastHash >> 40) % Self.shardCount] }
-
     /// Every folder that was asked about, unless the one above it says already that it is not there.
     var listedFolders: [(path: String, folder: DiskFolder)] {
-        shards.flatMap { $0.folders.withLock { $0.map { ($0.key.path, $0.value) } } }
-            .filter { $0.folder.exists || !isKnownToBeMissing($0.path) }
+        folders.all.map { ($0.path, $0.value) }.filter { $0.folder.exists || !isKnownToBeMissing($0.path) }
     }
 
     private func folder(_ path: String) -> DiskFolder {
-        let shard = shard(of: path)
-        if let known = shard.folders.withLock({ $0[path] }) { return known }
-        // Two threads may list the same folder, which does no harm.
-        let folder = isKnownToBeMissing(path) ? DiskFolder.missing : DiskFolder(path, isCaseSensitive: isCaseSensitive(path))
-        shard.folders.withLock { $0[path] = folder }
-        return folder
+        folders.value(for: path) {
+            isKnownToBeMissing(path) ? DiskFolder.missing : folderElsewhere(path) ?? DiskFolder(path, isCaseSensitive: isCaseSensitive(path))
+        }
     }
 
-    /// Whether the folder above was listed already, and does not have it.
+    /// The same folder by its real path, if a link leads to it. Packages are often linked from many places.
+    private func folderElsewhere(_ path: String) -> DiskFolder? {
+        let (parent, name) = split(path)
+        guard let above = folders.known(parent), above.exists, let entry = above.entry(name) else { return nil }
+        if entry.kind == .link {
+            let target = resolved(path)
+            if target == path { return nil }
+            let folder = folder(target)
+            if folder.exists { folder.realPath.withLock { $0 = target } }
+            return folder
+        }
+        guard let start = above.realPath.withLock({ $0 }), start != parent, start != "/" else { return nil }
+        return folder("\(start)/\(entry.name)")
+    }
+
+    /// Whether the closest folder above that was listed already does not have it, or what it would be in.
     private func isKnownToBeMissing(_ path: String) -> Bool {
         let (parent, name) = split(path)
-        guard let folder = shard(of: parent).folders.withLock({ $0[parent] }), let entry = folder.entry(name) else { return false }
+        guard let folder = folders.known(parent) else { return parent.utf8.count > 1 && isKnownToBeMissing(parent) }
+        guard let entry = folder.entry(name) else { return false }
         return entry.kind == .missing || entry.kind == .file
     }
 

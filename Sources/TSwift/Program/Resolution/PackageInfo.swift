@@ -82,23 +82,14 @@ extension JSONValue {
 final class PackageInfoCache: Sendable {
     private let fileSystem: any FileSystem
     /// Folders without the file are remembered too.
-    private let entries = Mutex<PathMap<PackageInfo?>>([:])
+    private let entries = OnceMap<PackageInfo?>()
 
     init(_ fileSystem: any FileSystem) { self.fileSystem = fileSystem }
 
-    func info(in directory: String) -> PackageInfo? {
-        if let known = entries.withLock({ $0[directory] }) { return known }
-        // Several threads may read the same file, but all get the same result.
-        let info = read(directory)
-        return entries.withLock { entries in
-            if let known = entries[directory] { return known }
-            entries[directory] = .some(info)
-            return info
-        }
-    }
+    func info(in directory: String) -> PackageInfo? { entries.value(for: directory) { read(directory) } }
 
     /// The folders where one was found.
-    var directories: [String] { entries.withLock { $0.compactMap { $0.value == nil ? nil : $0.key.path } } }
+    var directories: [String] { entries.all.compactMap { $0.value == nil ? nil : $0.path } }
 
     private func read(_ directory: String) -> PackageInfo? {
         let path = directory == "/" ? "/package.json" : "\(directory)/package.json"

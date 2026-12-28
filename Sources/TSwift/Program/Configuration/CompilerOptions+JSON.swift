@@ -25,27 +25,27 @@ extension CompilerOptions {
         // This undoes what another file says.
         if value.isNull { return nil }
         switch option {
-        case .flag(let path):
+        case .flag(let set):
             guard let flag = value.bool else { return problem("boolean") }
-            self[keyPath: path] = flag ? .true : .false
-        case .text(let path):
+            set(self, flag ? .true : .false)
+        case .text(let set):
             guard let text = value.string else { return problem("string") }
-            self[keyPath: path] = Text(text)
-        case .path(let path):
+            set(self, Text(text))
+        case .path(let set):
             guard let text = value.string else { return problem("string") }
-            self[keyPath: path] = setting.path(text)
-        case .number(let path):
+            set(self, setting.path(text))
+        case .number(let set):
             guard case .number(let number) = value else { return problem("number") }
-            self[keyPath: path] = Int(number)
-        case .list(let path):
+            set(self, Int(number))
+        case .list(let set):
             guard let items = value.array else { return problem("Array") }
             // Empty texts only mean something for suffixes.
             let texts = items.compactMap(\.string).filter { !$0.isEmpty || member.name == "moduleSuffixes" }.map { Text($0) }
-            self[keyPath: path] = memory.use { Slice(texts) }
+            set(self, memory.use { Slice(texts) })
             if member.name == "lib" { return setLibraries(setting) }
-        case .paths(let path):
+        case .paths(let set):
             guard let items = value.array else { return problem("Array") }
-            self[keyPath: path] = memory.use { Slice(items.compactMap(\.string).map(setting.path)) }
+            set(self, memory.use { Slice(items.compactMap(\.string).map(setting.path)) })
         case .mapping:
             guard let members = value.members else { return problem("object") }
             paths = PathMapping(entries: members.compactMap { entry in

@@ -81,6 +81,7 @@ final class DiskFolder: Sendable {
         for entry in names {
             // Only links have to be followed to know what is there.
             let isFolder = entry.kind == .folder || entry.kind == .link && isFolder(entry.name)
+            if isFolder, entry.kind == .link { entries.links.insert(entry.name) }
             if isFolder { entries.folders.append(entry.name) } else { entries.files.append(entry.name) }
         }
         entries.files.sort()

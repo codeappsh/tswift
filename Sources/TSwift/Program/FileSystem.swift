@@ -20,6 +20,8 @@ extension FileSystem {
 struct FolderEntries: Sendable {
     var files: [String] = []
     var folders: [String] = []
+    /// Those of the folders that are links to one elsewhere.
+    var links: Set<String> = []
 }
 
 /// Files that exist in memory only, in front of the files of another file system.
@@ -81,6 +83,7 @@ final class MemoryFileSystem: FileSystem {
         let linkedFolders = linked.filter { directoryExists(start + $0) }
         let linkedFiles = linked.filter { fileExists(start + $0) }
         return FolderEntries(files: Set(inside(files.keys) + linkedFiles + others.files).sorted(),
-                             folders: (folders[path] ?? []).union(linkedFolders + others.folders).sorted())
+                             folders: (folders[path] ?? []).union(linkedFolders + others.folders).sorted(),
+                             links: others.links.union(linkedFolders))
     }
 }
