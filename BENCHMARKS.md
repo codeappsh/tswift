@@ -8,10 +8,11 @@ on most with one thread, and behind `tsrs --fast` on most. It needs more memory 
 
 ## Conditions
 
-- 2026-12-28, MacBook with Apple M5 (4 fast and 6 slow cores) and 32 GB, macOS 27.0.1, on power, nothing else of note running.
-- tswift at commit `01da21f`, built with Swift 6.4.4 in release mode. `tsc` 7.1.2 and `tsrs` 7.1.0, both from npm.
+- 28 December 2026, MacBook with Apple M5 (4 fast and 6 slow cores) and 32 GB, macOS 27.0.1, on power, nothing else of note running.
+- tswift at commit `4b4a94e`, built with Swift 6.4.4 in release mode. `tsc` 7.1.2 and `tsrs` 7.1.0, both from npm.
 - Time is that of the whole process, as a median of 5 runs. The tools take turns. Memory is the peak footprint that macOS reports, also a median.
-- The runs on all threads and those on one thread were two sessions, an hour apart. A session that other programs disturbed was left out.
+- The runs on all threads and those on one thread were two sessions, an hour apart. On all threads, each run was followed by a pause of
+  twice its length: without that the chip gets warm and slows down all three tools by up to 40%. A session where that happened was left out.
 - Files were read before, so they come from memory and not from the disk.
 - `tsrs --fast` turns on modes that, in its own words, "may differ from pinned TypeScript behavior".
 - tswift's compiler was tuned with recordings of some projects, but the first five projects here are not among them.
@@ -22,61 +23,61 @@ Nothing is kept from an earlier run. Milliseconds:
 
 | Project | tsc | tsrs | tsrs `--fast` | tswift |
 | --- | ---: | ---: | ---: | ---: |
-| Effect | 2,817 | 1,333 | 801 | **747** |
-| Angular | 999 | 403 | **280** | 350 |
-| Solid | 1,796 | 532 | 472 | **445** |
-| Svelte | 263 | 134 | **115** | 159 |
-| Playwright | 414 | 176 | **136** | **136** |
-| T3 Code, server | 7,271 | 2,804 | **2,128** | 2,230 |
-| T3 Code, web | 4,346 | 1,753 | 1,881 | **1,713** |
-| shadcn/ui, v4 site | 2,259 | 978 | **709** | 774 |
-| Cal.com, web | 2,199 | 891 | **772** | 868 |
-| Next.js, next | 1,328 | 591 | **295** | 475 |
-| Drizzle ORM | 713 | 260 | **193** | 242 |
-| Prisma, CLI | 374 | 148 | **112** | 135 |
-| Zod | 709 | 260 | **159** | 181 |
-| Excalidraw ¹ | 136 | **64** | 67 | 80 |
-| Vite | 212 | 83 | 73 | **68** |
-| Vue core | 552 | 188 | **168** | 193 |
-| Hono | 147 | 67 | 58 | **52** |
-| NestJS | 739 | 312 | **220** | 312 |
-| tRPC, server | 159 | **70** | 73 | 76 |
-| TanStack Query, React | 239 | 107 | **94** | 108 |
-| TanStack Router, React | 249 | 99 | **80** | 102 |
-| TanStack Start, React | 57 | **31** | 32 | 37 |
+| Effect | 2,895 | 1,278 | 818 | **742** |
+| Angular | 926 | 372 | **281** | 344 |
+| Solid | 1,653 | 484 | 450 | **427** |
+| Svelte | 255 | 137 | **124** | 169 |
+| Playwright | 384 | 165 | 144 | **139** |
+| T3 Code, server | 5,924 | 2,208 | **1,634** | 1,763 |
+| T3 Code, web | 3,327 | 1,210 | 1,222 | **1,165** |
+| shadcn/ui, v4 site | 1,493 | 632 | **477** | 500 |
+| Cal.com, web | 1,492 | 605 | **542** | 593 |
+| Next.js, next | 990 | 409 | **240** | 343 |
+| Drizzle ORM | 495 | 194 | **151** | 187 |
+| Prisma, CLI | 256 | 111 | **96** | 107 |
+| Zod | 507 | 181 | **130** | 143 |
+| Excalidraw ¹ | 106 | **55** | 60 | 72 |
+| Vite | 172 | 73 | 68 | **63** |
+| Vue core | 483 | 192 | **165** | 192 |
+| Hono | 120 | 59 | **48** | 50 |
+| NestJS | 498 | 213 | **166** | 233 |
+| tRPC, server | 127 | **61** | 62 | 67 |
+| TanStack Query, React | 180 | 83 | **78** | 90 |
+| TanStack Router, React | 184 | 78 | **73** | 86 |
+| TanStack Start, React | 53 | **29** | **29** | 37 |
 
 | Compared with | Speed of tswift | Faster | Same (within 3%) | Slower | Memory of tswift |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| tsc | 2.71× | 21 | 0 | 0 | 0.55× |
-| tsrs | 1.12× | 12 | 6 | 3 | 1.21× |
-| tsrs --fast | 0.89× | 5 | 1 | 15 | 1.11× |
+| tsc | 2.55× | 21 | 0 | 0 | 0.52× |
+| tsrs | 1.07× | 13 | 2 | 6 | 1.14× |
+| tsrs --fast | 0.90× | 5 | 0 | 16 | 1.05× |
 
 Averages are geometric and leave out ¹. Peak memory in MB:
 
 | Project | tsc | tsrs | tsrs `--fast` | tswift |
 | --- | ---: | ---: | ---: | ---: |
-| Effect | 3,986 | 1,098 | **1,017** | 1,319 |
-| Angular | 1,174 | **480** | 508 | 659 |
-| Solid | 1,125 | **408** | 450 | 624 |
-| Svelte | 269 | **140** | 153 | 160 |
-| Playwright | 593 | **292** | 343 | 315 |
-| T3 Code, server | 5,289 | **2,184** | 2,533 | 2,507 |
-| T3 Code, web | 2,936 | **1,272** | 1,848 | 1,935 |
-| shadcn/ui, v4 site | 1,587 | **796** | 908 | 944 |
-| Cal.com, web | 1,836 | **891** | 1,136 | 1,178 |
-| Next.js, next | 1,080 | **492** | 521 | 564 |
-| Drizzle ORM | 723 | **337** | 380 | 407 |
-| Prisma, CLI | 368 | **165** | 185 | 211 |
-| Zod | 687 | **269** | 347 | 395 |
-| Excalidraw ¹ | 263 | 141 | 143 | **121** |
-| Vite | 233 | 110 | 119 | **102** |
-| Vue core | 513 | **219** | 247 | 285 |
-| Hono | 170 | **90** | 93 | 100 |
-| NestJS | 741 | 357 | **352** | 511 |
-| tRPC, server | 210 | 103 | **96** | 112 |
-| TanStack Query, React | 281 | 137 | **127** | 162 |
-| TanStack Router, React | 278 | 145 | **139** | 162 |
-| TanStack Start, React | 122 | 71 | 64 | **61** |
+| Effect | 3,673 | 1,099 | **1,017** | 1,273 |
+| Angular | 1,173 | **481** | 509 | 631 |
+| Solid | 1,125 | **407** | 452 | 591 |
+| Svelte | 269 | **140** | 153 | 151 |
+| Playwright | 614 | **292** | 349 | 298 |
+| T3 Code, server | 5,295 | **2,175** | 2,536 | 2,398 |
+| T3 Code, web | 2,938 | **1,272** | 1,851 | 1,816 |
+| shadcn/ui, v4 site | 1,547 | **798** | 905 | 844 |
+| Cal.com, web | 1,853 | **893** | 1,137 | 1,070 |
+| Next.js, next | 1,056 | **490** | 522 | 533 |
+| Drizzle ORM | 717 | **336** | 378 | 391 |
+| Prisma, CLI | 368 | **165** | 185 | 197 |
+| Zod | 681 | **268** | 348 | 366 |
+| Excalidraw ¹ | 258 | 141 | 143 | **116** |
+| Vite | 233 | 109 | 119 | **95** |
+| Vue core | 499 | **220** | 248 | 270 |
+| Hono | 169 | 90 | **86** | 97 |
+| NestJS | 711 | 358 | **352** | 477 |
+| tRPC, server | 198 | 103 | **96** | 107 |
+| TanStack Query, React | 281 | 137 | **127** | 150 |
+| TanStack Router, React | 295 | 145 | **139** | 153 |
+| TanStack Start, React | 122 | 71 | 64 | **60** |
 
 ## The same check again, nothing changed
 
@@ -85,28 +86,28 @@ what it found before. This says nothing about a check after an edit. Millisecond
 
 | Project | tsc | tsrs | tswift |
 | --- | ---: | ---: | ---: |
-| Effect | 475 | 215 | **10** |
-| Angular | 330 | 130 | **10** |
-| Solid | 245 | 85 | **9** |
-| Svelte | 149 | 89 | **9** |
-| Playwright | 122 | 50 | **7** |
-| T3 Code, server | 541 | 200 | **14** |
-| T3 Code, web | 607 | 238 | **19** |
-| shadcn/ui, v4 site | 808 | 334 | **23** |
-| Cal.com, web | 711 | 287 | **20** |
-| Next.js, next | 265 | 125 | **12** |
-| Drizzle ORM | 139 | 61 | **10** |
-| Prisma, CLI | 133 | 49 | **9** |
-| Zod | 85 | 36 | **8** |
-| Excalidraw ¹ | 183 | 83 | **52** |
-| Vite | 47 | 31 | **7** |
-| Vue core | 98 | 35 | **6** |
-| Hono | 47 | 26 | **6** |
-| NestJS | 196 | 93 | **11** |
-| tRPC, server | 91 | 41 | **8** |
-| TanStack Query, React | 97 | 43 | **9** |
-| TanStack Router, React | 127 | 52 | **10** |
-| TanStack Start, React | 78 | 35 | **8** |
+| Effect | 638 | 274 | **20** |
+| Angular | 352 | 147 | **22** |
+| Solid | 261 | 106 | **21** |
+| Svelte | 210 | 110 | **21** |
+| Playwright | 142 | 67 | **15** |
+| T3 Code, server | 485 | 180 | **24** |
+| T3 Code, web | 482 | 203 | **29** |
+| shadcn/ui, v4 site | 602 | 267 | **36** |
+| Cal.com, web | 546 | 241 | **32** |
+| Next.js, next | 233 | 118 | **21** |
+| Drizzle ORM | 126 | 69 | **15** |
+| Prisma, CLI | 122 | 56 | **15** |
+| Zod | 81 | 47 | **13** |
+| Excalidraw ¹ | 156 | 81 | **61** |
+| Vite | 49 | 35 | **10** |
+| Vue core | 105 | 54 | **14** |
+| Hono | 51 | 32 | **9** |
+| NestJS | 175 | 91 | **17** |
+| tRPC, server | 83 | 50 | **14** |
+| TanStack Query, React | 91 | 52 | **14** |
+| TanStack Router, React | 114 | 60 | **17** |
+| TanStack Start, React | 72 | 38 | **11** |
 
 ## First check, one thread
 
@@ -114,61 +115,74 @@ Milliseconds:
 
 | Project | tsc | tsrs | tsrs `--fast` | tswift |
 | --- | ---: | ---: | ---: | ---: |
-| Effect | 6,159 | 2,868 | 2,874 | **2,324** |
-| Angular | 2,578 | 1,218 | **1,163** | 1,233 |
-| Solid | 4,122 | 1,269 | **1,169** | 1,212 |
-| Svelte | 568 | 311 | **309** | 338 |
-| Playwright | 926 | **431** | 435 | **431** |
-| T3 Code, server | 10,135 | 4,258 | **4,054** | 4,230 |
-| T3 Code, web | 6,421 | 2,823 | **2,813** | 3,041 |
-| shadcn/ui, v4 site | 3,856 | 1,744 | 1,683 | **1,561** |
-| Cal.com, web | 3,157 | 1,428 | **1,395** | 1,477 |
-| Next.js, next | 2,085 | 946 | **932** | 995 |
-| Drizzle ORM | 705 | **324** | 326 | 341 |
-| Prisma, CLI | 566 | 261 | **259** | 280 |
-| Zod | 1,025 | **389** | **389** | 419 |
-| Excalidraw ¹ | 278 | **160** | 161 | 171 |
-| Vite | 365 | **148** | 150 | 156 |
-| Vue core | 1,160 | 484 | **448** | 647 |
-| Hono | 184 | **91** | **91** | 100 |
-| NestJS | 962 | 440 | **435** | 466 |
-| tRPC, server | 272 | **139** | 144 | 153 |
-| TanStack Query, React | 381 | 176 | **175** | 189 |
-| TanStack Router, React | 425 | 198 | **190** | 212 |
-| TanStack Start, React | 127 | **66** | **66** | **66** |
+| Effect | 6,230 | 2,837 | 2,789 | **2,327** |
+| Angular | 2,458 | 1,121 | **1,116** | 1,122 |
+| Solid | 3,989 | 1,222 | 1,210 | **1,167** |
+| Svelte | 564 | 304 | **297** | 337 |
+| Playwright | 846 | 403 | 404 | **401** |
+| T3 Code, server | 9,168 | 4,062 | **3,936** | 4,302 |
+| T3 Code, web | 5,798 | 2,656 | 2,626 | **2,537** |
+| shadcn/ui, v4 site | 3,523 | 1,573 | 1,540 | **1,457** |
+| Cal.com, web | 3,090 | 1,473 | **1,430** | 1,485 |
+| Next.js, next | 2,092 | 941 | **923** | 985 |
+| Drizzle ORM | 717 | **331** | 337 | 355 |
+| Prisma, CLI | 580 | 268 | **259** | 277 |
+| Zod | 1,047 | 398 | **383** | 407 |
+| Excalidraw ¹ | 283 | 159 | **157** | 166 |
+| Vite | 378 | 155 | **151** | 164 |
+| Vue core | 1,179 | 481 | **447** | 641 |
+| Hono | 181 | **92** | **92** | 101 |
+| NestJS | 935 | 449 | **442** | 500 |
+| tRPC, server | 267 | **136** | 139 | 150 |
+| TanStack Query, React | 386 | 180 | **178** | 199 |
+| TanStack Router, React | 418 | **193** | 194 | 216 |
+| TanStack Start, React | 132 | **70** | **70** | 72 |
 
 | Compared with | Speed of tswift | Faster | Same (within 3%) | Slower | Memory of tswift |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| tsc | 2.14× | 21 | 0 | 0 | 0.52× |
-| tsrs | 0.96× | 3 | 4 | 14 | 1.18× |
-| tsrs --fast | 0.95× | 2 | 2 | 17 | 1.27× |
+| tsc | 2.12× | 21 | 0 | 0 | 0.50× |
+| tsrs | 0.96× | 4 | 4 | 13 | 1.12× |
+| tsrs --fast | 0.95× | 4 | 2 | 15 | 1.20× |
 
 Peak memory in MB:
 
 | Project | tsc | tsrs | tsrs `--fast` | tswift |
 | --- | ---: | ---: | ---: | ---: |
-| Effect | 3,359 | 996 | **824** | 1,207 |
-| Angular | 1,026 | 414 | **409** | 555 |
-| Solid | 992 | 320 | **298** | 522 |
-| Svelte | 219 | 107 | **100** | 121 |
-| Playwright | 459 | 219 | **210** | 237 |
-| T3 Code, server | 3,199 | 1,269 | **1,198** | 1,687 |
-| T3 Code, web | 1,935 | 848 | **817** | 1,057 |
-| shadcn/ui, v4 site | 1,287 | 648 | **618** | 708 |
-| Cal.com, web | 1,263 | 611 | **550** | 694 |
-| Next.js, next | 885 | 397 | **393** | 472 |
-| Drizzle ORM | 384 | 187 | **178** | 204 |
-| Prisma, CLI | 304 | 131 | **123** | 154 |
-| Zod | 538 | 198 | **192** | 284 |
-| Excalidraw ¹ | 238 | 132 | 124 | **120** |
-| Vite | 228 | **97** | **97** | 122 |
-| Vue core | 450 | 181 | **173** | 234 |
-| Hono | 125 | 60 | **56** | 69 |
-| NestJS | 492 | 243 | **235** | 264 |
-| tRPC, server | 169 | 81 | **73** | 88 |
-| TanStack Query, React | 239 | 108 | **97** | 124 |
-| TanStack Router, React | 249 | 123 | **109** | 127 |
-| TanStack Start, React | 113 | 63 | **51** | 54 |
+| Effect | 3,393 | 996 | **823** | 1,176 |
+| Angular | 1,088 | 414 | **409** | 532 |
+| Solid | 978 | 320 | **298** | 495 |
+| Svelte | 212 | 107 | **100** | 116 |
+| Playwright | 463 | 219 | **210** | 226 |
+| T3 Code, server | 3,007 | 1,268 | **1,197** | 1,608 |
+| T3 Code, web | 1,915 | 848 | **816** | 986 |
+| shadcn/ui, v4 site | 1,287 | 648 | **618** | 633 |
+| Cal.com, web | 1,270 | 611 | **549** | 644 |
+| Next.js, next | 844 | 397 | **392** | 452 |
+| Drizzle ORM | 385 | 187 | **178** | 194 |
+| Prisma, CLI | 302 | 131 | **123** | 145 |
+| Zod | 533 | 198 | **192** | 264 |
+| Excalidraw ¹ | 238 | 132 | 124 | **115** |
+| Vite | 224 | **97** | **97** | 114 |
+| Vue core | 457 | 181 | **173** | 223 |
+| Hono | 126 | 60 | **56** | 67 |
+| NestJS | 488 | 243 | **235** | 252 |
+| tRPC, server | 165 | 81 | **73** | 84 |
+| TanStack Query, React | 236 | 108 | **97** | 118 |
+| TanStack Router, React | 249 | 123 | **109** | 122 |
+| TanStack Start, React | 114 | 63 | **51** | 53 |
+
+## What changed since the first measurement
+
+An earlier version of this file measured commit `01da21f` the same day, without those pauses. Its times cannot be compared with those above,
+so both builds were run in turn on ten of the projects: the speed is the same (0.1% apart on average). Memory of tswift, compared with that build,
+over the 21 projects:
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Compared with itself, all threads | 1.00× | 0.94× |
+| Compared with itself, one thread | 1.00× | 0.95× |
+| Compared with `tsrs`, all threads | 1.21× | 1.14× |
+| Compared with `tsrs`, one thread | 1.18× | 1.12× |
 
 ## Projects
 
