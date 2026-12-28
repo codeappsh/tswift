@@ -14,7 +14,9 @@ extension Checker {
             return
         }
         guard let notFound else { return }
-        if let problem, let resolved {
+        if let resolved, resolved.isResolved, let output = program.references?.output(of: resolved.fileName.string) {
+            error(errorNode, .output_file_0_has_not_been_built_from_source_file_1, [.string(Text(output)), .string(resolved.fileName)])
+        } else if let problem, let resolved {
             error(errorNode, problem, [.string(name), .string(resolved.fileName)])
         } else if !compilerOptions.getResolveJsonModule(), name.hasExtension(FileExtension.json) {
             error(errorNode, .cannot_find_module_0_Consider_using_resolveJsonModule_to_import_module_with_json_extension, [.string(name)])

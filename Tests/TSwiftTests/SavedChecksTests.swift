@@ -92,3 +92,19 @@ private func makeProject() throws -> SavedProject {
     try project.write("source/alone.ts", "export const alone: string = 3;")
     try project.expect(checked: 1, "the mistake is gone")
 }
+
+@Test func otherProjectsCount() throws {
+    let project = try SavedProject()
+    let settings = #""lib": ["es5"], "types": [], "module": "esnext", "moduleResolution": "bundler", "strict": true"#
+    try project.write("tsconfig.json", #"{"compilerOptions": {\#(settings)}, "include": ["source"], "references": [{"path": "core"}]}"#)
+    try project.write("core/tsconfig.json", #"{"compilerOptions": {\#(settings), "composite": true}, "files": ["size.ts"]}"#)
+    try project.write("core/size.ts", "export const size = 1;")
+    try project.write("source/main.ts", "import { size } from '../core/size';\nexport const text: string = size;")
+    #expect(try project.check().errors.contains("TS6305"))
+    try project.write("core/size.d.ts", "export declare const size: number;")
+    try project.expect(checked: 2, "the other project was built")
+    #expect(try project.check().errors.contains("TS2322"))
+    try project.write("core/tsconfig.json", #"{"compilerOptions": {\#(settings)}, "files": ["size.ts"]}"#)
+    #expect(try project.check().errors.contains("TS6306"))
+    #expect(try project.check("--no-cache").errors.contains("TS6306"))
+}

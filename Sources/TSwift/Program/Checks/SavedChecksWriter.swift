@@ -53,6 +53,7 @@ struct SavedChecksWriter {
     private var conditions: [SavedCondition] {
         var conditions = (program.files + program.unusedFiles).map { SavedCondition(.file, $0.path) }
         conditions += (program.options.configuration?.allPaths ?? []).map { SavedCondition(.file, $0) }
+        conditions += pathsOfOtherProjects.map { SavedCondition(.file, $0) }
         let above = foldersAbove
         for (path, folder) in fileSystem.listedFolders where !above.contains(path) {
             conditions.append(SavedCondition(.folder, path, contents: folder.contentsHash(in: path)))
@@ -69,6 +70,13 @@ struct SavedChecksWriter {
             conditions += saved.conditions.all.filter { known.insert(PathKey($0.path)).inserted }
         }
         return conditions
+    }
+
+    /// How the projects that this one refers to are configured, and what still has to be built from them.
+    private var pathsOfOtherProjects: [String] {
+        guard let references = program.references else { return [] }
+        let modules = Set(program.files.lazy.filter { !$0.isPartOfPackage }.flatMap { $0.modules.values.map(\.fileName.string) })
+        return references.configurationPaths + modules.compactMap(references.output).filter { program.file(at: $0) == nil }
     }
 
     /// The folders above all files of the project. Things come and go there that have nothing to do with it, and only

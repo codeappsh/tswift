@@ -59,6 +59,7 @@ package struct ProjectTool {
             options: options, fileSystem: fileSystem, directory: configuration.file.folder,
             libraryDirectory: libraryDirectory, threads: threads)
         loader.saved = saved
+        loader.references = ProjectReferences.read(for: configuration, fileSystem)
         loader.isForSaving = savedPrograms != nil && saved == nil
         let program = loader.load(configuration.fileNames)
         clock.finish("load")
@@ -86,9 +87,10 @@ package struct ProjectTool {
     package func files() -> [String] {
         let fileSystem = DiskFileSystem()
         guard let configuration = ConfigurationReader.read(path, fileSystem) else { return [] }
-        let loader = ProgramLoader(
+        var loader = ProgramLoader(
             options: configuration.options, fileSystem: fileSystem, directory: configuration.file.folder,
             libraryDirectory: libraryDirectory, threads: threads)
+        loader.references = ProjectReferences.read(for: configuration, fileSystem)
         return loader.load(configuration.fileNames).files.map(\.path)
     }
 

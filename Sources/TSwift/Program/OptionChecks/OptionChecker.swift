@@ -47,14 +47,9 @@ struct OptionChecker {
 
     /// Reports a problem with a file where the program first refers to it.
     mutating func report(_ message: Message, _ arguments: [String], about file: ProgramFile) {
-        let diagnostic = Diagnostic(message, TextRange(0, 0), arguments)
-        guard let importer = file.importer, let place = importer.place(of: file) else {
-            diagnostics.append(diagnostic)
-            return
+        if file.importer?.report(message, arguments, whereItRefersTo: file.path) != true {
+            diagnostics.append(Diagnostic(message, TextRange(0, 0), arguments))
         }
-        diagnostic.range = place
-        diagnostic.file = importer.source.node.asSourceFile
-        importer.diagnostics.append(diagnostic)
     }
 
     /// Reports a problem between options, which the message names.

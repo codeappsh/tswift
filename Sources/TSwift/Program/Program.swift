@@ -17,16 +17,18 @@ final class Program: @unchecked Sendable {
     /// Where packages come from, if an earlier run left them.
     var savedPackages: SavedProgram?
     let resolver: ModuleResolver
+    let references: ProjectReferences?
     private let links = Mutex<LinkedFolders?>(nil)
     /// Holds the nodes that no file has, and the list of files.
     let memory: ProgramMemory
 
     init(options: CompilerOptions, files: [ProgramFile], copies: PathMap<ProgramFile>, diagnostics: [Diagnostic],
-         resolver: ModuleResolver, memory: ProgramMemory) {
+         resolver: ModuleResolver, memory: ProgramMemory, references: ProjectReferences? = nil) {
         self.options = options
         self.files = files
         self.diagnostics = diagnostics
         self.resolver = resolver
+        self.references = references
         self.memory = memory
         self.copies = copies
         let nodes = files.map { $0.source.node.asSourceFile }
@@ -49,8 +51,12 @@ final class Program: @unchecked Sendable {
 
     func isSourceFileDefaultLibrary(_ file: SourceFileNode) -> Bool { self[file].isLibrary }
     func file(at path: String) -> ProgramFile? { byName[Text(path)].map { self[$0] } }
-    func fileExists(_ name: Text) -> Bool { byName[name] != nil }
-    func getSourceFileForResolvedModule(_ module: ResolvedModule?) -> SourceFileNode { module.flatMap { byName[$0.fileName] } ?? .none }
+    func fileExists(_ name: Text) -> Bool { byName[name] != nil || resolver.fileSystem.fileExists(name.string) }
+    func getSourceFileForResolvedModule(_ module: ResolvedModule?) -> SourceFileNode {
+        guard let module else { return .none }
+        if let output = references?.output(of: module.fileName.string) { return byName[Text(output)] ?? .none }
+        return byName[module.fileName] ?? .none
+    }
 
     func getResolvedModule(_ file: SourceFileNode, _ name: Text, _ mode: ModuleKind) -> ResolvedModule? {
         self[file].module(for: ProgramFile.ResolutionKey(name: name, mode: mode))
@@ -74,7 +80,10 @@ final class Program: @unchecked Sendable {
 
     // MARK: Module formats
 
-    private func format(_ file: SourceFileNode) -> ModuleFormat { self[file].format(options) }
+    private func format(_ file: SourceFileNode) -> ModuleFormat { self[file].format(options(for: self[file])) }
+
+    /// What was built from another project follows the options of that one.
+    private func options(for file: ProgramFile) -> CompilerOptions { references?.origin(of: file.path)?.project.options ?? options }
 
     func getEmitModuleFormatOfFile(_ file: SourceFileNode) -> ModuleKind { format(file).emitted }
     func getImpliedNodeFormatForEmit(_ file: SourceFileNode) -> ModuleKind { format(file).impliedForEmit }

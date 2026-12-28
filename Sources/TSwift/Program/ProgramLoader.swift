@@ -11,6 +11,8 @@ struct ProgramLoader {
     var threads = WorkerThreads.coreCount
     /// Library files that several programs share.
     var libraryCache: LibraryCache?
+    /// Projects whose files are not loaded, but what was built from them.
+    var references: ProjectReferences?
     /// Packages and libraries from an earlier run.
     var saved: SavedProgram?
     /// Whether the program is to be saved. It then also keeps files that no other ends up using.
@@ -30,12 +32,15 @@ struct ProgramLoader {
         diagnostics += types.diagnostics
         job.add(&roots)
         WorkerThreads.run(threads) { _ in job.run() }
-        var order = FileOrder(files: job.files, saved: saved, mergesPackages: options.deduplicatePackages != .false)
+        var order = FileOrder(files: job.files, saved: saved, mergesPackages: options.deduplicatePackages != .false,
+                              checksCasing: options.forceConsistentCasingInFileNames != .false)
         order.follow(roots)
         diagnostics += job.problems.map { Diagnostic($0.message, TextRange(0, 0), $0.arguments) }
+        diagnostics += order.casingDiagnostics
         diagnostics += OptionChecker.check(options, order.files, roots: paths, directory: directory)
+        diagnostics += references?.diagnostics ?? []
         let program = Program(options: options, files: order.files, copies: order.copies, diagnostics: diagnostics,
-                              resolver: resolver, memory: memory)
+                              resolver: resolver, memory: memory, references: references)
         program.savedPackages = saved
         if isForSaving { program.unusedFiles = order.unusedFiles }
         return program

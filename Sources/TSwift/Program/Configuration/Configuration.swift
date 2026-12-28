@@ -3,6 +3,8 @@ struct Configuration {
     struct Reference {
         let path: String
         let isCircular: Bool
+        /// Where it is in the file.
+        let node: Node
     }
 
     let file: ConfigurationFile

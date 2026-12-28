@@ -8,6 +8,7 @@ let waitsForSave = arguments.contains("--wait")
 arguments.removeAll { $0 == "--wait" }
 let usage = """
 usage: tswift check <project> <libraries> [threads]   check a project, given the folder of the standard library
+                                                 it ends with 2 if there are errors, like tsc
                                                  packages and results are kept in ~/Library/Caches/tswift to be
                                                  faster next time, unless --no-cache or TSWIFT_NO_CACHE is given
                                                  with --wait, it only ends when they are written
@@ -60,6 +61,7 @@ case ("check", 3), ("check", 4):
     fflush(stdout)
     fputs(report.times + "\n", stderr)
     report.save(waits: waitsForSave)
+    if !report.errors.isEmpty { exit(2) }
 case ("files", 3): ProjectTool(path: arguments[1], threads: 0, libraryDirectory: arguments[2]).files().forEach { print($0) }
 case ("complete", 3):
     guard let tool = CompletionTool(path: arguments[1], libraryDirectory: arguments[2]) else {

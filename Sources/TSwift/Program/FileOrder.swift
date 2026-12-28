@@ -14,15 +14,17 @@ struct FileOrder {
     private var libraries: [(priority: Int, file: ProgramFile)] = []
     private var others: [ProgramFile] = []
     private var isUsed: [Bool]
+    private var casings: FileCasings
     private(set) var copies: PathMap<ProgramFile> = [:]
 
     /// - Parameter files: By their numbers, with nothing for saved files and those that are not there.
-    init(files: [ProgramFile?], saved: SavedProgram?, mergesPackages: Bool) {
+    init(files: [ProgramFile?], saved: SavedProgram?, mergesPackages: Bool, checksCasing: Bool) {
         (loaded, self.saved) = (files, saved)
         let loose = saved?.looseReferences ?? []
         looseLibraries = loose.map(\.library)
         isSeen = Array(repeating: false, count: files.count)
         isUsed = isSeen
+        casings = FileCasings(reports: checksCasing)
         guard mergesPackages else { return }
         packages = Array(repeating: nil, count: files.count)
         for (index, reference) in loose.enumerated() { note(reference.package, savedCount + index) }
@@ -39,6 +41,8 @@ struct FileOrder {
 
     // Swift's sort keeps the order of equals.
     var files: [ProgramFile] { libraries.sorted { $0.priority < $1.priority }.map(\.file) + others }
+
+    var casingDiagnostics: [Diagnostic] { casings.diagnostics }
 
     var unusedFiles: [ProgramFile] { loaded.indices.compactMap { isUsed[$0] ? nil : loaded[$0] } }
 
@@ -60,7 +64,10 @@ struct FileOrder {
 
     private mutating func visit(_ number: Int, _ library: String?, from importer: ProgramFile?) {
         if let importer, let file = loaded[number], file.importer == nil { file.importer = importer }
-        if isSeen[number] { return }
+        if isSeen[number] {
+            casings.reportCopy(number, from: importer)
+            return
+        }
         isSeen[number] = true
         let savedFile = number < savedCount ? saved?.file(number) : nil
         guard savedFile != nil || loaded[number] != nil else { return }
@@ -70,6 +77,11 @@ struct FileOrder {
             return
         }
         let file = savedFile.map(ProgramFile.init) ?? loaded[number].unsafelyUnwrapped
+        if let first = casings.first(for: file, number) {
+            copies[file.path] = first
+            casings.reportCopy(number, from: importer)
+            return
+        }
         isUsed[number] = true
         if let package { entries[package] = file }
         if let savedFile {

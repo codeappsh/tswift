@@ -84,6 +84,7 @@ final class LoadingJob: @unchecked Sendable {
     /// Adds files that are loaded already to `known`. The rest has to be read.
     private func number(_ references: inout [ProgramFile.Reference], _ known: inout [ProgramFile]) {
         for index in references.indices {
+            if let output = loader.references?.output(of: references[index].path) { references[index].redirect(to: output) }
             let next = files.count
             let number = numbers[references[index].key, default: next]
             references[index].number = number

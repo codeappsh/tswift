@@ -7,7 +7,7 @@ final class ProgramFile {
 
     /// Another file this one brings in.
     struct Reference {
-        let key: PathKey
+        private(set) var key: PathKey
         /// Which of the files of the program it is. Set when the loader gets to know of it.
         var number = -1
         /// The name of the library file, if it is one.
@@ -26,6 +26,9 @@ final class ProgramFile {
             (key, self.library, self.isReplaced) = (PathKey(path), library, isReplaced)
             (self.package, self.isExternal) = (package, isExternal)
         }
+
+        /// Another file stands for this one.
+        mutating func redirect(to path: String) { key = PathKey(path) }
     }
 
     let source: SourceFile

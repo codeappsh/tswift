@@ -4,17 +4,25 @@ struct ReferenceFinder {
     let loader: ProgramLoader
     let resolver: ModuleResolver
     let memory: ProgramMemory
+    private let options: CompilerOptions
+    /// Where to look for modules from. For what was built from another project, that is where its source is.
+    private let path: String
 
     private var source: SourceFile { file.source }
-    private var path: String { source.options.fileName }
-    private var options: CompilerOptions { loader.options }
+
+    init(file: ProgramFile, loader: ProgramLoader, resolver: ModuleResolver, memory: ProgramMemory) {
+        let origin = loader.references?.origin(of: file.path)
+        (self.file, self.loader, self.memory) = (file, loader, memory)
+        (self.resolver, options) = (origin?.project.resolver ?? resolver, origin?.project.options ?? loader.options)
+        path = origin?.source ?? file.path
+    }
 
     mutating func find() {
-        if !options.noResolve.isTrue {
+        if !loader.options.noResolve.isTrue {
             source.referencedFiles.forEach(addFile)
             source.typeReferences.forEach(addTypes)
         }
-        if !options.noLib.isTrue { source.libReferences.forEach(addLibrary) }
+        if !loader.options.noLib.isTrue { source.libReferences.forEach(addLibrary) }
         addModules()
     }
 
@@ -27,9 +35,9 @@ struct ReferenceFinder {
     // MARK: Comments
 
     private func addFile(_ reference: FileReference) {
-        let target = Path.join(Path.directory(of: path), reference.fileName)
-        switch SourceFileLookup(options: options, fileSystem: loader.fileSystem).find(target, named: reference.fileName) {
-        case .success(path): report(.a_file_cannot_have_a_reference_to_itself, reference.range)
+        let target = Path.join(Path.directory(of: file.path), reference.fileName)
+        switch SourceFileLookup(options: loader.options, fileSystem: loader.fileSystem).find(target, named: reference.fileName) {
+        case .success(file.path): report(.a_file_cannot_have_a_reference_to_itself, reference.range)
         case .success(let found): file.references.append(ProgramFile.Reference(path: found))
         case .failure(let problem): report(problem.message, reference.range, problem.arguments)
         }

@@ -33,7 +33,7 @@ extension OptionChecker {
     mutating func checkOutputDirectories() {
         let writesDeclarationsElsewhere = options.getEmitDeclarations() && !options.declarationDir.isEmpty
         let hasDirectory = [options.outDir, options.rootDir, options.sourceRoot, options.mapRoot].contains { !$0.isEmpty }
-        if hasDirectory || writesDeclarationsElsewhere || options.composite.isTrue { checkSourceDirectory() }
+        if hasDirectory || writesDeclarationsElsewhere { checkSourceDirectory() }
         if !options.noEmit.isTrue && !options.composite.isTrue && options.rootDir.isEmpty
             && (!options.outDir.isEmpty || writesDeclarationsElsewhere) {
             checkLayout()

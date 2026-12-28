@@ -4,13 +4,19 @@ struct ConfigurationReader {
     private let root: ConfigurationFile
     private var diagnostics: [Diagnostic] = []
 
+    /// A path or a pattern: as seen from the root of the disk, and as somebody wrote it.
+    private struct Pattern {
+        let path: String
+        let text: String
+    }
+
     /// What a file says once everything it extends has been taken in.
     private struct Contents {
         /// In the order they were first set. Later files replace what earlier ones say.
         var settings: [(name: String, file: ConfigurationFile, member: ConfigurationFile.Member)] = []
-        var files: [String]?
-        var include: [String]?
-        var exclude: [String]?
+        var files: [Pattern]?
+        var include: [Pattern]?
+        var exclude: [Pattern]?
 
         mutating func merge(_ other: Contents) {
             for setting in other.settings {
@@ -73,7 +79,7 @@ struct ConfigurationReader {
             contents.merge(self.contents(of: base, extendedBy: others + [file.path]))
         }
         var own = Contents()
-        for member in file.member("compilerOptions").map({ ConfigurationFile.members(of: $0.value) }) ?? [] {
+        for member in optionMembers(file) {
             own.settings.append((member.name, file, member))
         }
         own.files = specifications("files", file)
@@ -81,6 +87,16 @@ struct ConfigurationReader {
         own.exclude = specifications("exclude", file)
         contents.merge(own)
         return contents
+    }
+
+    private mutating func optionMembers(_ file: ConfigurationFile) -> [ConfigurationFile.Member] {
+        guard let options = file.member("compilerOptions")?.value else { return [] }
+        if options.kind != .objectLiteralExpression, options.kind != .nullKeyword {
+            let problem = Diagnostic(.compiler_option_0_requires_a_value_of_type_1, TextRange(options.pos, options.end), ["compilerOptions", "object"])
+            problem.file = file.source.node.asSourceFile
+            diagnostics.append(problem)
+        }
+        return ConfigurationFile.members(of: options)
     }
 
     private mutating func checkRoot(_ file: ConfigurationFile) {
@@ -96,14 +112,14 @@ struct ConfigurationReader {
         }
     }
 
-    /// Paths and patterns from a list, as seen from the root of the disk.
-    private mutating func specifications(_ name: String, _ file: ConfigurationFile) -> [String]? {
+    /// Paths and patterns from a list.
+    private mutating func specifications(_ name: String, _ file: ConfigurationFile) -> [Pattern]? {
         guard let member = file.member(name), member.value.kind != .nullKeyword else { return nil }
         guard member.value.kind == .arrayLiteralExpression else {
             diagnostics.append(file.diagnostic(.compiler_option_0_requires_a_value_of_type_1, [name, "Array"], at: member.value))
             return nil
         }
-        var result: [String] = []
+        var result: [Pattern] = []
         for element in ConfigurationFile.elements(of: member.value) {
             guard element.kind == .stringLiteral else {
                 diagnostics.append(file.diagnostic(.compiler_option_0_requires_a_value_of_type_1, [name, "string"], at: element))
@@ -116,7 +132,9 @@ struct ConfigurationReader {
             }
             let variable = "${configDir}"
             let isFromProject = text.lowercased().hasPrefix(variable.lowercased())
-            result.append(isFromProject ? Path.join(root.folder, "./" + text.dropFirst(variable.count)) : Path.join(file.folder, text))
+            let path = isFromProject ? Path.join(root.folder, "./" + text.dropFirst(variable.count)) : Path.join(file.folder, text)
+            let isElsewhere = file.folder != root.folder && !isFromProject && !Path.isAbsolute(text)
+            result.append(Pattern(path: path, text: isElsewhere ? Path.route(to: file.folder, from: root.folder) + "/" + text : text))
         }
         return result
     }
@@ -172,15 +190,17 @@ struct ConfigurationReader {
         if contents.files?.isEmpty == true, !hasReferences, root.member("extends") == nil {
             diagnostics.append(root.diagnostic(.the_files_list_in_config_file_0_is_empty, [root.path], at: root.member("files")?.value ?? .none))
         }
-        let include = contents.include ?? (contents.files == nil ? ["**/*"] : [])
-        let exclude = contents.exclude ?? [options.outDir, options.declarationDir].filter { !$0.isEmpty }.map(\.string)
+        let include = contents.include ?? (contents.files == nil ? [Pattern(path: "**/*", text: "**/*")] : [])
+        let exclude = contents.exclude ?? [options.outDir, options.declarationDir].filter { !$0.isEmpty }
+            .map { Pattern(path: $0.string, text: $0.string) }
         var seen: Set<String> = []
-        var names = (contents.files ?? []).filter { seen.insert($0).inserted }
+        var names = (contents.files ?? []).map(\.path).filter { seen.insert($0).inserted }
         if !include.isEmpty {
-            names += FileFinder(fileSystem: fileSystem, directory: root.folder, options: options, include: include, exclude: exclude).find(except: seen)
+            names += FileFinder(fileSystem: fileSystem, directory: root.folder, options: options, include: include.map(\.path),
+                                exclude: exclude.map(\.path)).find(except: seen)
         }
         if names.isEmpty, contents.files == nil, root.member("references") == nil {
-            func list(_ texts: [String]) -> String { "[" + texts.map { "\"\($0)\"" }.joined(separator: ",") + "]" }
+            func list(_ patterns: [Pattern]) -> String { "[" + patterns.map { "\"\($0.text)\"" }.joined(separator: ",") + "]" }
             diagnostics.append(root.diagnostic(.no_inputs_were_found_in_config_file_0_Specified_include_paths_were_1_and_exclude_paths_were_2,
                                                [root.path, list(include), list(exclude)]))
         }
@@ -200,7 +220,7 @@ struct ConfigurationReader {
                 return nil
             }
             let isCircular = root.member("circular", of: node)?.value.kind == .trueKeyword
-            return Configuration.Reference(path: Path.join(root.folder, path.value.text.string), isCircular: isCircular)
+            return Configuration.Reference(path: Path.join(root.folder, path.value.text.string), isCircular: isCircular, node: node)
         }
     }
 }

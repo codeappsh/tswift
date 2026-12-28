@@ -9528,7 +9528,9 @@ extension Checker {
                 let implementation = declarations.find({ d in isFunctionLikeDeclaration(d) && d.body.isPresent })
                 if implementation.exists {
                     let candidate = getSignatureFromDeclaration(implementation)
-                    var localState = s
+                    let localState = CallState.make(
+                        node: s.node, typeArguments: s.typeArguments, args: s.args, argCheckMode: s.argCheckMode,
+                        signatureHelpTrailingComma: s.signatureHelpTrailingComma, recursiveResolution: s.recursiveResolution)
                     localState.candidates = .of(candidate)
                     localState.isSingleNonGenericCandidate = candidate.typeParameters.isEmpty
                     if chooseOverload(localState, assignableRelation).exists {
