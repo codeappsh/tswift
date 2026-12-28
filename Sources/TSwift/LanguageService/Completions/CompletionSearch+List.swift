@@ -40,7 +40,7 @@ extension CompletionSearch {
         return items.isEmpty ? nil : CompletionList(items: items, word: wordAtCursor)
     }
 
-    private var wordAtCursor: Range<Int> {
+    var wordAtCursor: Range<Int> {
         let word = previousToken
         guard word.exists, word.kind == .identifier || word.kind == .privateIdentifier || word.kind.isKeyword, !word.isMissing,
               position <= word.end else { return position..<position }

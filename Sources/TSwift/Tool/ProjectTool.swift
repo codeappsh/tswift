@@ -18,7 +18,7 @@ package struct ProjectTool {
     }
 
     /// Asked for once, as finding out opens the folder.
-    private static let currentDirectory: String = {
+    static let currentDirectory: String = {
         guard let path = getcwd(nil, 0) else { return "/" }
         defer { free(path) }
         return String(cString: path)

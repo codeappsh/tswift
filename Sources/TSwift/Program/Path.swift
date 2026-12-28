@@ -108,9 +108,37 @@ extension Path {
 
     /// The way from a folder to a file, such as `../other/file` or `file`.
     static func route(to path: String, from folder: String) -> String {
-        let (start, end) = (folder.split(separator: "/"), path.split(separator: "/"))
-        let shared = zip(start, end).prefix { $0 == $1 }.count
-        return (Array(repeating: "..", count: start.count - shared) + end.dropFirst(shared)).joined(separator: "/")
+        let (from, to) = (Array(folder.utf8), Array(path.utf8))
+        let shared = sharedLength(from, to)
+        let up = partCount(from, after: shared)
+        var route = [UInt8]()
+        route.reserveCapacity(3 * up + to.count - shared)
+        for _ in 0..<up { route += [UInt8(ascii: "."), UInt8(ascii: "."), UInt8(ascii: "/")] }
+        var rest = shared
+        while rest < to.count, to[rest] == UInt8(ascii: "/") { rest += 1 }
+        route += to[rest...]
+        if route.last == UInt8(ascii: "/") { route.removeLast() }
+        return String(decoding: route, as: UTF8.self)
+    }
+
+    /// How many bytes at the start are whole parts that both paths have.
+    private static func sharedLength(_ a: [UInt8], _ b: [UInt8]) -> Int {
+        let slash = UInt8(ascii: "/")
+        var (length, index) = (0, 0)
+        while true {
+            let (endsA, endsB) = (index == a.count || a[index] == slash, index == b.count || b[index] == slash)
+            if endsA, endsB { length = index }
+            if index == a.count || index == b.count || a[index] != b[index] { return length }
+            index += 1
+        }
+    }
+
+    private static func partCount(_ path: [UInt8], after start: Int) -> Int {
+        var count = 0
+        for index in start..<path.count where path[index] != UInt8(ascii: "/") {
+            if index == 0 || path[index - 1] == UInt8(ascii: "/") { count += 1 }
+        }
+        return count
     }
 
     /// The same, but it always starts with a dot.
@@ -128,6 +156,15 @@ extension Path {
 
     /// Files that tools keep for themselves.
     static func isInternal(_ path: String) -> Bool {
-        path.contains("/node_modules/.") || path.contains("/.git") || path.contains(".#")
+        has(path, "/node_modules/.") || has(path, "/.git") || has(path, ".#")
+    }
+
+    /// `contains` compares characters, which takes many times longer than bytes do.
+    static func has(_ path: String, _ part: StaticString) -> Bool {
+        var path = path
+        return path.withUTF8 { bytes in
+            guard let start = bytes.baseAddress else { return false }
+            return memmem(start, bytes.count, part.utf8Start, part.utf8CodeUnitCount) != nil
+        }
     }
 }

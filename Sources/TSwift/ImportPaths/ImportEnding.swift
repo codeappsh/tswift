@@ -77,7 +77,7 @@ extension ImportPathWriter {
     }
 
     private static func describedFile(_ path: String) -> String? {
-        guard path.contains(".d."), let start = path.firstRange(of: ".d.") else { return nil }
+        guard Path.has(path, ".d."), let start = path.firstRange(of: ".d.") else { return nil }
         let name = path.dropLast(3)
         return name.lastIndex(of: ".").map { "\(path[..<start.lowerBound])\(name[$0...])" }
     }

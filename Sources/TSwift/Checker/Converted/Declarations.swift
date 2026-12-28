@@ -2175,6 +2175,8 @@ final class Checker {
     var suggestionDiagnostics: DiagnosticsCollection = DiagnosticsCollection()
     /// Whether somebody will ask for hints such as `is deprecated`. Editors show them, the command line does not.
     var makesSuggestions = true
+    /// The files that others got to through an import. Only an editor asks for it, to know what it may keep after an edit.
+    var modulesUsedByOthers: Set<SourceFileNode>?
     var layoutBaseIndices: Slice<Int> = .none
     var freeTypeSets: TemporaryTypeSet!
     var freePropertyCounters: [PropertyCounter] = []

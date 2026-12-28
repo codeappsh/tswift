@@ -8,6 +8,13 @@ final class EditedProject {
     private(set) var program: Program
     private var checker: Checker?
     private var navigator: FileNavigator?
+    /// Files that others add something to with `declare module`. Found out when it is needed.
+    private var extended: Set<String>?
+    /// Earlier versions of files that the checker still knows. They stay in memory for it.
+    private var retired: [(file: ProgramFile, memory: ProgramMemory?)] = []
+    private var retiredBytes = 0
+    /// How much text of earlier versions may pile up until the checker starts anew.
+    private static let mostRetiredBytes = 4 << 20
     /// Holds what belongs to a file that was edited but not to its tree. It has to stay for as long as the file does.
     private var memories: PathMap<ProgramMemory> = [:]
     /// The same for the files that came with each load.
@@ -48,13 +55,33 @@ final class EditedProject {
         catalog.fileChanged(path)
         let memory = ProgramMemory()
         let new = load(old, text, memory)
-        forgetChecker()
         if new.refersToSame(as: old) {
-            program = program.replacing(old, with: new)
+            replace(old, with: new)
         } else {
             reload(without: path, with: new)
         }
         memories[path] = memory
+    }
+
+    /// Keeps the checker if nothing that it knows about other files depends on this one. A file only gets to see what is in
+    /// another through an import, so that is the case until the checker has followed one to this file.
+    private func replace(_ old: ProgramFile, with new: ProgramFile) {
+        program = program.replacing(old, with: new)
+        guard let checker else { return }
+        retiredBytes += old.source.source.count
+        let isKnown = checker.modulesUsedByOthers?.contains(old.source.node.asSourceFile) ?? true
+        guard !isKnown, retiredBytes < Self.mostRetiredBytes, !sharesDeclarations(old), !sharesDeclarations(new) else { return forgetChecker() }
+        retired.append((old, memories[new.path]))
+        navigator = nil
+        checker.replace(old, with: new, in: program)
+    }
+
+    /// Whether some of its declarations are part of other modules or known everywhere, or the other way round.
+    private func sharesDeclarations(_ file: ProgramFile) -> Bool {
+        if file.isGlobal || !file.augmented.isEmpty { return true }
+        let extended = extended ?? Set(program.files.lazy.filter { !$0.isPartOfPackage }.flatMap(\.augmented))
+        self.extended = extended
+        return extended.contains(file.path)
     }
 
     private func load(_ old: ProgramFile, _ text: SourceText, _ memory: ProgramMemory) -> ProgramFile {
@@ -85,6 +112,7 @@ final class EditedProject {
     private func forgetChecker() {
         checker?.close()
         (checker, navigator) = (nil, nil)
+        (extended, retired, retiredBytes) = (nil, [], 0)
     }
 
     // MARK: Asking
@@ -110,6 +138,7 @@ final class EditedProject {
     private func makeChecker() -> Checker {
         let checker = Checker(program)
         checker.makesSuggestions = false
+        checker.modulesUsedByOthers = []
         self.checker = checker
         return checker
     }

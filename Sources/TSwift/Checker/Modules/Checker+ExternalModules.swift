@@ -17,6 +17,7 @@ extension Checker {
         let problem = errorNode.exists ? resolved.flatMap { $0.problem(compilerOptions, isInDeclarationFile: reference.file.isDeclarationFile) } : nil
         if let resolved, resolved.isResolved, problem == nil || problem == .module_0_was_resolved_to_1_but_jsx_is_not_set {
             let target = program.getSourceFileForResolvedModule(resolved)
+            if target.exists, target != reference.file { modulesUsedByOthers?.insert(target) }
             if target.exists { return symbol(of: target, resolved, reference, attributes, problem, notFound) }
         }
         let pattern = tryResolvePatternAmbientModule(.none, name, attributes)

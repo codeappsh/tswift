@@ -89,11 +89,11 @@ final class ImportFixFinder {
     func path(to export: ModuleExport) -> String? {
         if export.isUnresolved { return Path.relative(export.moduleFile, from: Path.directory(of: file.path)) }
         if export.id.module.isAmbient { return export.id.module.name }
-        if export.package.isEmpty { return paths.path(to: export.moduleFile) { writer.editingPath(to: export.moduleFile) } }
-        return packagePath(to: export.file) ?? packagePath(to: export.moduleFile)
+        if export.package.isEmpty { return paths.path(to: export.moduleKey) { writer.editingPath(to: export.moduleFile) } }
+        return packagePath(to: export.fileKey) ?? packagePath(to: export.moduleKey)
     }
 
-    private func packagePath(to file: String) -> String? {
+    private func packagePath(to file: PathKey) -> String? {
         paths.path(to: file, inPackage: true) {
             // A package can be a part of another one, where its path is longer.
             let names = packages.compactMap { package in
@@ -106,19 +106,27 @@ final class ImportFixFinder {
 
 /// The paths by which one file imports others, as they are asked for with every key.
 final class ImportPathCache {
-    private struct Key: Hashable {
-        let file: String
-        /// A file can be part of the project and also of a package that is linked to it.
-        let isInPackage: Bool
+    fileprivate struct Known {
+        var paths: PathMap<String?> = [:]
+        /// The exports of one file come one after another.
+        var last: (file: PathKey, path: String?)?
     }
 
-    private var known: [Key: String?] = [:]
+    private var own = Known()
+    /// A file can be part of the project and also of a package that is linked to it.
+    private var packaged = Known()
 
-    func path(to file: String, inPackage isInPackage: Bool = false, _ find: () -> String?) -> String? {
-        let key = Key(file: file, isInPackage: isInPackage)
-        if let path = known[key] { return path }
-        let path = find()
-        known[key] = .some(path)
+    func path(to file: PathKey, inPackage isInPackage: Bool = false, _ find: () -> String?) -> String? {
+        isInPackage ? packaged.path(to: file, find) : own.path(to: file, find)
+    }
+}
+
+extension ImportPathCache.Known {
+    fileprivate mutating func path(to file: PathKey, _ find: () -> String?) -> String? {
+        if let last, last.file == file { return last.path }
+        let path = paths[file] ?? find()
+        paths[file] = .some(path)
+        last = (file, path)
         return path
     }
 }

@@ -11,7 +11,7 @@ import Testing
     /// Picks `name` at the cursor, and returns the file without the line that the cursor is in.
     private func pick(_ name: String, _ text: String, options: [String: String] = [:], in path: String = "main.ts") throws -> String {
         let example = try Example(files, options: options)
-        let result = try example.pick(name, text + "‸", in: path)
+        let result = try example.pick(name, text + name.prefix(1) + "‸", in: path)
         return String(result.dropLast(name.count))
     }
 
@@ -69,7 +69,7 @@ import Testing
 
     @Test func aWholeModuleIsUsedByItsName() throws {
         let example = try Example(files)
-        #expect(try example.pick("beta", "import * as b from './b';\n‸", in: "main.ts") == "import * as b from './b';\nb.beta")
+        #expect(try example.pick("beta", "import * as b from './b';\nb‸", in: "main.ts") == "import * as b from './b';\nb.beta")
     }
 
     // MARK: Dropping `type`

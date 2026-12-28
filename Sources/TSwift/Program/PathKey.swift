@@ -18,7 +18,7 @@ struct PathKey: Hashable, Sendable {
     /// What collections call. It leaves out the hasher.
     func _rawHashValue(seed: Int) -> Int { Int(truncatingIfNeeded: fastHash) ^ seed }
 
-    private static func hash(_ path: String) -> UInt64 {
+    static func hash(_ path: String) -> UInt64 {
         path.utf8.withContiguousStorageIfAvailable { Self.hash(UnsafeRawBufferPointer($0)) } ?? UInt64(bitPattern: Int64(path.hashValue))
     }
 

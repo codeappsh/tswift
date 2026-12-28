@@ -30,6 +30,16 @@ import TypeScriptLibrary
         #expect(try example.labels(start + "{ size: '‸' }") == ["large", "small"])
     }
 
+    /// Types are kept between edits, but only as long as nothing that was seen of the edited file is in them.
+    @Test func editsReachFilesThatImportEachOther() throws {
+        let a = "import { make } from './b'; export interface Item { first: 1 }\n"
+        let example = try Example(["a.ts": a, "b.ts": "import type { Item } from './a'; export function make() { return { item: null! as Item, own: 1 } }"])
+        #expect(try example.labels(a + "make().item.‸", in: "a.ts") == ["first"])
+        #expect(try example.labels(a.replacing("first", with: "second") + "make().item.‸", in: "a.ts") == ["second"])
+        #expect(try example.labels("export function make() { return { ‸other: 1 } }", in: "b.ts").isEmpty == false)
+        #expect(try example.labels(a + "make().‸", in: "a.ts") == ["other"])
+    }
+
     @Test func attributesOfAComponent() throws {
         let example = try Example([
             "main.tsx": "",
