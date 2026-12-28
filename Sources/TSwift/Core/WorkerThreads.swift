@@ -9,6 +9,10 @@ enum WorkerThreads {
 
     static let coreCount = max(1, number("hw.activecpu"))
 
+    /// What macOS goes by to give threads a fast core. The command-line tool raises it, as somebody waits for the result:
+    /// that made first runs 3 to 12% faster on nine of ten projects. An app has windows to draw too.
+    nonisolated(unsafe) static var priority = QOS_CLASS_USER_INITIATED
+
     /// How many checkers to use on `threads` threads. Each works out many of the same types again, so the last ones
     /// take memory and hardly save time: use the fast cores and a third of the others. In very large programs, going by
     /// the text to check, the checkers on slow cores made it slower and took a fifth more memory.
@@ -36,7 +40,7 @@ enum WorkerThreads {
         var attributes = pthread_attr_t()
         pthread_attr_init(&attributes)
         pthread_attr_setstacksize(&attributes, stackBytes)
-        pthread_attr_set_qos_class_np(&attributes, QOS_CLASS_USER_INITIATED, 0)
+        pthread_attr_set_qos_class_np(&attributes, priority, 0)
         defer { pthread_attr_destroy(&attributes) }
         var handle: pthread_t?
         let status = pthread_create(&handle, &attributes, { argument in

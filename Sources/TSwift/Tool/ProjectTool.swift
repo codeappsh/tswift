@@ -12,6 +12,7 @@ package struct ProjectTool {
         let absolute = Path.join(Self.currentDirectory, path)
         self.path = absolute.hasSuffix(".json") ? absolute : Path.join(absolute, "tsconfig.json")
         self.threads = threads > 0 ? threads : WorkerThreads.coreCount
+        WorkerThreads.priority = QOS_CLASS_USER_INTERACTIVE
         self.libraryDirectory = Path.join(Self.currentDirectory, libraryDirectory)
         savedPrograms = usesSaved ? .standard : nil
     }
