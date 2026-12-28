@@ -242,55 +242,57 @@ extension DeclarationTransformer {
         return nameExpr
     }
 
-    func visitCJSExportAssignments(_ expression: Node) -> Node {
-        if expression.exists {
-            let savedDiag = setupDiagnosticContext(expression)
-            defer { restoreDiagnosticContext(savedDiag) }
-            switch getAssignmentDeclarationKind(expression) {
-            case .moduleExports:
-                if state.file.commonJSModuleIndicator.exists {
-                    let result = transformExportAssignment(expression.parent, expression, expression.asBinaryExpression.right, true)
-                    if result.exists {
-                        cjsExportAssignment = result
-                        resultHasScopeMarker = true
-                        resultHasExternalModuleIndicator = true
-                    }
+    func visitCJSExportAssignments(_ expression: Node) {
+        let savedDiag = setupDiagnosticContext(expression)
+        defer { restoreDiagnosticContext(savedDiag) }
+        switch getAssignmentDeclarationKind(expression) {
+        case .moduleExports:
+            if state.file.commonJSModuleIndicator.exists {
+                let result = transformExportAssignment(expression.parent, expression, expression.asBinaryExpression.right, true)
+                if result.exists {
+                    cjsExportAssignment = result
+                    resultHasScopeMarker = true
+                    resultHasExternalModuleIndicator = true
                 }
-            default:
-                break
             }
-            return cjsExportAssignmentVisitor.visitEachChild(expression)  // recur through the whole tree, looking for module.exports=
+        default:
+            break
         }
-        return .none
+        // recur through the whole tree, looking for module.exports=
+        _ = expression.forEachChild { child in
+            visitCJSExportAssignments(child)
+            return false
+        }
     }
 
-    func visitNestedExpression(_ expression: Node) -> Node {
-        if expression.exists {
-            let savedDiag = setupDiagnosticContext(expression)
-            defer { restoreDiagnosticContext(savedDiag) }
-            switch getAssignmentDeclarationKind(expression) {
-            case .property:
-                transformExpandoAssignment(expression.asBinaryExpression)
-            case .exportsProperty:
-                if state.file.commonJSModuleIndicator.exists {
-                    let result = transformCommonJSExport(expression, getNameExpressionPreferringIdentifier(getElementOrPropertyAccessName(expression.asBinaryExpression.left)))
-                    if result.exists {
-                        cjsExportMembers.append(result)
-                    }
+    func visitNestedExpression(_ expression: Node) {
+        let savedDiag = setupDiagnosticContext(expression)
+        defer { restoreDiagnosticContext(savedDiag) }
+        switch getAssignmentDeclarationKind(expression) {
+        case .property:
+            transformExpandoAssignment(expression.asBinaryExpression)
+        case .exportsProperty:
+            if state.file.commonJSModuleIndicator.exists {
+                let result = transformCommonJSExport(expression, getNameExpressionPreferringIdentifier(getElementOrPropertyAccessName(expression.asBinaryExpression.left)))
+                if result.exists {
+                    cjsExportMembers.append(result)
                 }
-            case .definePropertyExports:
-                if state.file.commonJSModuleIndicator.exists {
-                    let result = transformCommonJSExport(expression, getNameExpressionPreferringIdentifier(expression.arguments.nodes[1]))
-                    if result.exists {
-                        cjsExportMembers.append(result)
-                    }
-                }
-            default:
-                break
             }
-            return expressionVisitor.visitEachChild(expression)  // recur through the whole tree, looking for special assignments
+        case .definePropertyExports:
+            if state.file.commonJSModuleIndicator.exists {
+                let result = transformCommonJSExport(expression, getNameExpressionPreferringIdentifier(expression.arguments.nodes[1]))
+                if result.exists {
+                    cjsExportMembers.append(result)
+                }
+            }
+        default:
+            break
         }
-        return .none
+        // recur through the whole tree, looking for special assignments
+        _ = expression.forEachChild { child in
+            visitNestedExpression(child)
+            return false
+        }
     }
 }
 

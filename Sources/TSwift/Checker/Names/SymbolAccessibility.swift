@@ -29,11 +29,27 @@ final class ExternalModuleContainerIndex {
     var complete = false
     var containersByTarget: [Symbol: Slice<Symbol>] = [:]
     var moduleOrder: [Symbol: Int] = [:]
+    /// Files that were not bound yet, and only export what they declare. Binding them would add nothing to the index.
+    var plainFiles: [SourceFileNode: Int] = [:]
 
     func add(_ target: Symbol, _ container: Symbol) {
         // Modules come one at a time, so if this one is there already it is the last.
         if let last = containersByTarget[target]?.last, last == container { return }
         containersByTarget[target, default: .none].append(container)
+    }
+
+    /// The place of a module in the program. Nothing for what is not the symbol of a module.
+    func order(of module: Symbol) -> Int? {
+        if let known = moduleOrder[module] { return known }
+        guard module.exists, let declaration = module.declarationList.first, declaration.kind == .sourceFile else { return nil }
+        return plainFiles[declaration.asSourceFile]
+    }
+
+    /// Whether all exports of a file are its own declarations, as far as its syntax tells.
+    static func isPlain(_ file: SourceFileNode) -> Bool {
+        !file.file.isBound && file.isDeclarationFile && file.statements.nodes.allSatisfy {
+            $0.kind != .exportDeclaration && $0.kind != .exportAssignment && $0.kind != .importEqualsDeclaration
+        }
     }
 }
 

@@ -37,10 +37,8 @@ final class DeclarationTransformer {
 
     private(set) lazy var visitor = makeVisitor { $0.visit($1) }
     private(set) lazy var bindingNameVisitor = makeVisitor { $0.visitBindingName($1) }
-    private(set) lazy var expressionVisitor = makeVisitor { $0.visitNestedExpression($1) }
     private(set) lazy var exportStrippingVisitor = makeVisitor { $0.stripExportModifiers($1) }
     private(set) lazy var thisPropertyVisitor = makeVisitor { $0.visitThisPropertyAssignments($1) }
-    private(set) lazy var cjsExportAssignmentVisitor = makeVisitor { $0.visitCJSExportAssignments($1) }
     private(set) lazy var declareStrippingVisitor = makeVisitor { $0.stripDeclareModifiers($1) }
 
     private init(_ file: SourceFileNode, _ checker: Checker) {
@@ -74,8 +72,8 @@ final class DeclarationTransformer {
         resolver.precalculateDeclarationEmitVisibility(file)
 
         // Assignments to `module.exports` come first, because the other exports depend on them.
-        _ = cjsExportAssignmentVisitor.visitNode(file.node)
-        _ = expressionVisitor.visitNode(file.node)
+        if file.node.isInJavaScriptFile { visitCJSExportAssignments(file.node) }
+        visitNestedExpression(file.node)
 
         let visited = visitor.visitNodes(file.statements)
         var statements = appendCjsExports(transformAndReplaceLatePaintedStatements(visited))

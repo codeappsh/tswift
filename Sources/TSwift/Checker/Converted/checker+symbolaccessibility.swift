@@ -177,9 +177,9 @@ extension Checker {
         }
         let containers = index.containersByTarget[getResolvedTarget(symbol)] ?? .none
         let parent = getParentOfSymbol(symbol)
-        guard let parentOrder = index.moduleOrder[parent] else { return containers }
+        guard let parentOrder = index.order(of: parent) else { return containers }
         // The parent module contains the symbol even when the symbol is absent from its exports.
-        if case let (at, found) = containers.binarySearch(parentOrder, { container, order in compare(index.moduleOrder[container] ?? 0, order) }), !found {
+        if case let (at, found) = containers.binarySearch(parentOrder, { container, order in compare(index.order(of: container) ?? 0, order) }), !found {
             return containers.cloned().inserting(parent, at: at)
         }
         return containers
@@ -188,13 +188,17 @@ extension Checker {
     func buildExternalModuleContainerIndex() {
         let index = ExternalModuleContainerIndex()
         externalModuleContainers = index
-        for file in program.sourceFiles {
+        for (order, file) in program.sourceFiles.enumerated() {
             if !file.isExternalModule {
+                continue
+            }
+            if ExternalModuleContainerIndex.isPlain(file) {
+                index.plainFiles[file] = order
                 continue
             }
             file.file.bindIfNeeded(scanCache)
             let container = getSymbolOfDeclaration(file.node)
-            index.moduleOrder[container] = index.moduleOrder.count
+            index.moduleOrder[container] = order
             for (name, exported) in getExportsOfSymbol(container) {
                 if isIdentifierExportName(name) {
                     index.add(getResolvedTarget(exported), container)
