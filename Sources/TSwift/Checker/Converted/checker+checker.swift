@@ -25065,11 +25065,11 @@ extension Checker {
                 if !typeSet.contains(t) {
                     if t.flags.has(.unit) && includes.has(.unit) {
                         // An enum member is a subtype of the plain literal with the same value.
-                        if flags.has(.enumLiteral) {
+                        if flags.has(.enumLiteral), typeSet.values.some({ !$0.flags.has(.enumLiteral) && $0.flags.has(.stringOrNumberLiteral) }) {
                             if case let literal = getMatchingNonEnumLiteral(t), literal.exists, typeSet.replace(literal, t) {
                                 return includes | flags & .includesMask
                             }
-                        } else if flags.has(.stringOrNumberLiteral) && includes.has(.enumLiteral) {
+                        } else if !flags.has(.enumLiteral) && flags.has(.stringOrNumberLiteral) && includes.has(.enumLiteral) {
                             for existing in typeSet.values {
                                 if getMatchingNonEnumLiteral(existing) == t {
                                     return includes
@@ -25145,7 +25145,7 @@ extension Checker {
         var unionTypes = types.clipped(index, i)
         while i < types.count {
             let t = types[i]
-            if t.objectFlags.has(.primitiveUnion) {
+            if t.objectFlags.has(.primitiveUnion) && unionTypes.count < UnionMembers.limit {
                 unionTypes.append(t)
                 types = types.deleting(i, i + 1)
             } else {
@@ -25159,14 +25159,13 @@ extension Checker {
         // We have more than one union of primitive types, now intersect them. For each
         // type in each union we check if the type is matched in every union and if so
         // we include it in the result.
-        var checked: Slice<Type> = .none
+        let members = UnionMembers(unionTypes)
+        defer { members.discard() }
         var result: Slice<Type> = .none
-        for u in unionTypes {
+        for (number, u) in unionTypes.enumerated() {
             for t in u.types {
-                var inserted: Bool = false
-                (checked, inserted) = insertType(checked, t)
-                if inserted {
-                    if eachUnionContains(unionTypes, t) {
+                if members.isFirst(number, with: t) {
+                    if eachUnionContains(members, t) {
                         // undefinedType/missingType are always sorted first so we leverage that here
                         if t == undefinedType && !result.isEmpty && result[0] == missingType {
                             continue
@@ -25175,27 +25174,34 @@ extension Checker {
                             result[0] = missingType
                             continue
                         }
-                        (result, _) = insertType(result, t)
+                        // Those of the first union are in order already.
+                        if number == 0 { result.push(t) } else { (result, _) = insertType(result, t) }
                     }
                 }
             }
         }
         // Finally replace the first union with the result
         types[index] = getUnionTypeFromSortedList(result, .primitiveUnion, .none, .none)
+        // Those beyond the limit, if there ever are that many.
+        if unionTypes.count == UnionMembers.limit { return (intersectUnionsOfPrimitiveTypes(types).0, true) }
         return (types, true)
     }
 
     // Check that the given type has a match in every union. A given type is matched by
     // an identical type, a literal type by its corresponding primitive type, an enum member
     // by its plain literal, and missingType by undefinedType (and vice versa).
-    func eachUnionContains(_ unionTypes: Slice<Type>, _ t: Type) -> Bool {
-        let literal = getMatchingNonEnumLiteral(t)
-        for u in unionTypes {
-            if !unionContainsType(u, t, true) && (literal.isNone || !containsType(u.types, literal)) {
-                return false
-            }
+    func eachUnionContains(_ members: UnionMembers, _ t: Type) -> Bool {
+        var unions = members.unions(with: t)
+        if unions == members.all { return true }
+        if t == missingType {
+            unions |= members.unions(with: undefinedType)
+        } else if t == undefinedType {
+            unions |= members.unions(with: missingType)
+        } else if case let primitive = getPrimitiveTypeOfUnit(t, true), primitive.exists {
+            unions |= members.unions(with: primitive)
         }
-        return true
+        if case let literal = getMatchingNonEnumLiteral(t), literal.exists { unions |= members.unions(with: literal) }
+        return unions == members.all
     }
 
     func unionContainsType(_ union: Type, _ t: Type, _ matchSymbol: Bool) -> Bool {
@@ -25209,17 +25215,21 @@ extension Checker {
         if t == undefinedType {
             return containsType(types, missingType)
         }
-        var primitive: Type = .none
-        if t.flags.has(.stringLiteral) {
-            primitive = stringType
-        } else if t.flags.has(.enum | .numberLiteral) {
-            primitive = numberType
-        } else if t.flags.has(.bigIntLiteral) {
-            primitive = bigintType
-        } else if t.flags.has(.uniqueESSymbol) && matchSymbol {
-            primitive = esSymbolType
-        }
+        let primitive = getPrimitiveTypeOfUnit(t, matchSymbol)
         return primitive.exists && containsType(types, primitive)
+    }
+
+    private func getPrimitiveTypeOfUnit(_ t: Type, _ matchSymbol: Bool) -> Type {
+        if t.flags.has(.stringLiteral) {
+            return stringType
+        } else if t.flags.has(.enum | .numberLiteral) {
+            return numberType
+        } else if t.flags.has(.bigIntLiteral) {
+            return bigintType
+        } else if t.flags.has(.uniqueESSymbol) && matchSymbol {
+            return esSymbolType
+        }
+        return .none
     }
 
     func getCrossProductIntersections(_ types: Slice<Type>, _ flags: IntersectionFlags) -> Slice<Type> {
