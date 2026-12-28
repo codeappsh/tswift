@@ -1485,7 +1485,8 @@ extension Checker {
                 patternAmbientModules.append(.make(pattern: ModuleNamePattern(text: module.pattern), symbol: module.symbol))
             }
             augmentations.append(file.moduleAugmentations)
-            if file.symbol.exists {
+            // Another checker may be binding the file right now, but only one that has no such exports.
+            if file.file.isBound && file.symbol.exists {
                 // Merge in UMD exports with first-in-wins semantics (see #9771)
                 for (name, symbol) in file.globalExports {
                     if case let (_, ok) = globals.lookup(name), !ok {
