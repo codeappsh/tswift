@@ -1,4 +1,5 @@
 import Darwin
+import Synchronization
 
 /// Threads for a job that all of them do together.
 enum WorkerThreads {
@@ -9,27 +10,24 @@ enum WorkerThreads {
 
     static let coreCount = max(1, number("hw.activecpu"))
 
+    private final class Progress: Sendable {
+        let next = Atomic(0)
+    }
+
     /// What `body` makes of each number below `count`, worked out in runs of 32 numbers.
     static func map<Value>(_ count: Int, threads: Int, _ body: @escaping (Int) -> Value) -> [Value] {
         let runLength = 32
         let runs = (count + runLength - 1) / runLength
         if threads <= 1 || runs <= 1 { return (0..<count).map(body) }
-        var (lock, next) = (os_unfair_lock_s(), 0)
+        let progress = Progress()
         var results = [[Value]](repeating: [], count: runs)
-        withUnsafeMutablePointer(to: &lock) { lock in
-            withUnsafeMutablePointer(to: &next) { next in
-                results.withUnsafeMutableBufferPointer { results in
-                    let results = results
-                    run(min(threads, runs)) { _ in
-                        while true {
-                            os_unfair_lock_lock(lock)
-                            let run = next.pointee
-                            next.pointee += 1
-                            os_unfair_lock_unlock(lock)
-                            if run >= runs { return }
-                            results[run] = (run * runLength..<min((run + 1) * runLength, count)).map(body)
-                        }
-                    }
+        results.withUnsafeMutableBufferPointer { results in
+            let results = results
+            run(min(threads, runs)) { _ in
+                while true {
+                    let run = progress.next.wrappingAdd(1, ordering: .relaxed).oldValue
+                    if run >= runs { return }
+                    results[run] = (run * runLength..<min((run + 1) * runLength, count)).map(body)
                 }
             }
         }

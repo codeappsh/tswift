@@ -23,7 +23,7 @@ let package = Package(
                          .when(configuration: .release)),
         ]),
         .executableTarget(name: "tswift-cli", dependencies: ["TSwift"],
-                          linkerSettings: isRecording ? [.unsafeFlags(["-profile-generate"])] : []),
+                          linkerSettings: [.unsafeFlags(isRecording ? ["-profile-generate"] : ["-Xlinker", "-dead_strip_dylibs"])]),
         // Records how the checker runs, for the release builds after it.
         .executableTarget(name: "tswift-profile"),
         // Writes the AST, kind and diagnostic tables from Microsoft's schema.

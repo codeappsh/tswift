@@ -65,11 +65,13 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
     func removeAll() {
         let used = used
         if used == 0 { return }
+        let hasGaps = used != count
         Heap.store(raw, 0, 0)
         Heap.store(raw, 1, 0)
         if index == 0 { return }
-        // A map that was large once and is used for little is better cleared entry by entry.
-        if used &* 16 < indexSize {
+        // A map that was large once and is used for little is better cleared entry by entry. What was removed before
+        // has lost its key, and would have to be searched for.
+        if used &* 16 < indexSize, !hasGaps {
             for position in (0..<used).reversed() { removeFromIndex(position) }
         } else {
             Heap.pointer(index).initializeMemory(as: UInt32.self, repeating: 0, count: indexSize)
@@ -174,8 +176,7 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
     private func removeFromIndex(_ position: Int) {
         let (index, mask) = (index, indexSize &- 1)
         var slot = Self.hash(key(at: position)).start & mask
-        // An entry that was taken out has lost its key, so look through all of them.
-        for _ in 0...mask {
+        while true {
             if Int(Heap.load(index, slot) & (1 &<< Self.numberBits &- 1)) == position &+ 1 {
                 Heap.store(index, slot, 0)
                 return

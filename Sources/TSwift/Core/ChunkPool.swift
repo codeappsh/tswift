@@ -1,4 +1,5 @@
 import Darwin
+import Synchronization
 
 /// A stretch of the heap, on 4-byte boundaries.
 struct Chunk {
@@ -10,7 +11,7 @@ struct Chunk {
 }
 
 /// Hands out chunks of the heap to threads and takes them back when a file is dropped.
-final class ChunkPool: @unchecked Sendable {
+final class ChunkPool: Sendable {
     static let shared = ChunkPool()
 
     /// Large enough that threads rarely come back for more. Untouched pages take no memory.
@@ -18,10 +19,14 @@ final class ChunkPool: @unchecked Sendable {
     /// Reusing smaller pieces than this would scatter a file all over the heap.
     private static let smallestReused: UInt = 64 << 10
 
-    private var lock = os_unfair_lock_s()
-    private var next: UInt
-    /// Sorted by address. No two touch.
-    private var free: [Chunk] = []
+    fileprivate struct State {
+        /// Where the part of the heap that nobody used yet starts.
+        var next: UInt
+        /// Sorted by address. No two touch.
+        var free: [Chunk] = []
+    }
+
+    private let state: Mutex<State>
 
     private init() {
         let wanted = UnsafeMutableRawPointer(bitPattern: Heap.base)
@@ -31,50 +36,55 @@ final class ChunkPool: @unchecked Sendable {
         mprotect(mapped, Int(Heap.pageBytes), PROT_READ)
         if let image = HeapImage.adopted {
             image.map()
-            next = Heap.base + image.end
+            state = Mutex(State(next: Heap.base + image.end))
         } else {
             WellKnown.writeRecords()
             SlotTable.write()
-            next = Heap.base + SlotTable.end
+            state = Mutex(State(next: Heap.base + SlotTable.end))
         }
     }
 
     /// Where the part of the heap that nobody used yet starts, in bytes from the start of the heap.
-    var end: UInt {
-        os_unfair_lock_lock(&lock)
-        defer { os_unfair_lock_unlock(&lock) }
-        return next - Heap.base
-    }
+    var end: UInt { state.withLock { $0.next } - Heap.base }
 
     func take(atLeast bytes: UInt) -> Chunk {
         let needed = max(bytes, Self.smallestReused)
         let wanted = max(bytes, Self.preferredBytes)
-        os_unfair_lock_lock(&lock)
-        defer { os_unfair_lock_unlock(&lock) }
-        if let index = free.lastIndex(where: { $0.bytes >= needed }) {
-            let chunk = Chunk(start: free[index].start, end: min(free[index].start + wanted, free[index].end))
-            if chunk.end == free[index].end { free.remove(at: index) } else { free[index].start = chunk.end }
-            return chunk
+        let (chunk, isReused) = state.withLock { state in
+            if let chunk = state.takeFree(atLeast: needed, atMost: wanted) { return (chunk, true) }
+            precondition(state.next + wanted <= Heap.base + Heap.reservedBytes, "TSwift ran out of address space")
+            defer { state.next += wanted }
+            return (Chunk(start: state.next, end: state.next + wanted), false)
         }
-        precondition(next + wanted <= Heap.base + Heap.reservedBytes, "TSwift ran out of address space")
-        defer { next += wanted }
-        return Chunk(start: next, end: next + wanted)
+        if isReused { Self.advise(chunk, MADV_FREE_REUSE) }
+        return chunk
     }
 
-    /// Returns used chunks. The system may reclaim their whole pages right away.
+    /// Returns used chunks. Their whole pages go back to the system, and no longer count as memory of this process.
     func give(_ chunks: [Chunk]) {
-        let page = Heap.pageBytes
-        for chunk in chunks {
-            let start = (chunk.start + page - 1) & ~(page - 1)
-            let end = chunk.end & ~(page - 1)
-            if end > start { madvise(UnsafeMutableRawPointer(bitPattern: start), Int(end - start), MADV_FREE) }
+        for chunk in chunks { Self.advise(chunk, MADV_FREE_REUSABLE) }
+        state.withLock { state in
+            for chunk in chunks where chunk.bytes > 0 { state.insert(chunk) }
         }
-        os_unfair_lock_lock(&lock)
-        for chunk in chunks where chunk.bytes > 0 { insert(chunk) }
-        os_unfair_lock_unlock(&lock)
     }
 
-    private func insert(_ chunk: Chunk) {
+    private static func advise(_ chunk: Chunk, _ advice: Int32) {
+        let page = Heap.pageBytes
+        let start = (chunk.start + page - 1) & ~(page - 1)
+        let end = chunk.end & ~(page - 1)
+        if end > start { madvise(UnsafeMutableRawPointer(bitPattern: start), Int(end - start), advice) }
+    }
+}
+
+extension ChunkPool.State {
+    fileprivate mutating func takeFree(atLeast needed: UInt, atMost wanted: UInt) -> Chunk? {
+        guard let index = free.lastIndex(where: { $0.bytes >= needed }) else { return nil }
+        let chunk = Chunk(start: free[index].start, end: min(free[index].start + wanted, free[index].end))
+        if chunk.end == free[index].end { free.remove(at: index) } else { free[index].start = chunk.end }
+        return chunk
+    }
+
+    fileprivate mutating func insert(_ chunk: Chunk) {
         var (low, high) = (0, free.count)
         while low < high {
             let middle = (low + high) / 2

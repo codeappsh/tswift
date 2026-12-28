@@ -27,8 +27,9 @@ struct Results: ~Copyable {
     /// The blocks come after the directory. Block 0 stays empty, for all that has no results.
     fileprivate static let directoryBytes = Heap.reservedBytes >> blockShift
     private static let bytes = Int(directoryBytes + Heap.reservedBytes)
-    /// The entry that counts the blocks. It belongs to the first page of the heap, where nothing is.
-    fileprivate static let counter: UInt = 500
+    /// The entry that counts the blocks. It is the last one for the first page of the heap, where nothing is. Not the
+    /// first one, which is where results for nothing are looked for.
+    fileprivate static let counter = ((Heap.pageBytes / 4) >> UInt(blockShift)) - 1
 }
 
 /// Where a checker keeps its results for one node or symbol.

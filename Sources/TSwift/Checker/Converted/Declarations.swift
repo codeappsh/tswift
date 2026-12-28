@@ -2088,6 +2088,7 @@ final class Checker {
         ChunkPool.shared.give(symbolArena.finish().used)
         arena.deinitialize(count: 1)
         arena.deallocate()
+        scanCache.deallocate()
     }
 
     var program: Program!

@@ -1,5 +1,3 @@
-import Foundation
-
 /// Finds the closest name to a misspelled one, or nil if none is close enough.
 func spellingSuggestion(for name: String, among candidates: some Sequence<String>) -> String? {
     let wanted = Array(name.unicodeScalars)

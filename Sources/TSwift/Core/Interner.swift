@@ -1,35 +1,33 @@
 import Darwin
+import Synchronization
 
 /// The process-wide table of interned text, split into shards so parser threads rarely meet.
 final class InternTable: @unchecked Sendable {
     static let shared = InternTable()
 
     private static let shardBits: UInt32 = 6
-    private let shards: UnsafeMutablePointer<Shard>
+    private let shards: UnsafeMutablePointer<Mutex<Shard>>
 
     private init() {
         let count = 1 << Self.shardBits
         shards = .allocate(capacity: count)
         _ = ChunkPool.shared
         if let image = HeapImage.adopted {
-            for index in 0..<count { (shards + index).initialize(to: Shard(in: image.texts, index)) }
+            for index in 0..<count { (shards + index).initialize(to: Mutex(Shard(in: image.texts, index))) }
             return
         }
-        for index in 0..<count { (shards + index).initialize(to: Shard()) }
+        for index in 0..<count { (shards + index).initialize(to: Mutex(Shard())) }
         for index in 0..<WellKnown.keywordCount { insert(WellKnown.text(index)) }
         for name in SymbolName.all { insert(name) }
     }
 
     private func insert(_ text: Text) {
-        shards[Int(text.hash >> (32 - Self.shardBits))].insert(text)
+        shards[Int(text.hash >> (32 - Self.shardBits))].withLock { $0.insert(text) }
     }
 
     /// `start` must have at least 16 readable bytes and `hash` must come from `TextHash`.
     func intern(_ start: UInt, _ count: Int, _ hash: UInt32) -> Text {
-        let shard = shards + Int(hash >> (32 - Self.shardBits))
-        os_unfair_lock_lock(&shard.pointee.lock)
-        defer { os_unfair_lock_unlock(&shard.pointee.lock) }
-        return shard.pointee.intern(start, count, hash)
+        shards[Int(hash >> (32 - Self.shardBits))].withLock { $0.intern(start, count, hash) }
     }
 
     // MARK: Saving
@@ -41,9 +39,7 @@ final class InternTable: @unchecked Sendable {
         let count = 1 << Int(Self.shardBits)
         var table = [UInt64](repeating: 0, count: count * 2)
         for index in 0..<count {
-            os_unfair_lock_lock(&shards[index].lock)
-            defer { os_unfair_lock_unlock(&shards[index].lock) }
-            let places = shards[index].places(upTo: end)
+            let places = shards[index].withLock { $0.places(upTo: end) }
             (table[index * 2], table[index * 2 + 1]) = (UInt64(places.count), UInt64(table.count))
             table += places
         }
@@ -51,7 +47,6 @@ final class InternTable: @unchecked Sendable {
     }
 
     private struct Shard: ~Copyable {
-        var lock = os_unfair_lock_s()
         private var arena = Arena()
         private var slots: UnsafeMutablePointer<UInt64>
         private var mask = 1023
