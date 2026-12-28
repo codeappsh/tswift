@@ -131,11 +131,11 @@ struct ValueSymbolLinks: PlacedLinks {
     }
     /// What an instantiated symbol was made from.
     @inline(__always) var target: Symbol {
-        get { Symbol(raw: place[ofSymbol: 2]) }
+        get { place.isOfSyntheticProperty ? .none : Symbol(raw: place[ofSymbol: 2]) }
         nonmutating set { place[ofSymbol: 2] = newValue.raw }
     }
     @inline(__always) var mapper: Mapper {
-        get { Mapper(raw: place[ofSymbol: 3]) }
+        get { place.isOfSyntheticProperty ? .none : Mapper(raw: place[ofSymbol: 3]) }
         nonmutating set { place[ofSymbol: 3] = newValue.raw }
     }
     @inline(__always) var writeType: Type {
@@ -143,17 +143,22 @@ struct ValueSymbolLinks: PlacedLinks {
         nonmutating set { place[4] = newValue.raw }
     }
     @inline(__always) var nameType: Type {
-        get { Type(raw: place[5]) }
+        get {
+            let type = Type(raw: place[5])
+            return type.isNone && place.symbol.checkFlags.has(.mapped) ? MappedSymbolLinks(place).keyType : type
+        }
         nonmutating set { place[5] = newValue.raw }
     }
-    /// The mapped type, union or intersection that a synthetic property belongs to.
+    /// The mapped type, union or intersection that a property was made for. Most of those have no mapper, and keep it there.
     @inline(__always) var containingType: Type {
-        get { Type(raw: place[6]) }
-        nonmutating set { place[6] = newValue.raw }
+        get { Type(raw: place.isOfSyntheticProperty ? place[ofSymbol: 3] : place[6]) }
+        nonmutating set {
+            if place.isOfSyntheticProperty { place[ofSymbol: 3] = newValue.raw } else { place[6] = newValue.raw }
+        }
     }
 }
 
-/// How a name was used. Properties of mapped types have something else in the slot, see `MappedSymbolLinks`.
+/// How a name was used.
 struct SymbolReferenceLinks: PlacedLinks {
     let place: ResultPlace
     @inline(__always) init(_ place: ResultPlace) { self.place = place }
@@ -169,10 +174,11 @@ struct MappedSymbolLinks: PlacedLinks {
     let place: ResultPlace
     @inline(__always) init(_ place: ResultPlace) { self.place = place }
     @inline(__always) var hasAny: Bool { place[8] != 0 }
-    /// The key of a property of a mapped type. Only for symbols with `CheckFlags.mapped`, which no name refers to.
+    /// The key of a property of a mapped type, which is also its name type if that has no value of its own. Only for
+    /// symbols with `CheckFlags.mapped`. They have no target, and keep it there.
     @inline(__always) var keyType: Type {
-        get { Type(raw: place[7]) }
-        nonmutating set { place[7] = newValue.raw }
+        get { Type(raw: place[ofSymbol: 2]) }
+        nonmutating set { place[ofSymbol: 2] = newValue.raw }
     }
     @inline(__always) var syntheticOrigin: Symbol {
         get { Symbol(raw: place[8]) }

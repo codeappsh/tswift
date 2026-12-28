@@ -136,7 +136,7 @@ struct ModuleSearch {
         module.fileExtension = Text(found.fileExtension)
         module.isExternalLibrary = isExternal
         module.usesTSExtension = found.usesTSExtension
-        module.packageName = Text(found.package.name)
+        module.packageName = found.package.name
         module.package = found.package
         return module
     }

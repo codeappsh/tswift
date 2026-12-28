@@ -621,10 +621,12 @@ extension Checker {
     // which also calls getSpreadType.
     func createJsxAttributesTypeFromAttributesProperty(_ openingLikeElement: Node, _ checkMode: CheckMode) -> Type {
         var allAttributesTable: SymbolTable = .none
-        if strictNullChecks {
-            allAttributesTable = SymbolTable.make()
+        // A fragment has no attributes.
+        let written = openingLikeElement.kind == .jsxOpeningFragment ? .none : openingLikeElement.attributes.properties.nodes
+        if strictNullChecks && written.some({ $0.kind == .jsxSpreadAttribute }) {
+            allAttributesTable = SymbolTable.make(room: written.count)
         }
-        var attributesTable = SymbolTable.make()
+        var attributesTable = SymbolTable.make(room: written.count)
         var attributesSymbol: Symbol = .none
         var attributeParent = openingLikeElement
         var spread = emptyJsxObjectType

@@ -68,6 +68,13 @@ struct ResultPlace {
     }
     static let slotsInSymbols = 3
 
+    @inline(__always) var symbol: Symbol { Symbol(raw: handle) }
+
+    /// Whether this is about a property that a checker made for a mapped type, union or intersection. It is not made
+    /// from another symbol with a mapper, so the places for those two are free.
+    @inline(__always)
+    var isOfSyntheticProperty: Bool { symbol.checkFlags.has(.mapped | .synthetic) }
+
     @inline(__always)
     private func entry(for place: UInt32) -> UnsafeMutablePointer<UInt32> {
         UnsafeMutablePointer(bitPattern: base).unsafelyUnwrapped + Int(place >> Results.blockShift)

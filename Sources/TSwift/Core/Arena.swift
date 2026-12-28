@@ -12,7 +12,7 @@ struct Arena: ~Copyable {
     /// Short pieces that were given back, by their size: a handle to `shortSizes` slots with the first of each. The
     /// first slot of a piece leads to the next. As long as there are none, this is nothing, which reads as zeros.
     private var short: UInt32 = 0
-    private static let shortSizes = 32
+    static let shortSizes = 32
     /// Whether this goes on in spare storage, which is part of a chunk that is known already.
     private var isInSpare = false
     private let isForSymbols: Bool
@@ -96,12 +96,14 @@ struct Arena: ~Copyable {
 
     /// Like `allocate`, but looks first at what other maps left behind.
     mutating func allocateStorage(slots: Int) -> UInt32 {
+        if slots < Self.shortSizes { return allocateShort(slots: slots) }
         let reused = spare?.take(slots: slots) ?? 0
         return reused != 0 ? reused : Heap.handle(allocate(slots &* 4))
     }
 
     /// Takes back storage that nothing refers to any more. It has to come from this arena.
     mutating func reuse(_ handle: UInt32, slots: Int) {
+        if slots < Self.shortSizes { return reuseShort(handle, slots: slots) }
         if spare == nil { spare = SpareStorage() }
         spare?.add(handle, slots: slots)
     }

@@ -5,6 +5,27 @@ extension Slice {
         if start > 1 { CurrentArena.reuseShort(start &- 1, slots: capacity &+ 1) }
     }
 
+    /// Like `append`, for a list that nothing else refers to yet: what it outgrows is used again.
+    @inline(__always)
+    mutating func push(_ element: Element) {
+        if _slowPath(count == capacity) {
+            let outgrown = self
+            append(element)
+            outgrown.discard()
+        } else {
+            append(element)
+        }
+    }
+
+    /// This list without the room it does not need, once it is complete. For the same kind of list as `push`.
+    func trimmed() -> Slice {
+        // The room of a long list is not used again, so a copy would only add to it.
+        if capacity &- count < 2 || isEmpty || capacity &+ 1 >= Arena.shortSizes { return self }
+        let exact = copied()
+        discard()
+        return exact
+    }
+
     /// A copy with one more element and no room for others, for lists in records: those forget what room they had.
     func adding(_ element: Element) -> Slice {
         var result = Slice(capacity: count &+ 1)

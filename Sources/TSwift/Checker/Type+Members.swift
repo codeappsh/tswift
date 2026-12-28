@@ -21,7 +21,7 @@ extension Checker {
         if type.members.isNone {
             let properties = properties(of: type)
             if properties.isEmpty { return .none }
-            let members = SymbolTable.make()
+            let members = SymbolTable.make(room: properties.count)
             for property in properties { members.set(property.name, property) }
             type.members = members
         }

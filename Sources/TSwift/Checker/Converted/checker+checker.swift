@@ -12916,10 +12916,11 @@ extension Checker {
         // Grammar checking
         checkGrammarObjectLiteralExpression(node.asObjectLiteralExpression, inDestructuringPattern)
         var allPropertiesTable: SymbolTable = .none
-        if strictNullChecks {
-            allPropertiesTable = SymbolTable.make()
+        let written = node.properties.nodes
+        if strictNullChecks && written.some({ $0.kind == .spreadAssignment }) {
+            allPropertiesTable = SymbolTable.make(room: written.count)
         }
-        var propertiesTable = SymbolTable.make()
+        var propertiesTable = SymbolTable.make(room: written.count)
         var propertiesArray: Slice<Symbol> = .none
         var spread = emptyObjectType
         pushCachedContextualType(node)
@@ -13204,7 +13205,6 @@ extension Checker {
             }
             return getIntersectionType(.of(left, right))
         }
-        let members = SymbolTable.make()
         var skippedPrivateMembers: HandleSet<Text> = .none
         var indexInfos: Slice<IndexInfo> = .none
         if left == emptyObjectType {
@@ -13212,14 +13212,16 @@ extension Checker {
         } else {
             indexInfos = getUnionIndexInfos(.of(left, right))
         }
-        for rightProp in getPropertiesOfType(right) {
+        let (rightProperties, leftProperties) = (getPropertiesOfType(right), getPropertiesOfType(left))
+        let members = SymbolTable.make(room: leftProperties.count + rightProperties.count)
+        for rightProp in rightProperties {
             if getDeclarationModifierFlagsFromSymbol(rightProp).has(.private | .protected) {
                 skippedPrivateMembers.insert(rightProp.name)
             } else if isSpreadableProperty(rightProp) {
                 members.set(rightProp.name, getSpreadSymbol(rightProp, readonly))
             }
         }
-        for leftProp in getPropertiesOfType(left) {
+        for leftProp in leftProperties {
             if skippedPrivateMembers.contains(leftProp.name) || !isSpreadableProperty(leftProp) {
                 continue
             }
@@ -16882,7 +16884,7 @@ extension Checker {
             }
             return getTypeAliasInstantiation(omitTypeAlias, .of(source, omitKeyType), .none)
         }
-        let members = SymbolTable.make()
+        let members = SymbolTable.make(room: spreadableProperties.count)
         for prop in spreadableProperties {
             members.set(prop.name, getSpreadSymbol(prop, false))
         }
@@ -17444,8 +17446,9 @@ extension Checker {
                 return cached
             }
         }
-        let members = SymbolTable.make()
-        for prop in getPropertiesOfObjectType(t) {
+        let properties = getPropertiesOfObjectType(t)
+        let members = SymbolTable.make(room: properties.count)
+        for prop in properties {
             members.set(prop.name, getWidenedProperty(prop, context))
         }
         if context.exists {
@@ -17955,11 +17958,11 @@ extension Checker {
                 for current in types {
                     for prop in getPropertiesOfType(current) where checked.add(prop.name) {
                         let combinedProp = getPropertyOfUnionOrIntersectionType(t, prop.name, t.flags.has(.intersection))
-                        if combinedProp.exists { props.append(combinedProp) }
+                        if combinedProp.exists { props.push(combinedProp) }
                     }
                 }
             }
-            d.resolvedProperties = props
+            d.resolvedProperties = props.trimmed()
         }
         return d.resolvedProperties
     }
@@ -18325,9 +18328,11 @@ extension Checker {
         // Its room is used again for the next layout.
         var layoutBaseIndices = layoutBaseIndices
         self.layoutBaseIndices = .none
+        // Those of the largest base type that is resolved already. Others mostly repeat them.
+        let inheritedCount = baseTypes.reduce(0) { max($0, $1.objectFlags.has(.reference) ? $1.lazy.layout.members.count : 0) }
         func addMember(_ symbol: Symbol, _ baseIndex: Int) {
             if layoutMembers.isNone {
-                layoutMembers = SymbolTable.make()
+                layoutMembers = SymbolTable.make(room: t.declaredMembers.count + inheritedCount)
             }
             if layoutMembers.addIfAbsent(symbol.name, symbol) {
                 layoutBaseIndices.append(baseIndex)
@@ -19893,7 +19898,7 @@ extension Checker {
         if symbols.isEmpty {
             return .none
         }
-        let result = SymbolTable.make()
+        let result = SymbolTable.make(room: symbols.count)
         for symbol in symbols {
             result.set(symbol.name, instantiateSymbol(symbol, m))
         }
@@ -20021,7 +20026,7 @@ extension Checker {
                     prop.checkFlags = lateFlag | .mapped | (isReadonly ? .readonly : .none) | (stripOptional ? .stripOptional : .none)
                     let valueLinks = valueSymbolLinks.get(prop)
                     valueLinks.containingType = t
-                    valueLinks.nameType = propNameType
+                    if propNameType != keyType { valueLinks.nameType = propNameType }
                     let mappedLinks = mappedSymbolLinks.get(prop)
                     mappedLinks.keyType = keyType
                     if modifiersProp.exists {
@@ -20684,6 +20689,7 @@ extension Checker {
             propSet.insert(singleProp)
         }
         var declarations: Slice<Node> = .none
+        var hasOwnDeclarations = false
         var firstType: Type = .none
         var nameType: Type = .none
         var propTypes: Slice<Type> = .none
@@ -20696,8 +20702,17 @@ extension Checker {
             } else if prop.valueDeclaration.exists && prop.valueDeclaration != firstValueDeclaration {
                 hasNonUniformValueDeclaration = true
             }
-            for declaration in prop.declarationList {
-                declarations = declarations.appendingIfUnique(declaration)
+            // Mostly, all of them come from the same declarations.
+            if declarations.isEmpty {
+                declarations = prop.declarationList
+            } else {
+                for declaration in prop.declarationList where !declarations.contains(declaration) {
+                    if !hasOwnDeclarations {
+                        declarations = declarations.copied()
+                        hasOwnDeclarations = true
+                    }
+                    declarations.push(declaration)
+                }
             }
             let t = getTypeOfSymbol(prop)
             if firstType.isNone {
@@ -20720,11 +20735,11 @@ extension Checker {
             if t.flags.has(.never) && t != uniqueLiteralType {
                 checkFlags |= .hasNeverType
             }
-            propTypes.append(t)
+            propTypes.push(t)
         }
-        propTypes.append(contentsOf: indexTypes)
+        for type in indexTypes { propTypes.push(type) }
         let result = newSymbolEx(propFlags | optionalFlag, name, checkFlags | syntheticFlag)
-        result.declarationList = declarations
+        result.declarationList = hasOwnDeclarations ? declarations.trimmed() : declarations
         if !hasNonUniformValueDeclaration && firstValueDeclaration.exists {
             result.valueDeclaration = firstValueDeclaration
             // Inherit information about parent type.
@@ -21527,6 +21542,8 @@ extension Checker {
                     }
                 }
             }
+            // A mapper of one type parameter has its replacement in it.
+            if typeArguments.count == 1 { typeArguments.discard() }
         }
         return result
     }
@@ -21639,6 +21656,8 @@ extension Checker {
                     result = getConditionalType(root, newMapper, forConstraint, alias)
                 }
                 root.instantiations[key] = result
+                // A mapper of one type parameter has its replacement in it.
+                if typeArguments.count == 1 { typeArguments.discard() }
             }
             return result
         }
@@ -26812,8 +26831,9 @@ extension Checker {
     }
 
     func transformTypeOfMembers(_ t: Type, _ f: (Type) -> Type) -> SymbolTable {
-        let members = SymbolTable.make()
-        for var property in getPropertiesOfObjectType(t) {
+        let properties = getPropertiesOfObjectType(t)
+        let members = SymbolTable.make(room: properties.count)
+        for var property in properties {
             let original = getTypeOfSymbol(property)
             let updated = f(original)
             if updated != original {
@@ -29051,6 +29071,7 @@ extension Checker {
         if t.flags.has(.intersection) {
             var types: Slice<Type> = .none
             var indexInfoCandidates: Slice<Type> = .none
+            defer { indexInfoCandidates.discard() }
             var ignoreIndexInfos = false
             for constituentType in t.types {
                 if !constituentType.flags.has(.object) {
@@ -29064,11 +29085,12 @@ extension Checker {
                 let propertyType = getTypeOfConcretePropertyOfContextualType(constituentType, name)
                 if propertyType.isNone {
                     if !ignoreIndexInfos {
-                        indexInfoCandidates.append(constituentType)
+                        indexInfoCandidates.push(constituentType)
                     }
                     continue
                 }
                 ignoreIndexInfos = true
+                indexInfoCandidates.discard()
                 indexInfoCandidates = .none
                 types = appendContextualPropertyTypeConstituent(types, propertyType)
             }
@@ -29080,6 +29102,7 @@ extension Checker {
                 return .none
             }
             if types.count == 1 {
+                defer { types.discard() }
                 return types[0]
             }
             return getIntersectionType(types)

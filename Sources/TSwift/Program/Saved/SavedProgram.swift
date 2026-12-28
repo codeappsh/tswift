@@ -69,7 +69,7 @@ final class SavedProgram: @unchecked Sendable {
     }
     func package(_ index: Int) -> PackageID {
         if word(index + 1) == 0 { return PackageID() }
-        return PackageID(name: string(index), version: string(index + 2), file: string(index + 4), peers: string(index + 6))
+        return PackageID(name: text(index), version: text(index + 2), file: text(index + 4), peers: text(index + 6))
     }
 
     // MARK: Files

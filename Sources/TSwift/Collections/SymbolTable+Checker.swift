@@ -2,6 +2,9 @@
 extension SymbolTable {
     static func make() -> SymbolTable { CurrentArena.use { make(in: &$0) } }
 
+    /// For a known number of names, or for one that will hardly be missed.
+    static func make(room: Int) -> SymbolTable { CurrentArena.use { make(room: Swift.max(room, 1), in: &$0) } }
+
     func set(_ name: Text, _ symbol: Symbol) { CurrentArena.use { set(name, symbol, in: &$0) } }
 
     /// Returns whether the name is new.

@@ -1,21 +1,27 @@
 /// Memory inside an arena that a map moved out of when it grew, for whatever comes next.
 ///
 /// Growing by doubling leaves as much behind as a map takes in the end. A tenth of all memory was like that on
-/// large projects. Small pieces wait for the next map that grows to the same size. An arena goes on in large ones
-/// as if they were new chunks.
+/// large projects. Small pieces wait for the next map that grows to the same size. When its chunk is full, an arena
+/// goes on in what waited in vain, large pieces first, as if they were new chunks.
 struct SpareStorage {
     private static let largeSlots = 1024
     /// The first piece of every small size, by `sizeClass`. The first slot of a piece leads to the next.
-    private var small = [UInt32](repeating: 0, count: 20)
+    private var small = [UInt32](repeating: 0, count: 30)
     private var large: [Chunk] = []
+    /// Going on in even smaller pieces would take more time than it saves memory.
+    private static let leastSlots = 64
 
-    /// Maps ask for powers of two and three times those. Nothing for other sizes, which are rare.
+    /// Maps ask for powers of two, and three and nine times those. Nothing for other sizes, which are rare.
     @inline(__always)
     private static func sizeClass(_ slots: Int) -> Int? {
         let zeros = slots.trailingZeroBitCount
         let odd = slots >> zeros
-        if odd == 1 { return zeros * 2 }
-        return odd == 3 ? zeros * 2 + 1 : nil
+        switch odd {
+        case 1: return zeros * 3
+        case 3: return zeros * 3 + 1
+        case 9: return zeros * 3 + 2
+        default: return nil
+        }
     }
 
     mutating func add(_ handle: UInt32, slots: Int) {
@@ -37,7 +43,13 @@ struct SpareStorage {
     }
 
     mutating func takeLarge(atLeast bytes: UInt) -> Chunk? {
-        guard let index = large.lastIndex(where: { $0.bytes >= bytes }) else { return nil }
-        return large.remove(at: index)
+        if let index = large.lastIndex(where: { $0.bytes >= bytes }) { return large.remove(at: index) }
+        for size in small.indices.reversed() where small[size] != 0 {
+            let slots = [1, 3, 9][size % 3] << (size / 3)
+            if slots < Self.leastSlots || slots * 4 < bytes { continue }
+            let start = Heap.base + UInt(take(slots: slots)) << 2
+            return Chunk(start: start, end: start + UInt(slots) << 2)
+        }
+        return nil
     }
 }

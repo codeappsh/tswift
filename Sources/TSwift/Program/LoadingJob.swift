@@ -85,10 +85,13 @@ final class LoadingJob: @unchecked Sendable {
     private func number(_ references: inout [ProgramFile.Reference], _ known: inout [ProgramFile]) {
         for index in references.indices {
             if let output = loader.references?.output(of: references[index].path) { references[index].redirect(to: output) }
+            // Of the many copies of a path, only the first one stays.
+            if let known = numbers.index(forKey: references[index].key) {
+                references[index].refer(to: numbers[known].key, number: numbers[known].value)
+                continue
+            }
             let next = files.count
-            let number = numbers[references[index].key, default: next]
-            references[index].number = number
-            if number < next { continue }
+            references[index].number = next
             numbers[references[index].key] = next
             let file = loader.known.isEmpty ? nil : loader.known[references[index].key]
             files.append(file)

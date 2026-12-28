@@ -25,7 +25,7 @@ struct SavedWords {
     }
 
     mutating func add(_ package: PackageID) {
-        for part in [package.name, package.version, package.file, package.peers] { add(part) }
+        for part in [package.name, package.version, package.file, package.peers] { add(part.string) }
     }
 
     mutating func add(_ condition: SavedCondition) {

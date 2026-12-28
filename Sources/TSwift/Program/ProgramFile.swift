@@ -27,6 +27,8 @@ final class ProgramFile {
             (self.package, self.isExternal) = (package, isExternal)
         }
 
+        mutating func refer(to key: PathKey, number: Int) { (self.key, self.number) = (key, number) }
+
         /// Another file stands for this one.
         mutating func redirect(to path: String) { key = PathKey(path) }
     }

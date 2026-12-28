@@ -35,10 +35,17 @@ enum PackageName {
 
 /// Which package a file is from. Two copies of the same one are interchangeable.
 struct PackageID: Hashable, Sendable {
-    var name = ""
-    var version = ""
+    var name = Text.none
+    var version = Text.none
     /// The path within the package.
-    var file = ""
+    var file = Text.none
     /// The versions of the packages it is used with.
-    var peers = ""
+    var peers = Text.none
+}
+
+extension PackageID {
+    init(name: String, version: String, file: String, peers: String) {
+        func text(_ part: String) -> Text { part.isEmpty ? .none : Text(part) }
+        self.init(name: text(name), version: text(version), file: text(file), peers: text(peers))
+    }
 }

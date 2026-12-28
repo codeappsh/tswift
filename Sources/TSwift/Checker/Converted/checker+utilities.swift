@@ -309,7 +309,7 @@ func createSymbolTable(_ symbols: Slice<Symbol>) -> SymbolTable {
     if symbols.isEmpty {
         return .none
     }
-    let result = SymbolTable.make()
+    let result = SymbolTable.make(room: symbols.count)
     for symbol in symbols {
         result.set(symbol.name, symbol)
     }

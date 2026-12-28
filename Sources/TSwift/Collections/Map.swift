@@ -11,18 +11,25 @@ extension MapKey where Self: SlotValue {
 /// A hash table in the heap that keeps the order things were added in. Copies are the same map.
 ///
 /// Slots: count, entries used, room, entries, index. An entry is a 64-bit key and a value. Small maps
-/// are searched in order. Larger ones have an index: entry numbers plus one, in twice as many slots. The upper bits
-/// of each say something about the key, so that hardly any entry is looked at in vain.
+/// are searched in order. Larger ones have an index: entry numbers plus one, with places for twice as many. The upper
+/// bits of each say something about the key, so that hardly any entry is looked at in vain. They take 16 bits, or 32
+/// in maps with room for more than those can count.
 struct Map<Key: MapKey, Value: SlotValue>: Handle {
     var raw: UInt32
     private static var entrySlots: Int { 3 }
     private static var firstRoom: Int { 4 }
     private static var scanLimit: Int { 8 }
+    private static var shortNumbers: Int { 1 << 9 }
+    private static var largeRoom: Int { 1 << 10 }
     /// The upper half of the key of an entry that was removed.
     private static var removed: UInt32 { .max }
 
     @inline(__always) init(raw: UInt32) { self.raw = raw }
-    @inline(__always) static func make() -> Map { Map(raw: CurrentArena.allocateZeroed(slots: 5)) }
+    @inline(__always) static func make() -> Map {
+        let raw = CurrentArena.allocateShort(slots: 5)
+        for slot in 0..<5 { Heap.store(raw, slot, 0) }
+        return Map(raw: raw)
+    }
 
     @inline(__always) var count: Int { Int(Heap.load(raw, 0)) }
     @inline(__always) var isEmpty: Bool { count == 0 }
@@ -74,7 +81,7 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
         if used &* 16 < indexSize, !hasGaps {
             for position in (0..<used).reversed() { removeFromIndex(position) }
         } else {
-            Heap.pointer(index).initializeMemory(as: UInt32.self, repeating: 0, count: indexSize)
+            Heap.pointer(index).initializeMemory(as: UInt32.self, repeating: 0, count: indexSlots)
         }
     }
 
@@ -114,18 +121,18 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
         if isNone { return }
         CurrentArena.use {
             if room != 0 { $0.reuse(entries, slots: room &* Self.entrySlots) }
-            if index != 0 { $0.reuse(index, slots: indexSize) }
+            if index != 0 { $0.reuse(index, slots: indexSlots) }
             $0.reuseShort(raw, slots: 5)
         }
     }
 
-    /// Moves to twice the room, and leaves out what was removed.
+    /// Moves to where there is more room, and leaves out what was removed.
     private func grow() {
         let (oldUsed, old) = (used, self)
         let oldEntries = entries
-        let newRoom = max(count &* 2, Self.firstRoom)
+        let newRoom = Self.room(after: count)
         precondition(newRoom < 1 << Self.numberBits, "A map has too many entries")
-        let (oldRoom, oldIndex, oldIndexSize) = (room, index, index == 0 ? 0 : indexSize)
+        let (oldRoom, oldIndex, oldIndexSize) = (room, index, index == 0 ? 0 : indexSlots)
         let grown = CurrentArena.use { $0.allocateStorage(slots: newRoom &* Self.entrySlots) }
         var kept = 0
         for position in 0..<oldUsed where old.isLive(position) {
@@ -141,10 +148,19 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
             if oldIndex != 0 { $0.reuse(oldIndex, slots: oldIndexSize) }
         }
         if newRoom <= Self.scanLimit { return }
-        let index = CurrentArena.use { $0.allocateStorage(slots: indexSize) }
-        Heap.pointer(index).initializeMemory(as: UInt32.self, repeating: 0, count: indexSize)
+        let index = CurrentArena.use { $0.allocateStorage(slots: indexSlots) }
+        Heap.pointer(index).initializeMemory(as: UInt32.self, repeating: 0, count: indexSlots)
         Heap.store(raw, 4, index)
         for position in 0..<kept { insertInIndex(key(at: position), position) }
+    }
+
+    /// Powers of two. Maps of middling size, most of which never fill their last step, also stop halfway in between.
+    /// The few large ones leave too much behind each time for that.
+    private static func room(after count: Int) -> Int {
+        let least = count &+ count / 4 &+ 1
+        if least <= firstRoom { return firstRoom }
+        let power = 1 << (Int.bitWidth - (least - 1).leadingZeroBitCount)
+        return least > scanLimit && power <= largeRoom && least <= power / 4 * 3 ? power / 4 * 3 : power
     }
 
     @inline(__always)
@@ -155,46 +171,67 @@ struct Map<Key: MapKey, Value: SlotValue>: Handle {
     /// A power of two, at least twice the room.
     @inline(__always) private var indexSize: Int { 1 &<< (Int.bitWidth &- (room &* 2 &- 1).leadingZeroBitCount) }
 
-    private static var numberBits: UInt32 { 25 }
+    @inline(__always) private var hasShortIndex: Bool { room < Self.shortNumbers }
+    private var indexSlots: Int { hasShortIndex ? indexSize / 2 : indexSize }
+
+    private static var numberBits: Int { 25 }
 
     /// Where the search for a key starts, before it is cut to the size of the index, and the bits that go with its number.
     @inline(__always)
-    private static func hash(_ key: UInt64) -> (start: Int, tag: UInt32) {
+    private static func hash<Number: FixedWidthInteger>(_ key: UInt64, _: Number.Type) -> (start: Int, tag: Number) {
         let mixed = key &* 0x9E37_79B9_7F4A_7C15
-        return (Int(truncatingIfNeeded: mixed >> 32), UInt32(truncatingIfNeeded: mixed >> 57) &<< numberBits)
+        return (Int(truncatingIfNeeded: mixed >> 32), Number(truncatingIfNeeded: mixed >> 57) &<< Number(Number.bitWidth - 7))
+    }
+
+    @inline(__always)
+    private func places<Number: FixedWidthInteger>(_: Number.Type) -> UnsafeMutablePointer<Number> {
+        Heap.pointer(index).assumingMemoryBound(to: Number.self)
     }
 
     private func insertInIndex(_ key: UInt64, _ position: Int) {
-        let (index, mask) = (index, indexSize &- 1)
-        let (start, tag) = Self.hash(key)
-        var slot = start & mask
-        while Heap.load(index, slot) != 0 { slot = (slot &+ 1) & mask }
-        Heap.store(index, slot, UInt32(truncatingIfNeeded: position &+ 1) | tag)
+        if hasShortIndex { insert(key, position, UInt16.self) } else { insert(key, position, UInt32.self) }
+    }
+
+    @inline(__always)
+    private func insert<Number: FixedWidthInteger>(_ key: UInt64, _ position: Int, _: Number.Type) {
+        let (places, mask) = (places(Number.self), indexSize &- 1)
+        let (start, tag) = Self.hash(key, Number.self)
+        var place = start & mask
+        while places[place] != 0 { place = (place &+ 1) & mask }
+        places[place] = Number(truncatingIfNeeded: position &+ 1) | tag
     }
 
     /// Only for the entry that was added last, as those after it may have been put further along because of it.
     private func removeFromIndex(_ position: Int) {
-        let (index, mask) = (index, indexSize &- 1)
-        var slot = Self.hash(key(at: position)).start & mask
-        while true {
-            if Int(Heap.load(index, slot) & (1 &<< Self.numberBits &- 1)) == position &+ 1 {
-                Heap.store(index, slot, 0)
-                return
-            }
-            slot = (slot &+ 1) & mask
-        }
+        if hasShortIndex { remove(position, UInt16.self) } else { remove(position, UInt32.self) }
+    }
+
+    @inline(__always)
+    private func remove<Number: FixedWidthInteger>(_ position: Int, _: Number.Type) {
+        let (places, mask) = (places(Number.self), indexSize &- 1)
+        let (start, tag) = Self.hash(key(at: position), Number.self)
+        let number = Number(truncatingIfNeeded: position &+ 1) | tag
+        var place = start & mask
+        while places[place] != number { place = (place &+ 1) & mask }
+        places[place] = 0
     }
 
     private func findInIndex(_ key: UInt64) -> Int {
-        let (index, mask) = (index, indexSize &- 1)
-        let (start, tag) = Self.hash(key)
-        var slot = start & mask
+        hasShortIndex ? find(key, UInt16.self) : find(key, UInt32.self)
+    }
+
+    @inline(__always)
+    private func find<Number: FixedWidthInteger>(_ key: UInt64, _: Number.Type) -> Int {
+        let (places, mask) = (places(Number.self), indexSize &- 1)
+        let (start, tag) = Self.hash(key, Number.self)
+        var place = start & mask
         while true {
-            let found = Heap.load(index, slot)
+            let found = places[place]
             if found == 0 { return -1 }
+            // Those with another tag give a number that is too large.
             let position = Int(found ^ tag) &- 1
-            if position < 1 &<< Self.numberBits, self.key(at: position) == key { return position }
-            slot = (slot &+ 1) & mask
+            if position < 1 &<< (Number.bitWidth &- 7), self.key(at: position) == key { return position }
+            place = (place &+ 1) & mask
         }
     }
 }
