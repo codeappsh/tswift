@@ -65,6 +65,28 @@ import TypeScriptLibrary
         #expect(try example.labels("import * as other from './other'; other.‸") == ["after"])
     }
 
+    @Test func tagsAndParametersInComments() throws {
+        let example = try Example(["main.ts": ""])
+        let function = "export function f(first: number, second = 2) {}"
+        #expect(try example.labels("/** @depre‸ */ \(function)").contains("deprecated"))
+        #expect(try example.list("/** @depre‸cated */ \(function)")?.word == 5..<15)
+        #expect(try example.labels("/**\n * mail me@home‸\n */ \(function)").isEmpty)
+        #expect(try example.labels("/**\n * @param f‸\n */ \(function)") == ["first", "second"])
+        #expect(try example.labels("/**\n * @param first one\n * @param {number} ‸\n */ \(function)") == ["second"])
+    }
+
+    @Test func typesInCommentsOfJavaScript() throws {
+        let example = try Example(["main.js": "", "types.d.ts": "export interface Alpha { one: 1 }\nexport type Beta = Alpha | null"], options: ["allowJs": "true", "checkJs": "true"])
+        let start = "/** @import { Alpha } from './types' */\n"
+        #expect(try example.labels(start + "/** @type {Al‸} */\nexport let x", in: "main.js").contains("Alpha"))
+        #expect(try example.labels("/** @template T\n * @param {T‸} a */\nexport function f(a) {}", in: "main.js").contains("T"))
+        #expect(try example.labels("/** @type {import('./types').‸} */\nexport let x", in: "main.js") == ["Alpha", "Beta"])
+        #expect(try example.labels("/** @import { Alpha, ‸ } from './types' */\nexport {}", in: "main.js").contains("Beta"))
+        #expect(try !example.labels(start + "export let x = Al‸", in: "main.js").contains("Alpha"))
+        let list = try example.list("/** @type {Be‸} */\nexport let x", in: "main.js")
+        #expect(list?.items.first { $0.label == "Beta" }?.insertText == "import(\"./types\").Beta")
+    }
+
     @Test func nothingInCommentsAndText() throws {
         let example = try Example(["main.ts": ""])
         #expect(try example.list("// a‸") == nil)

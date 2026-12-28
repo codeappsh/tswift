@@ -12,6 +12,8 @@ extension CompletionSearch {
         for symbol in checker.getSymbolsInScope(scope, meaning) {
             let isOwn = checker.isArgumentsSymbol(symbol) || symbol.isDeclared(in: file)
             let isTypeOnly = needsValue && !symbol.flags.has(.value) && symbol.declarationList.some(isTypeOnlyImportDeclaration)
+            // An `@import` in a comment cannot be made one for values.
+            if isTypeOnly, isJavaScript { continue }
             add(symbol, isOwn ? .normal : .global, isTypeOnly ? .typeOnlyImport : [])
         }
         if scope.kind != .sourceFile { collectMembersOfThis(scope) }

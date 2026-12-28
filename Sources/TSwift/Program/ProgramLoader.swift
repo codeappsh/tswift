@@ -27,9 +27,11 @@ struct ProgramLoader {
         let resolver = resolver ?? ModuleResolver(options: options, fileSystem: fileSystem, directory: directory)
         let job = LoadingJob(self, resolver, memory)
         var (roots, diagnostics) = roots(paths, resolver)
-        let types = automaticTypes(resolver)
-        roots += types.references
-        diagnostics += types.diagnostics
+        if !paths.isEmpty {
+            let types = automaticTypes(resolver)
+            roots += types.references
+            diagnostics += types.diagnostics
+        }
         job.add(&roots)
         WorkerThreads.run(threads) { _ in job.run() }
         var order = FileOrder(files: job.files, saved: saved, mergesPackages: options.deduplicatePackages != .false,

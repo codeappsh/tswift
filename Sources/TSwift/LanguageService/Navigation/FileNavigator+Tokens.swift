@@ -9,7 +9,7 @@ extension FileNavigator {
     }
 
     private func token(at pos: Int, countsTrivia: Bool, endingThere isWanted: ((Node) -> Bool)?) -> Node {
-        var current = file.node
+        var current = root
         while true {
             var next = Node.none
             var left = current.pos
@@ -47,7 +47,7 @@ extension FileNavigator {
     // MARK: Before
 
     /// The last token that starts before `pos`.
-    func precedingToken(before pos: Int) -> Node { precedingToken(before: pos, in: file.node) }
+    func precedingToken(before pos: Int) -> Node { precedingToken(before: pos, in: root) }
 
     func precedingToken(before pos: Int, in node: Node) -> Node {
         if node.isTokenWithText, node.kind != .endOfFile { return node }

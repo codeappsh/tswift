@@ -15,7 +15,7 @@ extension CompletionSearch {
         let found = ImportSuggestions(finder, request).find(in: selection.indexes, except: hidden)
         items.reserveCapacity(items.count + found.count)
         var seen: Set<HashedKey> = []
-        let ending = importStatement == nil || navigator.usesSemicolons ? ";" : ""
+        let ending = importStatement == nil || !isInComment && navigator.usesSemicolons ? ";" : ""
         for suggestion in found {
             let (fix, export) = (suggestion.fix, suggestion.export)
             let nameHash = fix.name == export.name ? export.nameHash : PathKey.hash(fix.name)
@@ -52,7 +52,7 @@ extension CompletionSearch {
     private func complete(_ item: inout CompletionItem, with fix: ImportFix) {
         switch fix.kind {
         case .useNamespace: item.insertText = "\(fix.namespace).\(fix.name)"
-        case .qualifyType: item.insertText = "import(\(quoted(Text(fix.path)))).\(fix.name)"
+        case .qualifyType: item.insertText = "import(\(quoted(Text(fix.path)).string)).\(fix.name)"
         case .addToExisting, .addNew, .dropType: item.fix = fix
         }
         if item.insertText != nil { item.filterText = fix.name }
@@ -67,7 +67,7 @@ extension CompletionSearch {
 
     /// The whole statement, without a semicolon.
     private func text(of statement: ImportStatement, _ fix: ImportFix, _ form: ImportFix.Form) -> String {
-        let start = statement.isTypeOnly ? "import type " : "import "
+        let start = isInComment ? "@import " : statement.isTypeOnly ? "import type " : "import "
         let path = quoted(Text(fix.path)).string
         return switch form {
         case .commonJS: "\(start)\(fix.name) = require(\(path))"

@@ -2,7 +2,7 @@
 extension ImportPathWriter {
     /// Nothing if only a path into `node_modules` would lead there.
     func editingPath(to path: String) -> String? {
-        let places = places(of: path)
+        let places = places(of: path).map(\.path)
         if let existing = existingImport(of: places) { return existing }
         var (packageName, relative): (String?, String?)
         for place in places {

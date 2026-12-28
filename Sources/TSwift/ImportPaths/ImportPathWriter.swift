@@ -15,23 +15,34 @@ struct ImportPathWriter {
     var mode: ModuleKind { requestedMode == .none ? program.getDefaultResolutionModeForFile(importer) : requestedMode }
 
     /// In order: what the file imports already, the `paths` option, the name of a package, a relative path.
+    /// The name of a package that leads to what another project builds comes before all of these but the first.
     func path(to file: SourceFileNode) -> String {
         let places = places(of: file.fileName.string)
-        if let existing = existingImport(of: places) { return existing }
-        let isInPackages = places.contains { Path.isInPackages($0) }
+        if let existing = existingImport(of: places.map(\.path)) { return existing }
+        let isInPackages = places.contains { Path.isInPackages($0.path) }
+        var fromOptions: String?
+        var fromBuilt: String?
         var packageName: String?
         var relative: String?
         for place in places {
-            let isPlaceInPackages = Path.isInPackages(place)
-            let name = isPlaceInPackages ? self.packageName(of: place) : nil
+            let isPlaceInPackages = Path.isInPackages(place.path)
+            let name = isPlaceInPackages ? self.packageName(of: place.path) : nil
             packageName = packageName ?? name
-            guard let local = name == nil ? localPath(to: place) : pathFromOptions(to: place) else { continue }
-            if !Path.isRelative(local), !Path.isAbsolute(local), !Path.isInPackages(local) { return local }
+            if place.isOutput {
+                if name != nil { return packageName ?? "" }
+                fromBuilt = fromBuilt ?? pathFromOptions(to: place.path)
+                continue
+            }
+            guard let local = name == nil ? localPath(to: place.path) : pathFromOptions(to: place.path) else { continue }
+            if !Path.isRelative(local), !Path.isAbsolute(local), !Path.isInPackages(local) {
+                fromOptions = fromOptions ?? local
+                continue
+            }
             // A relative path past the packages would only work on this computer. Going through
             // `node_modules` instead lets the caller notice that it cannot be published.
             if !isInPackages || isPlaceInPackages { relative = relative ?? local }
         }
-        return packageName ?? relative ?? file.fileName.string
+        return fromOptions ?? fromBuilt ?? packageName ?? relative ?? file.fileName.string
     }
 
     /// An import that is in the file and leads to one of the places.
@@ -51,15 +62,33 @@ struct ImportPathWriter {
 
     // MARK: Where a file is
 
+    struct Place {
+        let path: String
+        /// Whether this is what another project builds from the file.
+        let isOutput: Bool
+    }
+
     /// Every path of a file, through links and copies of its package, with the closest to the importing file first.
-    func places(of path: String) -> [String] {
-        let targets = [path] + program.copies(of: path)
+    ///
+    /// For what another project builds, these are the paths of its source as well.
+    func places(of path: String) -> [Place] {
+        let source = program.references?.origin(of: path)?.source ?? path
+        let ownPlaces = places(of: [source] + program.copies(of: source)).map { Place(path: $0, isOutput: false) }
+        guard let output = program.references?.output(of: source) else { return sorted(ownPlaces) }
+        return sorted(places(of: [output]).map { Place(path: $0, isOutput: true) } + ownPlaces)
+    }
+
+    private func places(of targets: [String]) -> Set<String> {
         let linked = program.linkedFolders.paths(to: targets, from: importer.fileName.string)
         let hidesInternals = !linked.isEmpty || !targets.allSatisfy(Path.isInternal)
-        let places = Set(linked + targets.filter { !hidesInternals || !Path.isInternal($0) })
-        return places.map { (path: $0, distance: distance(to: $0), depth: $0.utf8.count { $0 == UInt8(ascii: "/") }) }
-            .sorted { ($0.distance, $0.depth, $0.path) < ($1.distance, $1.depth, $1.path) }
-            .map(\.path)
+        return Set(linked + targets.filter { !hidesInternals || !Path.isInternal($0) })
+    }
+
+    private func sorted(_ places: [Place]) -> [Place] {
+        func rank(_ place: Place) -> (Int, Int, Int, String) {
+            (distance(to: place.path), place.isOutput ? 0 : 1, place.path.utf8.count { $0 == UInt8(ascii: "/") }, place.path)
+        }
+        return places.map { (place: $0, rank: rank($0)) }.sorted { $0.rank < $1.rank }.map(\.place)
     }
 
     /// How many folders one has to go up until the path is below.

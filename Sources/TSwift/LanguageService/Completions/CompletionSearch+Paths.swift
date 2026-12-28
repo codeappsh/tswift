@@ -3,7 +3,7 @@ extension CompletionSearch {
     /// Whether a string is the name of a module.
     func isModulePath(_ string: Node, in parent: Node) -> Bool {
         switch parent.kind {
-        case .importDeclaration, .exportDeclaration, .externalModuleReference, .jsImportDeclaration: true
+        case .importDeclaration, .exportDeclaration, .externalModuleReference, .jsImportDeclaration, .jsDocImportTag: true
         case .literalType: parent.parent.kind == .importType
         case .callExpression: isImportCall(parent) || isJavaScript && isRequireCall(parent, false)
         default: false

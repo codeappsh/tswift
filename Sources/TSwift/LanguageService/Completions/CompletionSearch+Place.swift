@@ -109,6 +109,7 @@ extension CompletionSearch {
     private var isTypePlace: Bool {
         if importStatement != nil, location.parent.exists, isTypeOnlyImportOrExportDeclaration(location.parent) { return true }
         if contextToken.isBeforeValue { return false }
+        if isInComment { return true }
         return isTypeArgument(contextToken) || isPartOfTypeNode(location) || contextToken.isBeforeType
     }
 

@@ -127,7 +127,7 @@ extension CompletionSearch {
             allowsNewNames = true
             return isImport ? .nothingFits : .notThisPlace
         }
-        let module = checker.getSymbolAtLocation(specifier, true)
+        let module = checker.getSymbolAtLocation(getReparsedNodeForNode(specifier), true)
         guard module.exists else {
             allowsNewNames = true
             return .nothingFits

@@ -76,7 +76,7 @@ extension CompletionSearch {
     }
 
     private var keywordItems: [(name: Text, kind: Kind, item: CompletionItem)] {
-        keywords.keywords(isJavaScript: isJavaScript).map {
+        keywords.keywords(isJavaScript: isJavaScript && !isInComment).map {
             (WellKnown.text(of: $0.kind), $0.kind, CompletionItem(label: $0.name.description, kind: .keyword, rank: .global))
         }
     }

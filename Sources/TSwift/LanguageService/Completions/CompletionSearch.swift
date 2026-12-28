@@ -35,6 +35,8 @@ final class CompletionSearch {
     let catalog: ExportCatalog?
     var importStatement: ImportStatement?
     var isTypeExpected = false
+    /// Whether the cursor is in the code of a JSDoc comment, where JavaScript can have types.
+    var isInComment = false
 
     // MARK: The results
 
@@ -57,10 +59,19 @@ final class CompletionSearch {
     }
 
     func run() -> CompletionList? {
+        let code = navigator.codeInComment(at: position)
+        guard code.exists else { return search() }
+        isInComment = true
+        navigator.root = code
+        defer { navigator.root = navigator.file.node }
+        return search()
+    }
+
+    private func search() -> CompletionList? {
         previousToken = navigator.precedingToken(before: position)
         if navigator.isInString(position, after: previousToken) { return stringList() }
         if previousToken.exists, let labels = labelList() { return labels }
-        if let comment = navigator.comment(at: position) { return tagList(in: comment.range) }
+        if !isInComment, let comment = navigator.comment(at: position) { return tagList(in: comment.range) }
         contextToken = previousToken
         if isTypingName { contextToken = navigator.precedingToken(before: previousToken.pos) }
         location = navigator.nameTouching(position)

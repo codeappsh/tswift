@@ -11,6 +11,8 @@ final class FileNavigator {
 
     let file: SourceFile
     let source: SourceText
+    /// What tokens are looked for in: the whole file, or some code in one of its comments.
+    var root: Node
     private let cache: TextCache
     private var tokens: [TokenKey: Node] = [:]
     private var factory = NodeFactory(in: .none)
@@ -18,6 +20,7 @@ final class FileNavigator {
     init(_ file: SourceFile, cache: TextCache) {
         self.file = file
         source = file.source
+        root = file.node
         self.cache = cache
     }
 
