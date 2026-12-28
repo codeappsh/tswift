@@ -63,7 +63,12 @@ final class ExportCatalog: @unchecked Sendable {
     }
 
     /// The work is not worth finishing.
-    func stop() { locked { isStopped = true } }
+    func stop() {
+        locked {
+            isStopped = true
+            pthread_cond_broadcast(&changed)
+        }
+    }
 
     func fileChanged(_ path: String) {
         editedFiles.insert(PathKey(path))
@@ -74,7 +79,7 @@ final class ExportCatalog: @unchecked Sendable {
     func programChanged() { (used, scopes, paths) = (nil, [:], nil) }
 
     /// Waits until nothing is being looked for.
-    func wait() { locked { while project == nil || !pending.isEmpty { pthread_cond_wait(&changed, &mutex) } } }
+    func wait() { locked { while !isStopped, project == nil || !pending.isEmpty { pthread_cond_wait(&changed, &mutex) } } }
 
     // MARK: Asking
 

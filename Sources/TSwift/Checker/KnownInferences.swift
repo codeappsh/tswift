@@ -91,5 +91,7 @@ extension Checker {
         n.recorded.append(source.raw)
         n.recorded.append(n.propagationType.raw)
         n.recorded.append(n.priority.raw << 2 | (n.contravariant ? 2 : 0) | (n.bivariant ? 1 : 0))
+        // One too many says that the answer is not worth keeping, and the rest does not matter.
+        if n.recorded.count > KnownInferences.mostInferences * 4 { n.isRecording = false }
     }
 }

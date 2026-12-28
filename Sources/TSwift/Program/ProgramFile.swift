@@ -44,7 +44,7 @@ final class ProgramFile {
     var diagnostics: [Diagnostic] = []
     /// Whether the project only gets to the file through packages. Its code is then not the project's to compile.
     var isFromPackage = true
-    /// The first file that refers to this one.
+    /// The first file that refers to this one. Only known while a program is loaded, for its errors.
     unowned var importer: ProgramFile?
     /// The import of the JSX runtime that a file has without writing it.
     var jsxRuntimeImport = Node.none
@@ -56,6 +56,16 @@ final class ProgramFile {
         self.metaData = metaData
         self.isLibrary = isLibrary
         saved = nil
+    }
+
+    /// The same file for another program, where its place among the others is not known yet.
+    ///
+    /// Threads may still be busy with the program it is from, so that one keeps its own.
+    init(copying other: ProgramFile) {
+        (source, metaData, isLibrary, saved) = (other.source, other.metaData, other.isLibrary, other.saved)
+        (references, ownModules, ownTypeReferences) = (other.references, other.ownModules, other.ownTypeReferences)
+        diagnostics = other.diagnostics
+        (jsxRuntimeImport, importHelpersImport) = (other.jsxRuntimeImport, other.importHelpersImport)
     }
 
     init(_ saved: SavedFile) {

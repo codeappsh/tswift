@@ -9,7 +9,7 @@ import Darwin
 ///
 /// Most blocks hold one or two results, so they only have room for those. They live in the heap. Their first slot is
 /// a map with 4 bits for each of the 8 places: where in the block its result is, or 0 if there is none. A block with
-/// `count` results takes the next power of two above that.
+/// `count` results takes the next power of two above that, or 9 slots if it has all 8.
 ///
 /// Nodes and symbols are at least 5 and 10 slots long. What is asked for most has a slot of its own.
 /// The rest is in records, found through one more slot.
@@ -93,7 +93,7 @@ struct ResultPlace {
     @inline(never)
     private static func grown(_ block: UInt32, slots: Int) -> UInt32 {
         CurrentArena.use { arena in
-            let grown = arena.allocateShort(slots: slots &* 2)
+            let grown = arena.allocateShort(slots: min(slots &* 2, 9))
             for slot in 0..<slots { Heap.store(grown, slot, Heap.load(block, slot)) }
             if block != 0 { arena.reuseShort(block, slots: slots) }
             return grown

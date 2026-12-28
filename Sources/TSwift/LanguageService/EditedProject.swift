@@ -97,10 +97,7 @@ final class EditedProject {
         catalog.programChanged()
         forgetChecker()
         var known: PathMap<ProgramFile> = [:]
-        for file in program.files + program.unusedFiles {
-            file.forgetPlace()
-            known[file.path] = file
-        }
+        for file in program.files + program.unusedFiles { known[file.path] = ProgramFile(copying: file) }
         if let path { known[path] = file }
         loader.known = known
         let open = files.paths.filter { path in !roots.contains { Path.join(loader.directory, $0) == path } }
@@ -156,19 +153,15 @@ extension ProgramFile {
     fileprivate func refersToSame(as other: ProgramFile) -> Bool {
         references.map(\.key) == other.references.map(\.key) && modules.mapValues(\.fileName) == other.modules.mapValues(\.fileName)
     }
-
-    /// Where a file is among others is worked out again for each program.
-    fileprivate func forgetPlace() { (importer, isFromPackage) = (nil, true) }
 }
 
 extension Program {
     /// The same program with a new version of one of its files, which refers to the same files as before.
     fileprivate func replacing(_ old: ProgramFile, with new: ProgramFile) -> Program {
         for (index, reference) in old.references.enumerated() { new.references[index].number = reference.number }
-        (new.importer, new.isFromPackage) = (old.importer, old.isFromPackage)
-        for file in files where file.importer === old { file.importer = new }
-        return Program(options: options, files: files.map { $0 === old ? new : $0 }, copies: copies, diagnostics: diagnostics,
-                       resolver: resolver, memory: ProgramMemory())
+        new.isFromPackage = old.isFromPackage
+        return Program(options: options, files: files.map { $0 === old ? new : $0 }, copies: copies.mapValues { $0 === old ? new : $0 },
+                       diagnostics: diagnostics, resolver: resolver, memory: ProgramMemory())
     }
 }
 

@@ -38,6 +38,8 @@ enum WorkerThreads {
     /// that made first runs 3 to 12% faster on nine of ten projects. An app has windows to draw too.
     nonisolated(unsafe) static var priority = QOS_CLASS_USER_INITIATED
 
+    private static let backgroundPriority = QOS_CLASS_UTILITY
+
     /// How many checkers to use on `threads` threads. Each works out many of the same types again, so the last ones
     /// take memory and hardly save time: use the fast cores and a third of the others. In very large programs, going by
     /// the text to check, the checkers on slow cores made it slower and took a fifth more memory.
@@ -61,11 +63,12 @@ enum WorkerThreads {
         init(_ body: @escaping () -> Void) { self.body = body }
     }
 
-    private static func start(_ job: Job) -> pthread_t {
+    private static func start(_ job: Job, isBackground: Bool = false) -> pthread_t {
         var attributes = pthread_attr_t()
         pthread_attr_init(&attributes)
         pthread_attr_setstacksize(&attributes, stackBytes)
-        pthread_attr_set_qos_class_np(&attributes, priority, 0)
+        // What is started for background work is background work too.
+        pthread_attr_set_qos_class_np(&attributes, isBackground || qos_class_self() == backgroundPriority ? backgroundPriority : priority, 0)
         defer { pthread_attr_destroy(&attributes) }
         var handle: pthread_t?
         let status = pthread_create(&handle, &attributes, { argument in
@@ -76,8 +79,9 @@ enum WorkerThreads {
         return handle!
     }
 
-    /// Runs `body` on a thread of its own, without waiting for it.
-    static func runInBackground(_ body: @escaping () -> Void) { pthread_detach(start(Job(body))) }
+    /// Runs `body` on a thread of its own, without waiting for it. That thread and the ones it starts mostly get the slow
+    /// cores, so that the fast ones are free for what somebody waits for.
+    static func runInBackground(_ body: @escaping () -> Void) { pthread_detach(start(Job(body), isBackground: true)) }
 
     /// Runs `body` on `count` threads at once, and returns when all are done. It is given the number of its thread.
     static func run(_ count: Int, _ body: @escaping (Int) -> Void) {
