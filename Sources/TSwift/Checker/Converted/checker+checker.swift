@@ -17785,6 +17785,7 @@ extension Checker {
         let resolutionCycleStartIndex = findResolutionCycleStartIndex(target, propertyName)
         if resolutionCycleStartIndex >= 0 {
             // A cycle was found
+            circularityCount += 1
             var i = resolutionCycleStartIndex
             while i < typeResolutions.count {
                 typeResolutions[i].result = false

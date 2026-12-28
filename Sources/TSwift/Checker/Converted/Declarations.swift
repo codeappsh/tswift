@@ -1432,10 +1432,19 @@ struct InferenceState: Handle {
         nonmutating set { Heap.store(raw, 12, newValue.slot) }
     }
 
-    static let slotCount = 13
+    @inline(__always) var recorded: OwnedList<UInt32> {
+        get { OwnedList<UInt32>(slot: Heap.load(raw, 13)) }
+        nonmutating set { Heap.store(raw, 13, newValue.slot) }
+    }
+    @inline(__always) var isRecording: Bool {
+        get { Bool(slot: Heap.load(raw, 14)) }
+        nonmutating set { Heap.store(raw, 14, newValue.slot) }
+    }
 
-    static func make(inferences: Slice<InferenceInfo> = .init(slot: 0), originalSource: Type = .init(slot: 0), originalTarget: Type = .init(slot: 0), priority: InferencePriority = .init(slot: 0), inferencePriority: InferencePriority = .init(slot: 0), contravariant: Bool = .init(slot: 0), bivariant: Bool = .init(slot: 0), expandingFlags: ExpandingFlags = .init(slot: 0), propagationType: Type = .init(slot: 0), visited: Map<TypeKey, InferencePriority> = .init(slot: 0), sourceStack: OwnedList<Type> = .init(slot: 0), targetStack: OwnedList<Type> = .init(slot: 0), next: InferenceState = .init(slot: 0)) -> Self {
-        let raw = CurrentArena.allocate(slots: 13)
+    static let slotCount = 15
+
+    static func make(inferences: Slice<InferenceInfo> = .init(slot: 0), originalSource: Type = .init(slot: 0), originalTarget: Type = .init(slot: 0), priority: InferencePriority = .init(slot: 0), inferencePriority: InferencePriority = .init(slot: 0), contravariant: Bool = .init(slot: 0), bivariant: Bool = .init(slot: 0), expandingFlags: ExpandingFlags = .init(slot: 0), propagationType: Type = .init(slot: 0), visited: Map<TypeKey, InferencePriority> = .init(slot: 0), sourceStack: OwnedList<Type> = .init(slot: 0), targetStack: OwnedList<Type> = .init(slot: 0), next: InferenceState = .init(slot: 0), recorded: OwnedList<UInt32> = .init(slot: 0), isRecording: Bool = .init(slot: 0)) -> Self {
+        let raw = CurrentArena.allocate(slots: 15)
         Heap.store(raw, 0, inferences.slot)
         Heap.store(raw, 1, originalSource.slot)
         Heap.store(raw, 2, originalTarget.slot)
@@ -1449,6 +1458,8 @@ struct InferenceState: Handle {
         Heap.store(raw, 10, sourceStack.slot)
         Heap.store(raw, 11, targetStack.slot)
         Heap.store(raw, 12, next.slot)
+        Heap.store(raw, 13, recorded.slot)
+        Heap.store(raw, 14, isRecording.slot)
         return Self(raw: raw)
     }
 }
@@ -2281,6 +2292,9 @@ final class Checker {
     var typeResolutions: [TypeResolution] = .none
     var resolutionStart: Int = 0
     var varianceStack: [VarianceStackEntry] = .none
+    var knownInferences = KnownInferences.none
+    /// How often resolving something came back to itself.
+    var circularityCount = 0
     var callResolutionStack: Slice<Node> = .none
     var apparentArgumentCount: Out<Int>!
     var lastGetCombinedNodeFlagsNode: Node = .none

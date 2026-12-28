@@ -27,7 +27,7 @@ extension Checker {
         n.priority = priority
         n.inferencePriority = .maxValue
         n.contravariant = contravariant
-        inferFromTypes(n, originalSource, originalTarget)
+        inferFromOriginalTypes(n)
         putInferenceState(n)
     }
 
@@ -136,36 +136,8 @@ extension Checker {
                 if source.objectFlags.has(.nonInferrableType) || source == nonInferrableAnyType {
                     return
                 }
-                if !inference.isFixed {
-                    let candidate = n.propagationType.or(source)
-                    if candidate == blockedStringType {
-                        return
-                    }
-                    if n.priority < inference.priority {
-                        inference.candidates = .none
-                        inference.contraCandidates = .none
-                        inference.topLevel = true
-                        inference.priority = n.priority
-                    }
-                    if n.priority == inference.priority {
-                        // We make contravariant inferences only if we are in a pure contravariant position,
-                        // i.e. only if we have not descended into a bivariant position.
-                        if n.contravariant && !n.bivariant {
-                            if !inference.contraCandidates.contains(candidate) {
-                                inference.contraCandidates = inference.contraCandidates.adding(candidate)
-                                clearCachedInferences(n.inferences)
-                            }
-                        } else if !inference.candidates.contains(candidate) {
-                            inference.candidates = inference.candidates.adding(candidate)
-                            clearCachedInferences(n.inferences)
-                        }
-                    }
-                    if !n.priority.has(.returnType) && target.flags.has(.typeParameter) && inference.topLevel && !isTypeParameterAtTopLevel(n.originalTarget, target, 0) {
-                        inference.topLevel = false
-                        clearCachedInferences(n.inferences)
-                    }
-                }
-                n.inferencePriority = min(n.inferencePriority, n.priority)
+                record(n, source, target)
+                infer(n, inference, source, target)
                 return
             }
             // Infer to the simplified version of an indexed access, if possible, to (hopefully) expose more bare type parameters to the inference engine
@@ -234,6 +206,40 @@ extension Checker {
                 invokeOnce(n, source, target, { $0!.inferFromObjectTypes($1, $2, $3) })
             }
         }
+    }
+
+    /// Adds a candidate for a type parameter.
+    func infer(_ n: InferenceState, _ inference: InferenceInfo, _ source: Type, _ target: Type) {
+        if !inference.isFixed {
+            let candidate = n.propagationType.or(source)
+            if candidate == blockedStringType {
+                return
+            }
+            if n.priority < inference.priority {
+                inference.candidates = .none
+                inference.contraCandidates = .none
+                inference.topLevel = true
+                inference.priority = n.priority
+            }
+            if n.priority == inference.priority {
+                // We make contravariant inferences only if we are in a pure contravariant position,
+                // i.e. only if we have not descended into a bivariant position.
+                if n.contravariant && !n.bivariant {
+                    if !inference.contraCandidates.contains(candidate) {
+                        inference.contraCandidates = inference.contraCandidates.adding(candidate)
+                        clearCachedInferences(n.inferences)
+                    }
+                } else if !inference.candidates.contains(candidate) {
+                    inference.candidates = inference.candidates.adding(candidate)
+                    clearCachedInferences(n.inferences)
+                }
+            }
+            if !n.priority.has(.returnType) && target.flags.has(.typeParameter) && inference.topLevel && !isTypeParameterAtTopLevel(n.originalTarget, target, 0) {
+                inference.topLevel = false
+                clearCachedInferences(n.inferences)
+            }
+        }
+        n.inferencePriority = min(n.inferencePriority, n.priority)
     }
 
     func inferFromAliasTypeArguments(_ n: InferenceState, _ source: Type, _ target: Type) {
