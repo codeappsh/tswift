@@ -12,6 +12,8 @@ usage: tswift check <project> <libraries> [threads]   check a project, given the
                                                  faster next time, unless --no-cache or TSWIFT_NO_CACHE is given
                                                  with --wait, it only ends when they are written
        tswift files <project> <libraries>       list the files of a project
+       tswift complete <project> <libraries>    say what can be typed at the places in the input: a path, a tab and an
+                                                offset, and then maybe a tab and text to put there first
        tswift scan <file>                       print the tokens
        tswift tree <file>                       print the syntax tree
        tswift bindings <file>                   print the symbols and the control flow
@@ -59,6 +61,15 @@ case ("check", 3), ("check", 4):
     fputs(report.times + "\n", stderr)
     report.save(waits: waitsForSave)
 case ("files", 3): ProjectTool(path: arguments[1], threads: 0, libraryDirectory: arguments[2]).files().forEach { print($0) }
+case ("complete", 3):
+    guard let tool = CompletionTool(path: arguments[1], libraryDirectory: arguments[2]) else {
+        print("cannot read the configuration of \(arguments[1])")
+        exit(2)
+    }
+    while let line = readLine(from: stdin) {
+        print(tool.answer(line), terminator: "")
+        fflush(stdout)
+    }
 case ("bind-errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1]), fromBinder: true), terminator: "")
 case ("errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1])), terminator: "")
 case ("time", 4), ("time-bind", 4):

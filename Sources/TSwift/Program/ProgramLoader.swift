@@ -15,10 +15,14 @@ struct ProgramLoader {
     var saved: SavedProgram?
     /// Whether the program is to be saved. It then also keeps files that no other ends up using.
     var isForSaving = false
+    /// Files that are loaded already, for a program that changes while it is being edited.
+    var known: PathMap<ProgramFile> = [:]
+    /// Where modules are, if an earlier load looked for them with the same options.
+    var resolver: ModuleResolver?
 
     func load(_ paths: [String]) -> Program {
         let memory = ProgramMemory()
-        let resolver = ModuleResolver(options: options, fileSystem: fileSystem, directory: directory)
+        let resolver = resolver ?? ModuleResolver(options: options, fileSystem: fileSystem, directory: directory)
         let job = LoadingJob(self, resolver, memory)
         var (roots, diagnostics) = roots(paths, resolver)
         let types = automaticTypes(resolver)

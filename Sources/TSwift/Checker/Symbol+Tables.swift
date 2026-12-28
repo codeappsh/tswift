@@ -12,6 +12,9 @@ extension Symbol {
 
     var isConstEnumOrConstEnumOnlyModule: Bool { isConstEnumSymbol(self) || flags.has(.constEnumOnlyModule) }
 
+    /// The meanings of the name inside of its module, together with those of what it exports.
+    var combinedLocalAndExportSymbolFlags: SymbolFlags { exportSymbol.exists ? flags | exportSymbol.flags : flags }
+
     /// `declare module "name"`, as opposed to a namespace.
     var isExternalModule: Bool { flags.has(.module) && isAmbientModuleSymbolName(name) }
 

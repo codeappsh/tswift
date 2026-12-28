@@ -89,7 +89,7 @@ func escapeInternalSymbolName(_ name: Text) -> Text {
 extension Text {
     init(copying bytes: [UInt8]) { self = bytes.withUnsafeBytes { Text(copying: $0) } }
 
-    fileprivate var withoutQuotes: Text {
+    var withoutQuotes: Text {
         guard count >= 2, self[0] == self[count - 1], "\"'`".utf8.contains(self[0]) else { return self }
         return slice(1, count - 1)
     }

@@ -11,7 +11,7 @@ final class Program: @unchecked Sendable {
     private let byNode: [SourceFileNode: ProgramFile]
     private let byName: [Text: SourceFileNode]
     /// The paths of files that others stand for.
-    private let copies: PathMap<ProgramFile>
+    let copies: PathMap<ProgramFile>
     /// Files that were loaded and then left out, because another copy of their package stands for them.
     var unusedFiles: [ProgramFile] = []
     /// Where packages come from, if an earlier run left them.
@@ -19,7 +19,7 @@ final class Program: @unchecked Sendable {
     let resolver: ModuleResolver
     private let links = Mutex<LinkedFolders?>(nil)
     /// Holds the nodes that no file has, and the list of files.
-    private let memory: ProgramMemory
+    let memory: ProgramMemory
 
     init(options: CompilerOptions, files: [ProgramFile], copies: PathMap<ProgramFile>, diagnostics: [Diagnostic],
          resolver: ModuleResolver, memory: ProgramMemory) {
@@ -48,6 +48,7 @@ final class Program: @unchecked Sendable {
     }
 
     func isSourceFileDefaultLibrary(_ file: SourceFileNode) -> Bool { self[file].isLibrary }
+    func file(at path: String) -> ProgramFile? { byName[Text(path)].map { self[$0] } }
     func fileExists(_ name: Text) -> Bool { byName[name] != nil }
     func getSourceFileForResolvedModule(_ module: ResolvedModule?) -> SourceFileNode { module.flatMap { byName[$0.fileName] } ?? .none }
 

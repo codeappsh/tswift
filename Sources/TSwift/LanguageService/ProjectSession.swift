@@ -1,0 +1,62 @@
+import Darwin
+import os
+
+/// A project that stays loaded while its files are being edited.
+///
+/// Give it the text of a file each time it changes, and ask it what can be typed. It can be used from any thread, one
+/// call at a time: others wait. Places in a file are counted in UTF-16 units, as text views do.
+public final class ProjectSession: @unchecked Sendable {
+    private let lock = OSAllocatedUnfairLock()
+    private var project: EditedProject
+
+    /// `path` is the project's folder or its configuration file, and `libraryDirectory` is where TypeScript's own
+    /// `lib.*.d.ts` files are. Loads all files of the project. Nothing if there is no configuration that can be read.
+    public init?(path: String, libraryDirectory: String) {
+        WorkerThreads.priority = QOS_CLASS_USER_INITIATED
+        let configuration = path.hasSuffix(".json") ? path : Path.join(path, "tsconfig.json")
+        guard let project = EditedProject(configuration, libraryDirectory: libraryDirectory) else { return nil }
+        self.project = project
+    }
+
+    /// Takes over the text of a file from an editor. Files that were not part of the project become so.
+    public func setText(_ text: String, of path: String) {
+        withProject { $0.setText(SourceText(text), of: path) }
+    }
+
+    /// Goes back to what is on disk, for a file that was closed.
+    public func close(_ path: String) {
+        withProject { $0.setText(nil, of: path) }
+    }
+
+    /// What can be typed at a place in a file. Nothing if there is nothing to suggest.
+    public func completions(in path: String, at offset: Int) -> CompletionList? {
+        withProject { project in
+            guard let file = project.file(path) else { return nil }
+            let offsets = TextOffsets(file.source.source)
+            return project.completions(in: file, at: offsets.byte(at: offset))?.map(offsets.utf16)
+        }
+    }
+
+    /// Checking can go deep, so it gets a thread with a large stack.
+    private func withProject<Result>(_ body: @escaping (EditedProject) -> Result) -> Result {
+        lock.lock()
+        defer { lock.unlock() }
+        let project = project
+        nonisolated(unsafe) var result: Result?
+        WorkerThreads.run(1) { _ in result = body(project) }
+        return result!
+    }
+}
+
+extension CompletionList {
+    /// The same list with its places in other units.
+    fileprivate func map(_ place: (Int) -> Int) -> CompletionList {
+        func range(_ range: Range<Int>) -> Range<Int> { place(range.lowerBound)..<place(range.upperBound) }
+        var list = self
+        list.word = range(word)
+        for index in items.indices where items[index].replacement != nil {
+            list.items[index].replacement = items[index].replacement.map(range)
+        }
+        return list
+    }
+}

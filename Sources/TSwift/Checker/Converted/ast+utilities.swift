@@ -983,7 +983,7 @@ func isDeprecatedDeclarationWithCachedFlags(_ declaration: Node, _ combinedFlags
     var n = declaration
     while n.exists {
         if n.flags.has(.possiblyContainsDeprecatedTag) {
-            return getJSDocDeprecatedTag(n).exists
+            return n.hasDeprecatedTag
         }
         n = n.parent
     }

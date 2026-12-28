@@ -19,6 +19,7 @@ final class PackageInfo: Sendable {
     let peerDependencies: [String]
     /// Every package it needs when it runs.
     let dependencies: [String]
+    let developmentDependencies: [String]
     /// Where the files for this version of TypeScript are, from `typesVersions`.
     let versionPaths: PathMapping?
     /// The versions of the peers, once they have been looked up.
@@ -39,6 +40,7 @@ final class PackageInfo: Sendable {
         imports = json?["imports"]
         peerDependencies = json?["peerDependencies"]?.members?.map(\.name).sorted() ?? []
         dependencies = ["dependencies", "peerDependencies", "optionalDependencies"].flatMap { json?[$0]?.members?.map(\.name) ?? [] }
+        developmentDependencies = json?["devDependencies"]?.members?.map(\.name) ?? []
         versionPaths = json?["typesVersions"].flatMap(Self.versionPaths)
     }
 

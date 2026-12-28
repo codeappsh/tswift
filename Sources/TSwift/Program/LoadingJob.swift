@@ -73,14 +73,25 @@ final class LoadingJob: @unchecked Sendable {
     }
 
     private func number(_ references: inout [ProgramFile.Reference]) {
+        var known: [ProgramFile] = []
+        number(&references, &known)
+        while let file = known.popLast() {
+            problems.formUnion(Self.problems(of: file))
+            number(&file.references, &known)
+        }
+    }
+
+    /// Adds files that are loaded already to `known`. The rest has to be read.
+    private func number(_ references: inout [ProgramFile.Reference], _ known: inout [ProgramFile]) {
         for index in references.indices {
             let next = files.count
             let number = numbers[references[index].key, default: next]
             references[index].number = number
             if number < next { continue }
             numbers[references[index].key] = next
-            files.append(nil)
-            unread.append(references[index])
+            let file = loader.known.isEmpty ? nil : loader.known[references[index].key]
+            files.append(file)
+            if let file { known.append(file) } else { unread.append(references[index]) }
         }
     }
 
@@ -122,8 +133,12 @@ final class LoadingJob: @unchecked Sendable {
         unlockAndWake()
     }
 
+    private static func problems(of file: ProgramFile) -> [ResolutionProblem] {
+        [file.modules, file.typeReferences].joined().flatMap(\.value.problems)
+    }
+
     private func finish(_ reference: ProgramFile.Reference, _ file: ProgramFile) {
-        let found = [file.modules, file.typeReferences].joined().flatMap(\.value.problems)
+        let found = Self.problems(of: file)
         pthread_mutex_lock(&mutex)
         files[reference.number] = file
         problems.formUnion(found)
@@ -134,7 +149,7 @@ final class LoadingJob: @unchecked Sendable {
 
     // MARK: One file
 
-    private func load(_ reference: ProgramFile.Reference, _ text: SourceText, _ cache: TextCache) -> ProgramFile {
+    func load(_ reference: ProgramFile.Reference, _ text: SourceText, _ cache: TextCache) -> ProgramFile {
         let isLibrary = reference.library != nil
         // Library files are all scripts.
         let metaData = isLibrary && !reference.isReplaced ? SourceFileMetaData(impliedNodeFormat: .commonJS) : metaData(of: reference.path)
