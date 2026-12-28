@@ -46,6 +46,12 @@ struct Arena: ~Copyable {
         return chunk.start
     }
 
+    /// Takes back the last thing that was allocated. Does nothing if something else came after it.
+    @inline(__always)
+    mutating func giveBack(from first: UInt, to end: UInt) {
+        if end == cursor && first >= start { cursor = first }
+    }
+
     // MARK: Storage of maps
 
     /// Like `allocate`, but looks first at what other maps left behind.

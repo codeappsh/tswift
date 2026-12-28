@@ -160,11 +160,11 @@ extension Checker {
                         // i.e. only if we have not descended into a bivariant position.
                         if n.contravariant && !n.bivariant {
                             if !inference.contraCandidates.contains(candidate) {
-                                inference.contraCandidates.append(candidate)
+                                inference.contraCandidates = inference.contraCandidates.adding(candidate)
                                 clearCachedInferences(n.inferences)
                             }
                         } else if !inference.candidates.contains(candidate) {
-                            inference.candidates.append(candidate)
+                            inference.candidates = inference.candidates.adding(candidate)
                             clearCachedInferences(n.inferences)
                         }
                     }

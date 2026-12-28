@@ -1650,33 +1650,6 @@ struct RelationCacheSizes: Handle {
     }
 }
 
-struct SymbolReferenceLinks: LinkRecord {
-    var raw: UInt32
-    @inline(__always) init(raw: UInt32) { self.raw = raw }
-    @inline(__always) var referenceKinds: SymbolFlags {
-        get { SymbolFlags(slot: Heap.load(raw, 0)) }
-        nonmutating set { Heap.store(raw, 0, newValue.slot) }
-    }
-
-    static let slotCount = 1
-}
-
-struct MappedSymbolLinks: LinkRecord {
-    var raw: UInt32
-    @inline(__always) init(raw: UInt32) { self.raw = raw }
-    /// Key type for mapped type member
-    @inline(__always) var keyType: Type {
-        get { Type(slot: Heap.load(raw, 0)) }
-        nonmutating set { Heap.store(raw, 0, newValue.slot) }
-    }
-    @inline(__always) var syntheticOrigin: Symbol {
-        get { Symbol(slot: Heap.load(raw, 1)) }
-        nonmutating set { Heap.store(raw, 1, newValue.slot) }
-    }
-
-    static let slotCount = 2
-}
-
 struct DeferredSymbolLinks: LinkRecord {
     var raw: UInt32
     @inline(__always) init(raw: UInt32) { self.raw = raw }
@@ -2201,7 +2174,6 @@ final class Checker {
     var suggestionDiagnostics: DiagnosticsCollection = DiagnosticsCollection()
     /// Whether somebody will ask for hints such as `is deprecated`. Editors show them, the command line does not.
     var makesSuggestions = true
-    var layoutMembers: SymbolTable = .none
     var layoutBaseIndices: Slice<Int> = .none
     var freeTypeSets: TemporaryTypeSet!
     var freePropertyCounters: [PropertyCounter] = []

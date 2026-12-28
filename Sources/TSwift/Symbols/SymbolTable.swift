@@ -85,12 +85,14 @@ struct SymbolTable: Hashable, Sendable, Sequence {
     }
 
     private func grow(in arena: inout Arena) {
-        let (count, old) = (count, entries)
+        let (count, old, oldIndex) = (count, entries, index)
         let capacity = count * 2
-        let grown = Heap.handle(arena.allocate(capacity * 8))
+        let grown = arena.allocateStorage(slots: capacity * 2)
         for slot in 0..<count * 2 { Heap.store(grown, slot, Heap.load(old, slot)) }
         Heap.store(raw, 1, UInt32(capacity))
         Heap.store(raw, 2, grown)
+        arena.reuse(old, slots: count * 2)
+        if oldIndex != 0 { arena.reuse(oldIndex, slots: count * 2) }
         if capacity > Self.scanLimit { rebuildIndex(capacity, in: &arena) }
     }
 
@@ -118,7 +120,7 @@ struct SymbolTable: Hashable, Sendable, Sequence {
 
     private func rebuildIndex(_ capacity: Int, in arena: inout Arena) {
         let size = capacity * 2
-        let handle = Heap.handle(arena.allocate(size * 4))
+        let handle = arena.allocateStorage(slots: size)
         Heap.pointer(handle).initializeMemory(as: UInt32.self, repeating: 0, count: size)
         Heap.store(raw, 3, handle)
         for position in 0..<count { insertInIndex(name(at: position), position) }

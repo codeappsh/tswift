@@ -3158,7 +3158,7 @@ extension Relater {
                 //   declare let wrong: { a: { y: string } };
                 //   let weak: { a?: { x?: number } } & { c?: string } = wrong;  // Nested weak object type
                 //
-                result &= propertiesRelatedTo(source, target, reportErrors, HandleSet<Text>.make(), false, .none)
+                result &= propertiesRelatedTo(source, target, reportErrors, .none, false, .none)
                 if result != .false && isObjectLiteralType(source) && source.objectFlags.has(.freshLiteral) {
                     result &= indexSignaturesRelatedTo(source, target, false, reportErrors, .none)
                 }
@@ -3170,7 +3170,7 @@ extension Relater {
                 //     x = y;  // Mismatched property in source intersection
                 //   }
                 //
-                result &= propertiesRelatedTo(source, target, reportErrors, HandleSet<Text>.make(), true, intersectionState)
+                result &= propertiesRelatedTo(source, target, reportErrors, .none, true, intersectionState)
             }
         }
         if result != .false {
@@ -3788,7 +3788,7 @@ extension Relater {
             if source.flags.has(.object | .intersection) && target.flags.has(.object) {
                 // Report structural errors only if we haven't reported any errors yet
                 let reportStructuralErrors = reportErrors && errorChain === saveErrorState.errorChain && !sourceIsPrimitive
-                result = propertiesRelatedTo(source, target, reportStructuralErrors, HandleSet<Text>.make(), false, intersectionState)
+                result = propertiesRelatedTo(source, target, reportStructuralErrors, .none, false, intersectionState)
                 if result != .false {
                     result &= signaturesRelatedTo(source, target, .call, reportStructuralErrors, intersectionState)
                     if result != .false {

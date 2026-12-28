@@ -1,4 +1,21 @@
 extension Slice {
+    /// Gives the room of a new list back that turned out not to be needed. Nothing may refer to it any more.
+    func discard() {
+        if start <= 1 { return }
+        let first = UInt(bitPattern: Heap.pointer(start &- 1))
+        CurrentArena.use { $0.giveBack(from: first, to: first &+ UInt(capacity &+ 1) &* 4) }
+    }
+
+    /// A copy with one more element and no room for others, for lists in records: those forget what room they had.
+    func adding(_ element: Element) -> Slice {
+        var result = Slice(capacity: count &+ 1)
+        result.append(contentsOf: self)
+        result.append(element)
+        return result
+    }
+}
+
+extension Slice {
     @inline(__always)
     func mapped<Result: SlotValue>(_ transform: (Element) -> Result) -> Slice<Result> {
         if isEmpty { return .none }

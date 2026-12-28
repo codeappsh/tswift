@@ -153,6 +153,33 @@ struct ValueSymbolLinks: PlacedLinks {
     }
 }
 
+/// How a name was used. Properties of mapped types have something else in the slot, see `MappedSymbolLinks`.
+struct SymbolReferenceLinks: PlacedLinks {
+    let place: ResultPlace
+    @inline(__always) init(_ place: ResultPlace) { self.place = place }
+    @inline(__always) var hasAny: Bool { place[7] != 0 }
+    @inline(__always) var referenceKinds: SymbolFlags {
+        get { SymbolFlags(slot: place[7]) }
+        nonmutating set { place[7] = newValue.slot }
+    }
+}
+
+/// Where a property of a mapped type or a copied property comes from.
+struct MappedSymbolLinks: PlacedLinks {
+    let place: ResultPlace
+    @inline(__always) init(_ place: ResultPlace) { self.place = place }
+    @inline(__always) var hasAny: Bool { place[8] != 0 }
+    /// The key of a property of a mapped type. Only for symbols with `CheckFlags.mapped`, which no name refers to.
+    @inline(__always) var keyType: Type {
+        get { Type(raw: place[7]) }
+        nonmutating set { place[7] = newValue.raw }
+    }
+    @inline(__always) var syntheticOrigin: Symbol {
+        get { Symbol(raw: place[8]) }
+        nonmutating set { place[8] = newValue.raw }
+    }
+}
+
 /// The symbol that took another one in.
 struct MergedSymbolLinks: PlacedLinks {
     let place: ResultPlace

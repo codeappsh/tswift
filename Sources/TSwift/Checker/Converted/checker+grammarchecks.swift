@@ -872,6 +872,7 @@ extension Checker {
     @discardableResult
     func checkGrammarObjectLiteralExpression(_ node: ObjectLiteralExpression, _ inDestructuring: Bool) -> Bool {
         let seen = Map<Text, DeclarationMeaning>.make()
+        defer { seen.discard() }
         var properties: Slice<Node> = .none
         if node.properties.exists {
             properties = node.properties.nodes

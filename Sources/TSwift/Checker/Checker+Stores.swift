@@ -1,13 +1,13 @@
 /// Where each kind of result is kept. See `Results` for how.
 ///
 /// Node slots: flags, symbol, type, signature, then the record with everything rarer.
-/// Symbol slots: merged into, six for its type, alias, members and exports, then the same.
+/// Symbol slots: merged into, six for its type, how it is used, where it comes from, then the same.
 extension Checker {
     private func nodeRecord<Links: LinkRecord>(_ index: Int) -> LinkStore<Node, Links> {
         LinkStore(results, index: index, moreSlot: 4, moreCount: 10)
     }
     private func symbolRecord<Links: LinkRecord>(_ index: Int) -> LinkStore<Symbol, Links> {
-        LinkStore(results, index: index, moreSlot: 9, moreCount: 15)
+        LinkStore(results, index: index, moreSlot: 9, moreCount: 13)
     }
 
     var nodeLinks: PlacedStore<Node, NodeLinks> { PlacedStore(results) }
@@ -29,19 +29,19 @@ extension Checker {
     var mergedSymbols: PlacedStore<Symbol, MergedSymbolLinks> { PlacedStore(results) }
     var valueSymbolLinks: PlacedStore<Symbol, ValueSymbolLinks> { PlacedStore(results) }
 
-    var symbolReferenceLinks: LinkStore<Symbol, SymbolReferenceLinks> { symbolRecord(0) }
-    var mappedSymbolLinks: LinkStore<Symbol, MappedSymbolLinks> { symbolRecord(1) }
-    var deferredSymbolLinks: LinkStore<Symbol, DeferredSymbolLinks> { symbolRecord(2) }
-    var aliasSymbolLinks: LinkStore<Symbol, AliasSymbolLinks> { symbolRecord(3) }
-    var moduleSymbolLinks: LinkStore<Symbol, ModuleSymbolLinks> { symbolRecord(4) }
-    var lateBoundLinks: LinkStore<Symbol, LateBoundLinks> { symbolRecord(5) }
-    var exportTypeLinks: LinkStore<Symbol, ExportTypeLinks> { symbolRecord(6) }
-    var membersAndExportsLinks: LinkStore<Symbol, MembersAndExportsLinks> { symbolRecord(7) }
-    var typeAliasLinks: LinkStore<Symbol, TypeAliasLinks> { symbolRecord(8) }
-    var declaredTypeLinks: LinkStore<Symbol, DeclaredTypeLinks> { symbolRecord(9) }
-    var spreadLinks: LinkStore<Symbol, SpreadLinks> { symbolRecord(10) }
-    var varianceLinks: LinkStore<Symbol, VarianceLinks> { symbolRecord(11) }
-    var reverseMappedSymbolLinks: LinkStore<Symbol, ReverseMappedSymbolLinks> { symbolRecord(12) }
-    var markedAssignmentSymbolLinks: LinkStore<Symbol, MarkedAssignmentSymbolLinks> { symbolRecord(13) }
-    var symbolContainerLinks: LinkStore<Symbol, ContainingSymbolLinks> { symbolRecord(14) }
+    var symbolReferenceLinks: PlacedStore<Symbol, SymbolReferenceLinks> { PlacedStore(results) }
+    var mappedSymbolLinks: PlacedStore<Symbol, MappedSymbolLinks> { PlacedStore(results) }
+    var deferredSymbolLinks: LinkStore<Symbol, DeferredSymbolLinks> { symbolRecord(0) }
+    var aliasSymbolLinks: LinkStore<Symbol, AliasSymbolLinks> { symbolRecord(1) }
+    var moduleSymbolLinks: LinkStore<Symbol, ModuleSymbolLinks> { symbolRecord(2) }
+    var lateBoundLinks: LinkStore<Symbol, LateBoundLinks> { symbolRecord(3) }
+    var exportTypeLinks: LinkStore<Symbol, ExportTypeLinks> { symbolRecord(4) }
+    var membersAndExportsLinks: LinkStore<Symbol, MembersAndExportsLinks> { symbolRecord(5) }
+    var typeAliasLinks: LinkStore<Symbol, TypeAliasLinks> { symbolRecord(6) }
+    var declaredTypeLinks: LinkStore<Symbol, DeclaredTypeLinks> { symbolRecord(7) }
+    var spreadLinks: LinkStore<Symbol, SpreadLinks> { symbolRecord(8) }
+    var varianceLinks: LinkStore<Symbol, VarianceLinks> { symbolRecord(9) }
+    var reverseMappedSymbolLinks: LinkStore<Symbol, ReverseMappedSymbolLinks> { symbolRecord(10) }
+    var markedAssignmentSymbolLinks: LinkStore<Symbol, MarkedAssignmentSymbolLinks> { symbolRecord(11) }
+    var symbolContainerLinks: LinkStore<Symbol, ContainingSymbolLinks> { symbolRecord(12) }
 }

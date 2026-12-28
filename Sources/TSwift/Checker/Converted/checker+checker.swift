@@ -1669,6 +1669,7 @@ extension Checker {
     }
 
     func symbolReferenced(_ symbol: Symbol, _ meaning: SymbolFlags) {
+        if symbol.checkFlags.has(.mapped) { return }
         symbolReferenceLinks.get(symbol).referenceKinds |= meaning
     }
 
@@ -18266,7 +18267,7 @@ extension Checker {
     // Propagate members resolved by getDeclaredPropertyOfResolvingType
     func propagateResolvedDeclaredMembers() {
         let s = resolvingObjectTypeStack[resolvingObjectTypeStack.count - 1].t
-        for symbol in resolvingObjectTypeStack[resolvingObjectTypeStack.count - 1].resolvedMembers.symbols {
+        for (_, symbol) in resolvingObjectTypeStack[resolvingObjectTypeStack.count - 1].resolvedMembers {
             if case let index = s.lazy.layout.members.position(of: symbol.name), index >= 0 {
                 if s.properties.isNone {
                     s.properties = Slice<Symbol>(zeros: s.lazy.layout.members.count)
@@ -18314,10 +18315,10 @@ extension Checker {
     }
 
     func createMemberLayout(_ t: Type, _ baseTypes: Slice<Type>) -> MemberLayout {
-        // Reuse c.layoutMembers and c.layoutBaseIndices to avoid repeated allocations
-        var layoutMembers = layoutMembers
+        var layoutMembers: SymbolTable = .none
+        // Its room is used again for the next layout.
         var layoutBaseIndices = layoutBaseIndices
-        (self.layoutMembers, self.layoutBaseIndices) = (.none, .none)
+        self.layoutBaseIndices = .none
         func addMember(_ symbol: Symbol, _ baseIndex: Int) {
             if layoutMembers.isNone {
                 layoutMembers = SymbolTable.make()
@@ -18336,7 +18337,7 @@ extension Checker {
         for (baseIndex, baseType) in baseTypes.enumerated() {
             if baseType.objectFlags.has(.reference | .classOrInterface) {
                 resolveStructuredTypeMembers(baseType)
-                for symbol in baseType.lazy.layout.members.symbols {
+                for (_, symbol) in baseType.lazy.layout.members {
                     if !isStaticPrivateIdentifierProperty(symbol) {
                         addMember(symbol, baseIndex)
                     }
@@ -18351,12 +18352,10 @@ extension Checker {
         }
         let layout = MemberLayout.make()
         layout.id = Int(memberLayoutCount)
-        layout.members = layoutMembers.cloned()
+        layout.members = layoutMembers
         layout.baseIndices = layoutBaseIndices.cloned()
         memberLayoutCount += 1
-        layoutMembers = .none
-        layoutBaseIndices = layoutBaseIndices.emptied
-        (self.layoutMembers, self.layoutBaseIndices) = (layoutMembers, layoutBaseIndices)
+        self.layoutBaseIndices = layoutBaseIndices.emptied
         return layout
     }
 
@@ -18758,7 +18757,7 @@ extension Checker {
                 if thisArgument.isNone {
                     thisArgument = target.thisType
                 }
-                return createTypeReference(target, typeArguments.concatenated(with: .of(thisArgument)))
+                return createTypeReference(target, fresh: typeArguments.adding(thisArgument))
             }
             return t
         } else if t.flags.has(.intersection) {
@@ -21354,7 +21353,9 @@ extension Checker {
                     if same(newTypeArguments, resolvedTypeArguments) {
                         return t
                     }
-                    return createNormalizedTypeReference(t.target, newTypeArguments)
+                    let result = createNormalizedTypeReference(t.target, newTypeArguments)
+                    if result.typeArguments.start != newTypeArguments.start { newTypeArguments.discard() }
+                    return result
                 }
                 if objectFlags.has(.reverseMapped) {
                     return instantiateReverseMappedType(t, m)
@@ -21488,7 +21489,9 @@ extension Checker {
             }
         }
         var result = data.instantiations[key]
-        if result.isNone {
+        if result.exists {
+            typeArguments.discard()
+        } else {
             var newMapper = newTypeMapper(typeParameters, typeArguments)
             if target.objectFlags.has(.singleSignatureType) && m.exists {
                 newMapper = combineTypeMappers(newMapper, m)
@@ -21609,7 +21612,9 @@ extension Checker {
             let typeArguments = root.outerTypeParameters.mapped({ map($0, with: mapper) })
             let key = getConditionalTypeKey(typeArguments, alias, forConstraint)
             var result = root.instantiations[key]
-            if result.isNone {
+            if result.exists {
+                typeArguments.discard()
+            } else {
                 let newMapper = newTypeMapper(root.outerTypeParameters, typeArguments)
                 let checkType = root.checkType
                 var distributionType: Type = .none
@@ -24077,6 +24082,13 @@ extension Checker {
         return t
     }
 
+    /// For type arguments that nothing else refers to.
+    func createTypeReference(_ target: Type, fresh typeArguments: Slice<Type>) -> Type {
+        let t = createTypeReference(target, typeArguments)
+        if t.typeArguments.start != typeArguments.start { typeArguments.discard() }
+        return t
+    }
+
     func createDeferredTypeReference(_ target: Type, _ node: Node, _ mapper: Mapper, _ alias: TypeAlias) -> Type {
         var alias = alias
         if alias.isNone {
@@ -26346,7 +26358,7 @@ extension Checker {
         if prop.checkFlags.has(.instantiated) {
             target = valueSymbolLinks.get(prop).target
         }
-        symbolReferenceLinks.get(target).referenceKinds |= .all
+        if !target.checkFlags.has(.mapped) { symbolReferenceLinks.get(target).referenceKinds |= .all }
     }
 
     func expandSignatureParametersWithTupleMembers(_ signature: Signature, _ restType: Type, _ restIndex: Int, _ restSymbol: Symbol) -> Slice<Symbol> {
