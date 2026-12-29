@@ -2282,6 +2282,7 @@ extension Checker {
 
     /// Empties what is only kept so that the same is not worked out twice within one file. Other files hardly ever ask.
     private func forgetFlow() {
+        precondition(typeCount <= Type.highestNumber, "TSwift ran out of numbers for types")
         flowLoopCache.removeAll()
         flowNodeReachable.removeAll()
         flowNodePostSuper.removeAll()

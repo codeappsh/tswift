@@ -9,6 +9,7 @@ Notes for picking up the work on memory. Measured on VS Code (`microsoft/vscode`
 | tswift now | 3.35 GB | 3.76 GB |
 | with checkers on all cores | 3.35 GB | 4.23 GB |
 | without the trees of files that nobody imports | 2.80 GB | 3.61 GB |
+| with smaller types | 2.76 GB | 3.60 GB |
 | `tsrs` 7.1.0 | 2.4 GB | 2.7 GB |
 
 After loading it is 1.75 GB. From there it grows evenly with what is checked, by as much again on one thread, as nothing a checker
@@ -39,6 +40,7 @@ makes is freed before the end. It makes about as many types and symbols as `tsc`
   over all files of a program has to ask `SourceFile` rather than its node. To find what does not, protect the pages in
   `ChunkPool.retire` with `mprotect(PROT_NONE)` and check the projects and Microsoft's cases, with and without `--no-cache`.
   Projects with `declaration` keep all trees, as the errors about declaration files come last.
+- Types have three slots less. The kind shares one with the number, and the identity for nested types is in the record.
 - What a file imports is a sorted list instead of a dictionary (`ModuleTable`), with details only for the modules that have any
   (`ResolvedModule`). The answers of the module resolver are dropped once the program is complete (`forgetModules`, only in the
   command-line tool, as an editor asks again). What Swift itself allocates went from 111 to 56 MB.
@@ -51,10 +53,11 @@ Gains are estimates for VS Code.
 
 | Idea | Gain | Effort |
 | --- | ---: | --- |
-| Object types without the slots for members until those are resolved | 50 to 80 MB | Medium. All access goes through `Type+Members`. |
 | Syntax nodes without fields that are nearly always empty (`?.`, type arguments, flow) | 50 to 100 MB | Large. The generated layouts in `AST/Generated` change. |
 | Count and flags of a list of nodes in one slot | 20 MB | Small |
 | Inference contexts freed when no mapper refers to them | up to 45 MB | Risky, as types can keep their mapper |
+
+Not worth it: object types without the slots for members until those are resolved. Of 2.2 million, 1.8 million get members.
 
 All of these together would still leave tswift above `tsrs` on this project. Getting level would take a different design, such as giving
 back what a checker made for the inside of a function once that is checked.
@@ -75,5 +78,8 @@ Found on 28 December 2026, comparing VS Code with `tsrs` 7.1.0.
 - NestJS checks the declaration files of its packages. Eight threads took one of Mongoose's each, and all worked out the same types.
   Files of a package now stay with one thread, which also halved the memory. Doing the same for files that import each other in a
   circle made VS Code 7% and Vue 8% slower.
+- The recorded profile (`Profile/tswift.profdata`) only counts for functions whose branches are what they were. One more `if` in
+  `newType` made Solid run 1.4% more instructions and take 2% longer. After changes to busy functions compare the instructions
+  (`/usr/bin/time -l`), which hardly vary from run to run, unlike the time.
 - `--no-cache` and normal first runs differ: a normal one keeps its checkers to save results after the errors are printed. Time both.
 - Leaving the checkers to the end of the process, instead of closing them, made short runs 1 to 5% slower.

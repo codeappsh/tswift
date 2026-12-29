@@ -8,8 +8,8 @@ private let records = """
 Type
   0 flags TypeFlags | What the type is.
   1 objectFlags ObjectFlags
-  2 id Int | Counts up as types are made. Decides the order of types that are otherwise equal.
-  3 kind TypeKind
+  2 idAndKind UInt32 | See `Type+Identity`.
+  3 identity UInt32 | What it has in common with all instances of the type it was made from, once somebody asked.
   4 symbol Symbol
   5 alias TypeAlias
   6 baseConstraint Type | For all types with a constraint or members.
@@ -21,58 +21,58 @@ Type
   11 signatures Slice<Signature> | Calls first, then constructors.
   12 callSignatureCount Int
   13 indexInfos Slice<IndexInfo>
-  14 withoutAbstractSignatures Type
   # Object types
-  15 instantiations Map<TypeKey, Type>
+  14 instantiations Map<TypeKey, Type>
   # References to classes, interfaces and tuples
-  16 node Node | Where a deferred reference or an instantiation expression is written.
-  17 typeArguments Slice<Type>
-  18 lazy LazyState | How to find the members when they are asked for.
+  15 node Node | Where a deferred reference or an instantiation expression is written.
+  16 typeArguments Slice<Type>
+  17 lazy LazyState | How to find the members when they are asked for.
   # Classes, interfaces and tuples
-  19 allTypeParameters Slice<Type> | Outer ones, own ones, then `this`.
-  20 outerTypeParameterCount Int
-  21 thisType Type
-  22 baseTypesResolved Bool
-  23 declaredMembersResolved Bool
-  24 baseConstructorType Type
-  25 baseTypes Slice<Type>
-  26 declaredMembers SymbolTable
-  27 declaredCallSignatures Slice<Signature>
-  28 declaredConstructSignatures Slice<Signature>
-  29 declaredIndexInfos Slice<IndexInfo>
+  18 allTypeParameters Slice<Type> | Outer ones, own ones, then `this`.
+  19 outerTypeParameterCount Int
+  20 thisType Type
+  21 baseTypesResolved Bool
+  22 declaredMembersResolved Bool
+  23 baseConstructorType Type
+  24 baseTypes Slice<Type>
+  25 declaredMembers SymbolTable
+  26 declaredCallSignatures Slice<Signature>
+  27 declaredConstructSignatures Slice<Signature>
+  28 declaredIndexInfos Slice<IndexInfo>
   # Tuples
-  30 elementInfos Slice<TupleElement>
-  31 minLength Int
-  32 fixedLength Int
-  33 combinedFlags ElementFlags
-  34 isReadonlyTuple Bool
+  29 elementInfos Slice<TupleElement>
+  30 minLength Int
+  31 fixedLength Int
+  32 combinedFlags ElementFlags
+  33 isReadonlyTuple Bool
   # Mapped types
-  16 declaration Node
-  17 typeParameter Type
-  18 constraintType Type
-  19 nameType Type
-  20 templateType Type
-  21 modifiersType Type
-  22 apparentType Type
-  23 containsError Bool
+  15 declaration Node
+  16 typeParameter Type
+  17 constraintType Type
+  18 nameType Type
+  19 templateType Type
+  20 modifiersType Type
+  21 apparentType Type
+  22 containsError Bool
   # Reverse mapped types
-  16 source Type
-  17 mappedType Type
+  15 source Type
+  16 mappedType Type
   # Evolving arrays
-  16 elementType Type
-  17 finalArrayType Type
+  15 elementType Type
+  16 finalArrayType Type
   # Unions and intersections
   7 types Slice<Type>
   8 propertyCache SymbolTable
-  15 plainPropertyCache SymbolTable | Without the members every function has.
-  16 resolvedProperties Slice<Symbol>
-  17 reducedType Type | Of a union.
-  17 intersectionApparentType Type
-  18 regularUnion Type
-  18 uniqueLiteralInstantiation Type
-  19 origin Type | The union, intersection or `keyof` as it was written.
-  20 keyPropertyName Text
-  21 constituentMap Map<Type, Type>
+  14 plainPropertyCache SymbolTable | Without the members every function has.
+  15 resolvedProperties Slice<Symbol>
+  16 reducedType Type | Of a union.
+  16 intersectionApparentType Type
+  17 regularUnion Type
+  17 uniqueLiteralInstantiation Type
+  18 origin Type | The union, intersection or `keyof` as it was written.
+  19 keyPropertyName Text
+  20 constituentMap Map<Type, Type>
+  21 partIdentities Slice<Int> | Of an intersection. See `Checker+RecursionIdentity`.
   # Type parameters
   9 constraint Type
   10 isThisType Bool

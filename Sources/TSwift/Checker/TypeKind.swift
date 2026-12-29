@@ -21,14 +21,14 @@ enum TypeKind: UInt32, SlotValue {
         case .indexedAccess: 11
         case .substitution: 10
         case .conditional: 18
-        case .object: 16
-        case .instantiationExpression: 17
-        case .reverseMapped: 19
-        case .evolvingArray: 18
-        case .reference: 19
-        case .mapped: 24
-        case .interface: 30
-        case .tuple: 35
+        case .object: 15
+        case .instantiationExpression: 16
+        case .reverseMapped: 18
+        case .evolvingArray: 17
+        case .reference: 18
+        case .mapped: 23
+        case .interface: 29
+        case .tuple: 34
         case .union, .intersection: 22
         }
     }

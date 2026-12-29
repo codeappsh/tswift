@@ -1,19 +1,7 @@
 /// Tells when types are instances of one type nested in itself, which could go on for ever.
 ///
 /// The question comes up for every pair of types that are compared, against all types they are nested in. So
-/// each type keeps its identity in front of its record, and an intersection those of all its parts.
-extension Type {
-    fileprivate var knownIdentity: UInt32 {
-        @inline(__always) get { Heap.load(raw &- 1, 0) }
-        nonmutating set { Heap.store(raw &- 1, 0, newValue) }
-    }
-
-    fileprivate var partIdentities: Slice<Int> {
-        get { Slice<Int>(slot: Heap.load(raw &- 2, 0)) }
-        nonmutating set { Heap.store(raw &- 2, 0, newValue.slot) }
-    }
-}
-
+/// each type keeps its identity, and an intersection those of all its parts.
 extension Checker {
     /// Stands for the identities of all parts of an intersection. No record is there.
     private static var severalIdentities: UInt32 { 1 }
@@ -39,7 +27,7 @@ extension Checker {
 
     @inline(__always)
     private func identity(of t: Type) -> UInt32 {
-        let known = t.knownIdentity
+        let known = t.identity
         return known != 0 ? known : findIdentity(of: t)
     }
 
@@ -47,23 +35,31 @@ extension Checker {
     private func findIdentity(of t: Type) -> UInt32 {
         let target = getRecursionIdentityTarget(t)
         guard target.flags.has(.intersection) else {
-            t.knownIdentity = getRecursionIdentityFromTarget(target).raw
-            return t.knownIdentity
+            t.identity = getRecursionIdentityFromTarget(target).raw
+            return t.identity
+        }
+        t.identity = Self.severalIdentities
+        if target != t {
+            _ = identity(of: target)
+            return Self.severalIdentities
         }
         var identities = Slice<Int>.empty
         for part in target.types {
             let identity = identity(of: part)
-            if identity == Self.severalIdentities { identities.append(contentsOf: part.partIdentities) } else { identities.append(Int(slot: identity)) }
+            if identity == Self.severalIdentities { identities.append(contentsOf: partIdentities(of: part)) } else { identities.append(Int(slot: identity)) }
         }
         t.partIdentities = identities
-        t.knownIdentity = Self.severalIdentities
         return Self.severalIdentities
     }
 
     @inline(__always)
     private func hasIdentity(_ t: Type, _ identity: UInt32) -> Bool {
         let own = self.identity(of: t)
-        return own == identity || own == Self.severalIdentities && t.partIdentities.contains(Int(slot: identity))
+        return own == identity || own == Self.severalIdentities && partIdentities(of: t).contains(Int(slot: identity))
+    }
+
+    private func partIdentities(of t: Type) -> Slice<Int> {
+        (t.kind == .intersection ? t : getRecursionIdentityTarget(t)).partIdentities
     }
 
     func getRecursionIdentity(_ t: Type) -> Entity {
