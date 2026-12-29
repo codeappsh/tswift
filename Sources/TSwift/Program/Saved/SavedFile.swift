@@ -79,14 +79,14 @@ struct SavedFile {
         return handle != 0 && name.isInterned ? handle == name.raw : program.isText(at, name)
     }
 
-    var modules: [ProgramFile.ResolutionKey: ResolvedModule] { table(.modules) }
-    var typeReferences: [ProgramFile.ResolutionKey: ResolvedModule] { table(.types) }
+    var modules: ModuleTable { table(.modules) }
+    var typeReferences: ModuleTable { table(.types) }
 
-    private func table(_ field: SavedLayout.File) -> [ProgramFile.ResolutionKey: ResolvedModule] {
-        Dictionary(uniqueKeysWithValues: entries(field, size: SavedLayout.Module.count).map { at in
+    private func table(_ field: SavedLayout.File) -> ModuleTable {
+        ModuleTable(Dictionary(uniqueKeysWithValues: entries(field, size: SavedLayout.Module.count).map { at in
             let mode = ModuleKind(raw: program.word(at + SavedLayout.Module.mode.rawValue))
             return (ProgramFile.ResolutionKey(name: program.text(at), mode: mode), module(at))
-        })
+        }))
     }
 
     private func module(_ at: Int) -> ResolvedModule {

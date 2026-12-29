@@ -6,12 +6,12 @@ final class ProgramFile {
     }
 
     /// Another file this one brings in.
+    ///
+    /// There are as many as imports in the project, so they are kept small.
     struct Reference {
         private(set) var key: PathKey
-        /// Which of the files of the program it is. Set when the loader gets to know of it.
-        var number = -1
-        /// The name of the library file, if it is one.
-        var library: String?
+        private var shortNumber: Int32 = -1
+        private var libraryName = Text.none
         /// Whether a package takes the place of the library file.
         var isReplaced = false
         /// The package that the file is the entry of, if it was found that way.
@@ -20,14 +20,24 @@ final class ProgramFile {
         var isExternal = false
 
         var path: String { key.path }
+        /// Which of the files of the program it is. Set when the loader gets to know of it.
+        var number: Int {
+            get { Int(shortNumber) }
+            set { shortNumber = Int32(newValue) }
+        }
+        /// The name of the library file, if it is one.
+        var library: String? { libraryName.isNone ? nil : libraryName.string }
 
         init(path: String, library: String? = nil, isReplaced: Bool = false, package: PackageID = PackageID(),
              isExternal: Bool = false) {
-            (key, self.library, self.isReplaced) = (PathKey(path), library, isReplaced)
+            (key, libraryName, self.isReplaced) = (PathKey(path), library.map { Text($0) } ?? .none, isReplaced)
             (self.package, self.isExternal) = (package, isExternal)
         }
 
-        mutating func refer(to key: PathKey, number: Int) { (self.key, self.number) = (key, number) }
+        mutating func refer(to key: PathKey, number: Int) {
+            self.key = key
+            self.number = number
+        }
 
         /// Another file stands for this one.
         mutating func redirect(to path: String) { key = PathKey(path) }
@@ -38,8 +48,8 @@ final class ProgramFile {
     let isLibrary: Bool
     /// In the order they have to come before this file.
     var references: [Reference] = []
-    private var ownModules: [ResolutionKey: ResolvedModule] = [:]
-    private var ownTypeReferences: [ResolutionKey: ResolvedModule] = [:]
+    private var ownModules = ModuleTable()
+    private var ownTypeReferences = ModuleTable()
     /// Where the file comes from, if an earlier run left it.
     let saved: SavedFile?
     /// What it refers to that is not there.
@@ -78,14 +88,14 @@ final class ProgramFile {
         FileTable.restore(source)
     }
 
-    var modules: [ResolutionKey: ResolvedModule] {
-        get { saved?.modules ?? ownModules }
-        // In place. A setter would copy the whole table for every module that is added.
-        _modify { yield &ownModules }
-    }
-    var typeReferences: [ResolutionKey: ResolvedModule] {
-        get { saved?.typeReferences ?? ownTypeReferences }
-        _modify { yield &ownTypeReferences }
+    var modules: ModuleTable { saved?.modules ?? ownModules }
+    var typeReferences: ModuleTable { saved?.typeReferences ?? ownTypeReferences }
+
+    /// Called once, when all it refers to is known.
+    func refer(to references: [Reference], modules: ModuleTable, typeReferences: ModuleTable) {
+        // A copy, as a list that grew has room for more.
+        self.references = references.map(\.self)
+        (ownModules, ownTypeReferences) = (modules, typeReferences)
     }
 
     func module(for key: ResolutionKey) -> ResolvedModule? { saved == nil ? ownModules[key] : saved?.module(key) }
@@ -99,5 +109,5 @@ extension ProgramFile.ResolutionKey {
     static func == (a: Self, b: Self) -> Bool { a.name == b.name && a.mode.raw == b.mode.raw }
     func hash(into hasher: inout Hasher) { hasher.combine(fastHash) }
     func _rawHashValue(seed: Int) -> Int { Int(truncatingIfNeeded: fastHash) ^ seed }
-    private var fastHash: UInt64 { TextHash.mix(UInt64(name.hash) << 8 ^ UInt64(mode.raw), 0xe703_7ed1_a0b4_28db) }
+    var fastHash: UInt64 { TextHash.mix(UInt64(name.hash) << 8 ^ UInt64(mode.raw), 0xe703_7ed1_a0b4_28db) }
 }

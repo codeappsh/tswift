@@ -3,14 +3,14 @@ import Synchronization
 /// Finds the files that module names refer to. Used by several threads.
 final class ModuleResolver: @unchecked Sendable {
     private struct Key: Hashable {
-        let name: String
-        let directory: String
+        let name: Text
+        let directory: Text
         let mode: Int32
         var isAutomatic = false
 
         func hash(into hasher: inout Hasher) { hasher.combine(fastHash) }
         func _rawHashValue(seed: Int) -> Int { Int(truncatingIfNeeded: fastHash) ^ seed }
-        private var fastHash: UInt64 { TextHash.mix(PathKey(name).fastHash ^ UInt64(mode.magnitude), PathKey(directory).fastHash) }
+        private var fastHash: UInt64 { TextHash.mix(UInt64(name.hash) << 32 | UInt64(directory.hash), UInt64(mode.magnitude) ^ 0xe703_7ed1_a0b4_28db) }
     }
 
     let options: CompilerOptions
@@ -48,21 +48,33 @@ final class ModuleResolver: @unchecked Sendable {
     }
 
     func resolveModule(_ name: String, from file: String, mode: ModuleKind) -> ResolvedModule {
-        let key = Key(name: name, directory: Path.directory(of: file), mode: Int32(mode.raw))
+        resolveModule(Text(name), from: file, mode: mode)
+    }
+
+    func resolveModule(_ name: Text, from file: String, mode: ModuleKind) -> ResolvedModule {
+        let directory = Path.directory(of: file)
+        let key = Key(name: name, directory: Text(directory), mode: Int32(mode.raw))
         if let known = modules.withLock({ $0[key] }) { return known }
-        var search = ModuleSearch(name, in: key.directory, mode: mode, forTypes: false, self)
+        var search = ModuleSearch(name.string, in: directory, mode: mode, forTypes: false, self)
         let module = search.findModule()
         modules.withLock { $0[key] = module }
         return module
     }
 
     func resolveTypeReference(_ name: String, from file: String, mode: ModuleKind, isAutomatic: Bool = false) -> ResolvedModule {
-        let key = Key(name: name, directory: Path.directory(of: file), mode: Int32(mode.raw), isAutomatic: isAutomatic)
+        let directory = Path.directory(of: file)
+        let key = Key(name: Text(name), directory: Text(directory), mode: Int32(mode.raw), isAutomatic: isAutomatic)
         if let known = types.withLock({ $0[key] }) { return known }
-        var search = ModuleSearch(name, in: key.directory, mode: mode, forTypes: true, self)
+        var search = ModuleSearch(name, in: directory, mode: mode, forTypes: true, self)
         let module = search.findTypes(isAutomatic: isAutomatic)
         types.withLock { $0[key] = module }
         return module
+    }
+
+    /// Gives back the memory of all answers, for a program that is complete. Whoever still asks gets the same ones.
+    func forgetModules() {
+        modules.withLock { $0 = [:] }
+        types.withLock { $0 = [:] }
     }
 
     /// The nearest `package.json` above a file.

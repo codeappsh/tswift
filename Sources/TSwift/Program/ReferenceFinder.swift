@@ -8,6 +8,10 @@ struct ReferenceFinder {
     /// Where to look for modules from. For what was built from another project, that is where its source is.
     private let path: String
 
+    private var references: [ProgramFile.Reference] = []
+    private var modules: [ProgramFile.ResolutionKey: ResolvedModule] = [:]
+    private var typeReferences: [ProgramFile.ResolutionKey: ResolvedModule] = [:]
+
     private var source: SourceFile { file.source }
 
     init(file: ProgramFile, loader: ProgramLoader, resolver: ModuleResolver, memory: ProgramMemory) {
@@ -19,11 +23,12 @@ struct ReferenceFinder {
 
     mutating func find() {
         if !loader.options.noResolve.isTrue {
-            source.referencedFiles.forEach(addFile)
-            source.typeReferences.forEach(addTypes)
+            for reference in source.referencedFiles { addFile(reference) }
+            for reference in source.typeReferences { addTypes(reference) }
         }
-        if !loader.options.noLib.isTrue { source.libReferences.forEach(addLibrary) }
+        if !loader.options.noLib.isTrue { for reference in source.libReferences { addLibrary(reference) } }
         addModules()
+        file.refer(to: references, modules: ModuleTable(modules), typeReferences: ModuleTable(typeReferences))
     }
 
     private func report(_ message: Message, _ range: TextRange, _ arguments: [String] = []) {
@@ -34,34 +39,34 @@ struct ReferenceFinder {
 
     // MARK: Comments
 
-    private func addFile(_ reference: FileReference) {
+    private mutating func addFile(_ reference: FileReference) {
         let target = Path.join(Path.directory(of: file.path), reference.fileName)
         switch SourceFileLookup(options: loader.options, fileSystem: loader.fileSystem).find(target, named: reference.fileName) {
         case .success(file.path): report(.a_file_cannot_have_a_reference_to_itself, reference.range)
-        case .success(let found): file.references.append(ProgramFile.Reference(path: found))
+        case .success(let found): references.append(ProgramFile.Reference(path: found))
         case .failure(let problem): report(problem.message, reference.range, problem.arguments)
         }
     }
 
-    private func addTypes(_ reference: FileReference) {
+    private mutating func addTypes(_ reference: FileReference) {
         let mode: ModuleKind = switch reference.resolutionMode {
         case .none: file.format(options).defaultResolutionMode
         case .commonJS: .commonJS
         case .esm: .esNext
         }
         let resolved = resolver.resolveTypeReference(reference.fileName, from: path, mode: mode)
-        file.typeReferences[ProgramFile.ResolutionKey(name: Text(reference.fileName), mode: mode)] = resolved
+        typeReferences[ProgramFile.ResolutionKey(name: Text(reference.fileName), mode: mode)] = resolved
         if resolved.isResolved {
-            file.references.append(ProgramFile.Reference(
+            references.append(ProgramFile.Reference(
                 path: resolved.fileName.string, package: resolved.package, isExternal: resolved.isExternalLibrary))
         } else {
             report(.cannot_find_type_definition_file_for_0, reference.range, [reference.fileName])
         }
     }
 
-    private func addLibrary(_ reference: FileReference) {
+    private mutating func addLibrary(_ reference: FileReference) {
         if let name = StandardLibrary.fileName(for: reference.fileName) {
-            file.references.append(loader.library(name, resolver))
+            references.append(loader.library(name, resolver))
         } else {
             report(.cannot_find_lib_definition_for_0, reference.range, [reference.fileName])
         }
@@ -69,7 +74,7 @@ struct ReferenceFinder {
 
     // MARK: Modules
 
-    private func addModules() {
+    private mutating func addModules() {
         let format = file.format(options)
         addUnwrittenImports()
         for specifier in [file.importHelpersImport, file.jsxRuntimeImport] where specifier.exists {
@@ -88,23 +93,23 @@ struct ReferenceFinder {
         }
     }
 
-    private func addModule(_ specifier: Node, _ format: ModuleFormat, isUnwritten: Bool = false, isAugmentation: Bool = false) {
+    private mutating func addModule(_ specifier: Node, _ format: ModuleFormat, isUnwritten: Bool = false, isAugmentation: Bool = false) {
         let name = specifier.text
         if name.isEmpty || isSourcePhaseImport(specifier.parent) { return }
         let key = ProgramFile.ResolutionKey(name: name, mode: format.resolutionMode(at: specifier))
-        if file.modules[key] != nil, !isAugmentation { return }
+        if modules[key] != nil, !isAugmentation { return }
         // The file declares this module itself.
         if source.ambientModuleNames.contains(name.string) {
-            file.modules[key] = ResolvedModule()
+            modules[key] = ResolvedModule()
             return
         }
-        let module = resolver.resolveModule(name.string, from: path, mode: key.mode)
-        file.modules[key] = module
+        let module = resolver.resolveModule(name, from: path, mode: key.mode)
+        modules[key] = module
         // What a file adds to a module does not bring that module in.
         guard module.isResolved, !isAugmentation, !options.noResolve.isTrue, isLoaded(module) else { return }
         // An import in a comment of a TypeScript file does not bring anything in.
         if !isUnwritten, !source.scriptKind.isJavaScript, specifier.flags.has(.jsDoc) { return }
-        file.references.append(ProgramFile.Reference(
+        references.append(ProgramFile.Reference(
             path: module.fileName.string, package: module.package, isExternal: module.isExternalLibrary))
     }
 

@@ -151,7 +151,7 @@ final class EditedProject {
 extension ProgramFile {
     /// Whether another version of the file brings in the same files, and finds the same modules under the same names.
     fileprivate func refersToSame(as other: ProgramFile) -> Bool {
-        references.map(\.key) == other.references.map(\.key) && modules.mapValues(\.fileName) == other.modules.mapValues(\.fileName)
+        references.map(\.key) == other.references.map(\.key) && modules.leadsToSame(as: other.modules)
     }
 }
 

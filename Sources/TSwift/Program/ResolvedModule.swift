@@ -6,16 +6,58 @@ struct ResolvedModule: Sendable {
     var isExternalLibrary = false
     /// Whether the name itself has the extension of a TypeScript file.
     var usesTSExtension = false
-    /// Types that are there, but that the package does not export.
-    var alternateResult = Text.none
-    var packageName = Text.none
-    var package = PackageID()
-    /// The path before following symbolic links, if there were any.
-    var linkName = Text.none
-    /// What went wrong while looking for it.
-    var problems: [ResolutionProblem] = []
+    private var box: DetailBox?
 
     var isResolved: Bool { !fileName.isEmpty }
+}
+
+extension ResolvedModule {
+    /// What most modules have nothing of, as they are files of the project. Large projects have hundreds of thousands.
+    private struct Details: Sendable {
+        var alternateResult = Text.none
+        var packageName = Text.none
+        var package = PackageID()
+        var linkName = Text.none
+        var problems: [ResolutionProblem] = []
+
+        var isEmpty: Bool {
+            alternateResult.isEmpty && packageName.isEmpty && package == PackageID() && linkName.isEmpty && problems.isEmpty
+        }
+    }
+
+    private final class DetailBox: Sendable {
+        let details: Details
+        init(_ details: Details) { self.details = details }
+    }
+
+    private var details: Details {
+        get { box?.details ?? Details() }
+        set { box = newValue.isEmpty ? nil : DetailBox(newValue) }
+    }
+
+    /// Types that are there, but that the package does not export.
+    var alternateResult: Text {
+        get { box?.details.alternateResult ?? .none }
+        set { details.alternateResult = newValue }
+    }
+    var packageName: Text {
+        get { box?.details.packageName ?? .none }
+        set { details.packageName = newValue }
+    }
+    var package: PackageID {
+        get { box?.details.package ?? PackageID() }
+        set { details.package = newValue }
+    }
+    /// The path before following symbolic links, if there were any.
+    var linkName: Text {
+        get { box?.details.linkName ?? .none }
+        set { details.linkName = newValue }
+    }
+    /// What went wrong while looking for it.
+    var problems: [ResolutionProblem] {
+        get { box?.details.problems ?? [] }
+        set { details.problems = newValue }
+    }
 }
 
 extension ResolvedModule {

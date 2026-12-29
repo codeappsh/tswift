@@ -62,6 +62,7 @@ package struct ProjectTool {
         loader.references = ProjectReferences.read(for: configuration, fileSystem, threads: threads)
         loader.isForSaving = savedPrograms != nil && saved == nil
         let program = loader.load(configuration.fileNames)
+        program.resolver.forgetModules()
         clock.finish("load")
         let extent = SavedWriter.Extent(started: started)
         let run = CheckRun(program, checks, threads: threads, keepsCheckers: savedPrograms != nil)

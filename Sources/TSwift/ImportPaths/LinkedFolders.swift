@@ -5,7 +5,7 @@ struct LinkedFolders: Sendable {
 
     init(_ files: [ProgramFile], _ resolver: ModuleResolver) {
         for file in files {
-            for module in [file.modules.values, file.typeReferences.values].joined() where !module.linkName.isEmpty {
+            for module in [file.modules, file.typeReferences].joined().lazy.map(\.value) where !module.linkName.isEmpty {
                 add(module.linkName.string, module.fileName.string)
             }
         }
