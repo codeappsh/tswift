@@ -71,9 +71,13 @@ Found on 28 December 2026, comparing VS Code with `tsrs` 7.1.0.
 
 - One call in `mapSessionEvents.test.ts` asked for the same inference, with 168 results, 378 times: 53 million steps. `KnownInferences`
   now remembers those with up to 1,024 results, which took a tenth off one thread. After that the profile is flat.
-- The number of checkers. More of them only pay off where files share few expensive types. In T3 Code every checker needs 300 to
-  500 ms before it gets going. No count of files or text tells such projects from others, but the first megabyte does: it takes
-  5 to 35 ms in most projects, and 57 to 205 ms in T3 Code and Cal.com. So the slow cores wait for that (`FileShares`).
+- The number of checkers. Each works out many of the same types again, 300 to 500 ms of them in T3 Code. So the slow cores used to
+  wait until the first megabyte showed whether they were worth it. Now checkers tell each other what the type of a variable or
+  function came to (`SharedTypes`, an idea from `tsrs --fast`), and all cores start at once. T3 Code's server got 12% faster, Cal.com
+  10% and VS Code 4%, for more memory: 3.0 instead of 2.2 GB in T3 Code's server, 1.3 instead of 1.1 GB in Cal.com, the same in VS
+  Code. Unlike in `tsrs`, a checker only passes on a type that doesn't depend on what it was in the middle of, and that came without
+  errors in other files. In a run that worked out all of those again to compare, none differed in 23 projects. Not passed on yet: types
+  of object literals, and most of what is asked for while another call is resolved. They are most of what is still done twice.
 - Files that import nearly everything (`FileOrder.markTop`) stay with one thread each. Taken over by others, they made T3 Code's
   server 38% slower on ten threads.
 - Vue's types name the props of all events (`onClick`) with an `as` clause. Whether such names are generic was asked thousands of
@@ -83,10 +87,13 @@ Found on 28 December 2026, comparing VS Code with `tsrs` 7.1.0.
   circle made VS Code 7% and Vue 8% slower.
 - One file can hold up all threads. In Next.js that was `types.d.ts` of `@modelcontextprotocol/sdk`, 2.9 MB that a tool wrote: one thread
   took 175 ms while the others were done after 130. Declaration files that long are now checked in parts (`SplitFile`, an idea from
-  `tsrs --fast`), which made Next.js 21% and NestJS 8% faster. The parts wait until it is known who helps: when they went first, that
-  took 50 ms instead of 6.
+  `tsrs --fast`), which made Next.js 21% and NestJS 8% faster.
+- Mongoose's types take one thread 60 to 80 ms. It got to them after 40 ms of other packages, when the rest was nearly done. The longest
+  packages now come first, and threads that are done take over the others.
 - The recorded profile (`Profile/tswift.profdata`) only counts for functions whose branches are what they were. One more `if` in
   `newType` made Solid run 1.4% more instructions and take 2% longer. After changes to busy functions compare the instructions
-  (`/usr/bin/time -l`), which hardly vary from run to run, unlike the time.
+  (`/usr/bin/time -l`), which hardly vary from run to run, unlike the time. Then record a new profile (`tswift-profile`): after
+  `SharedTypes` that turned 2% more instructions in VS Code into 1% less. Adding VS Code to the recorded projects took off another
+  1 to 3% in all of them.
 - `--no-cache` and normal first runs differ: a normal one keeps its checkers to save results after the errors are printed. Time both.
 - Leaving the checkers to the end of the process, instead of closing them, made short runs 1 to 5% slower.

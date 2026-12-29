@@ -10,14 +10,10 @@ final class ProgramChecker: @unchecked Sendable {
     private let reporting: Reporting
     private var mutex = pthread_mutex_t()
     private var allChecked = pthread_cond_t()
-    /// Signaled when it is known whether the threads that only help are needed.
-    private var trialEnded = pthread_cond_t()
-    private var isTrialOver: Bool
     private let shares: FileShares
     /// What several threads check together. Their numbers in `shares` come after those of the files.
     private let parts: [SplitFile.Part]
-    /// Those after them only help.
-    private let threads: Int
+    private let sharedTypes: SharedTypes?
     private var busyThreads: Int
     private var found: [[Diagnostic]]
     private var global: [[Diagnostic]]
@@ -34,29 +30,26 @@ final class ProgramChecker: @unchecked Sendable {
     /// Whether there are errors in files that are not checked now.
     private let hasOtherErrors: Bool
 
-    private init(_ program: Program, _ files: [FileShares.File], parts: [SplitFile.Part], threads: Int, helpers: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool, releasesTexts: Bool) {
+    private init(_ program: Program, _ files: [FileShares.File], parts: [SplitFile.Part], threads: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool, releasesTexts: Bool) {
         self.program = program
         self.reporting = reporting
         self.hasOtherErrors = hasOtherErrors
         self.keepsCheckers = keepsCheckers
         // Errors about declarations come last, and look at comments.
         self.releasesTexts = releasesTexts && !program.options.getEmitDeclarations()
-        self.threads = threads
-        busyThreads = threads + helpers
-        startingThreads = threads + helpers
-        isTrialOver = helpers == 0
+        busyThreads = threads
+        startingThreads = threads
         self.parts = parts
-        shares = FileShares(files, parts: Array(program.files.count..<program.files.count + parts.count), threads: threads, helpers: helpers)
+        sharedTypes = threads > 1 ? SharedTypes() : nil
+        shares = FileShares(files, parts: Array(program.files.count..<program.files.count + parts.count), threads: threads)
         found = Array(repeating: [], count: program.files.count)
-        global = Array(repeating: [], count: threads + helpers)
+        global = Array(repeating: [], count: threads)
         aboutDeclarations = Array(repeating: nil, count: program.files.count)
         pthread_mutex_init(&mutex, nil)
         pthread_cond_init(&allChecked, nil)
-        pthread_cond_init(&trialEnded, nil)
     }
 
     deinit {
-        pthread_cond_destroy(&trialEnded)
         pthread_cond_destroy(&allChecked)
         pthread_mutex_destroy(&mutex)
     }
@@ -105,22 +98,16 @@ final class ProgramChecker: @unchecked Sendable {
             LeafFiles.mark(program)
             for file in program.files where FileChecker.isSkipped(file, program.options) { file.source.releaseText() }
         }
-        let count = min(WorkerThreads.checkerCount(threads, textSize: files.reduce(0) { $0 + $1.size }), max(files.count, 1))
-        let helpers = files.count <= threads ? 0 : threads - count
         let parts = SplitFile.split(&files, of: program, threads: threads)
-        let checker = ProgramChecker(program, files, parts: parts, threads: count, helpers: helpers, reporting, hasOtherErrors: hasOtherErrors,
+        let count = min(threads, max(files.count + parts.count, 1))
+        let checker = ProgramChecker(program, files, parts: parts, threads: count, reporting, hasOtherErrors: hasOtherErrors,
                                      keepsCheckers: keepsCheckers, releasesTexts: releasesTexts)
-        WorkerThreads.run(count + helpers) { checker.run($0) }
+        WorkerThreads.run(count) { checker.run($0) }
         return Result(global: Array(checker.global.joined()), files: checker.found, declarations: checker.aboutDeclarations,
                       checkers: checker.checkers)
     }
 
     private func run(_ thread: Int) {
-        if thread >= threads, !waitUntilTrialEnds() {
-            noteStart()
-            return finish()
-        }
-        defer { endTrial() }
         let checker = Checker(program)
         noteStart()
         checker.makesSuggestions = false
@@ -131,9 +118,11 @@ final class ProgramChecker: @unchecked Sendable {
                 return checker.close()
             }
         }
+        checker.sharedTypes = sharedTypes
+        // Every checker reports the same when it is made.
+        checker.sharing.reportedElsewhere = false
         var checked: [Int] = []
         while let index = shares.next(for: thread) {
-            if shares.isWorthHelping != nil { endTrial() }
             guard let index = finishPart(index, checker) else { continue }
             let file = program.files[index]
             let diagnostics = checker.run { FileChecker(program: program, file: file, checker: checker).diagnostics }
@@ -144,7 +133,6 @@ final class ProgramChecker: @unchecked Sendable {
                 if file.source.isLeaf { releaseTree(of: file.source) }
             }
         }
-        endTrial()
         let diagnostics = checker.run { checker.getGlobalDiagnostics() }
         locked { global[thread] = diagnostics }
         if program.options.getEmitDeclarations() { checkDeclarationFiles(of: checked, checker) }
@@ -182,23 +170,6 @@ final class ProgramChecker: @unchecked Sendable {
             return startingThreads == 0
         }
         if isSafe { leaf.releaseTree() }
-    }
-
-    /// Whether this thread is needed too.
-    private func waitUntilTrialEnds() -> Bool {
-        locked {
-            while !isTrialOver { pthread_cond_wait(&trialEnded, &mutex) }
-            return shares.isWorthHelping == true
-        }
-    }
-
-    /// Without a result, there is nothing to help with.
-    private func endTrial() {
-        locked {
-            if isTrialOver { return }
-            isTrialOver = true
-            pthread_cond_broadcast(&trialEnded)
-        }
     }
 
     /// Stays with the checker that knows the types of these files already.

@@ -6,8 +6,6 @@ enum WorkerThreads {
     /// Deeply nested code needs a deep stack. Only the pages that are used take memory.
     private static let stackBytes = 256 << 20
 
-    private static let largeTextSize = 40_000_000
-
     static let coreCount = max(1, number("hw.activecpu"))
 
     private final class Progress: Sendable {
@@ -39,16 +37,6 @@ enum WorkerThreads {
     nonisolated(unsafe) static var priority = QOS_CLASS_USER_INITIATED
 
     private static let backgroundPriority = QOS_CLASS_UTILITY
-
-    /// How many of `threads` threads start to check at once. Each works out many of the same types again, so the last ones
-    /// take memory and often save little time: it is the fast cores and a third of the others, or just the fast ones in very
-    /// large programs, going by the text to check. The rest may help later.
-    static func checkerCount(_ threads: Int, textSize: Int) -> Int {
-        let fast = number("hw.perflevel0.logicalcpu")
-        guard fast > 0, threads > fast else { return threads }
-        if textSize > largeTextSize { return fast }
-        return fast + (threads - fast + 2) / 3
-    }
 
     /// What the system says about the hardware, 0 if it does not know.
     private static func number(_ name: String) -> Int {

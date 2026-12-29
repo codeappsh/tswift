@@ -45,23 +45,23 @@ private func takeAll(_ shares: FileShares, threads: [Int]) -> [Int: [Int]] {
 
 @Test func filesOfAPackageStayTogether() {
     let files = (0..<40).map { FileShares.File(index: $0, size: 5, package: [2: 1, 9: 1, 30: 1, 3: 2, 4: 2][$0]) }
-    let taken = takeAll(FileShares(files, threads: 4), threads: [3, 2, 1, 0])
-    #expect(taken[0]?.prefix(5) == [2, 3, 4, 9, 30])
-    #expect(taken.values.joined().sorted() == Array(0..<40))
+    let shares = FileShares(files, threads: 4)
+    #expect((0..<5).map { _ in shares.next(for: 0) } == [2, 9, 30, 3, 4])
+    #expect(takeAll(shares, threads: [3, 2, 1, 0]).values.joined().sorted() == (0..<40).filter { files[$0].package == nil })
 }
 
-@Test func helpersGetTheirPart() {
-    // One file is enough to settle the matter.
-    let shares = FileShares((0..<40).map { .init(index: $0, size: 1_000_000) }, threads: 2, helpers: 2, trialTime: .seconds(60))
-    #expect(shares.isWorthHelping == nil)
-    #expect([shares.next(for: 0), shares.next(for: 0)] == [0, 1])
-    #expect(shares.isWorthHelping == true)
-    let taken = takeAll(shares, threads: [0, 1, 2, 3])
-    #expect(taken.values.joined().sorted() == Array(2..<40))
-    #expect(taken.values.allSatisfy { (8...11).contains($0.count) })
-    let slow = FileShares((0..<40).map { .init(index: $0, size: 1_000_000) }, threads: 2, helpers: 2, trialTime: .zero)
-    #expect([slow.next(for: 0), slow.next(for: 0)] == [0, 1])
-    #expect(slow.isWorthHelping == false)
+@Test func longestPackagesComeFirstAndOthersHelpWithTheRest() {
+    var files = (0..<12).map { FileShares.File(index: $0, size: 100) }
+    // They are all in the first share.
+    files.insert(contentsOf: [.init(index: 12, size: 5, package: 1), .init(index: 13, size: 30, package: 2), .init(index: 14, size: 5, package: 3),
+                              .init(index: 15, size: 5, package: 3)], at: 0)
+    let shares = FileShares(files, threads: 2)
+    #expect(shares.next(for: 0) == 13)
+    // The other one does the rest, and takes over the packages in the end.
+    let taken = takeAll(shares, threads: [1])[1] ?? []
+    #expect(taken.suffix(3) == [14, 15, 12])
+    #expect(taken.sorted() == (0..<12) + [12, 14, 15])
+    #expect(shares.next(for: 0) == nil)
 }
 
 @Test func filesInACircleAreEquallyDeep() {
@@ -126,16 +126,60 @@ private func takeAll(_ shares: FileShares, threads: [Int]) -> [Int: [Int]] {
         let program = loader.load(["/long.d.ts"])
         var shares = [FileShares.File(index: 0, size: program.files[0].source.node.end)]
         #expect(SplitFile.split(&shares, of: program, threads: threads).count == (threads == 1 ? 0 : threads))
-        return ProjectTool.lines(ProgramChecker.check(program, threads: threads, reporting: .everything))
+        // Every checker reports that the types all programs need are missing.
+        return ProjectTool.lines(ProgramChecker.check(program, threads: threads, reporting: .everything)).filter { $0.contains("long.d.ts") }
     }
     let expected = lines(threads: 1)
     #expect(expected.count > 50)
     #expect(lines(threads: 6) == expected)
 }
 
-@Test func partsComeOnceItIsDecidedWhoHelps() {
-    let shares = FileShares((0..<40).map { .init(index: $0, size: 1_000_000) }, parts: [40, 41], threads: 2, helpers: 2, trialTime: .seconds(60))
-    #expect([shares.next(for: 0), shares.next(for: 0), shares.next(for: 2), shares.next(for: 0)] == [0, 40, 41, 1])
-    let taken = takeAll(FileShares([.init(index: 0, size: 1)], parts: [1, 2], threads: 2), threads: [0, 1])
-    #expect(taken.values.joined().sorted() == [0, 1, 2])
+@Test func partsComeFirst() {
+    let taken = takeAll(FileShares((0..<4).map { .init(index: $0, size: 1) }, parts: [4, 5, 6], threads: 2), threads: [0, 1])
+    #expect(taken[0]?.prefix(2) == [4, 6])
+    #expect(taken[1]?.first == 5)
+    #expect(taken.values.joined().sorted() == Array(0..<7))
+}
+
+@Test func checkersUseWhatOthersFound() {
+    let files = ["/a.ts": """
+        interface Array<T> { [index: number]: T }
+        class Box<T> { constructor(public content: T) {} }
+        enum Color { red, green }
+        type Pair<T> = { first: T, second: T }
+        declare function pair<T>(value: T): Pair<T>
+        const box = new Box("text"), tuple = [1, Color.red] as const, both = pair(box), object = { box }
+        let color = Color.green, either = Math() ? box : "none"
+        function Math() { return tuple }
+        const itself = () => itself
+        """]
+    var options = CompilerOptions()
+    options.noLib = .true
+    let loader = ProgramLoader(options: options, fileSystem: MemoryFileSystem(files), directory: "/", libraryDirectory: "/lib", threads: 1)
+    let program = loader.load(["/a.ts"])
+    let statements = program.files[0].source.node.asSourceFile.statements.nodes
+    let sharedTypes = SharedTypes()
+    func types(_ sharedTypes: SharedTypes?) -> [String] {
+        let checker = Checker(program)
+        checker.sharedTypes = sharedTypes
+        defer { checker.close() }
+        return checker.run {
+            statements.filter { $0.kind == .variableStatement }.flatMap { statement in
+                statement.asVariableStatement.declarationList.asVariableDeclarationList.declarations.nodes.map { declaration in
+                    checker.typeToString(checker.getTypeOfSymbol(declaration.symbol)).string
+                }
+            }
+        }
+    }
+    let expected = types(nil)
+    #expect(expected.first == "Box<string>")
+    #expect(types(sharedTypes) == expected)
+    let described = statements.filter { $0.kind == .variableStatement }.flatMap { statement in
+        statement.asVariableStatement.declarationList.asVariableDeclarationList.declarations.nodes.map { declaration in
+            sharedTypes.description(for: UInt64(declaration.raw) << 1)?.isEmpty == false
+        }
+    }
+    // Not the object, which only has its members, and not what stands for itself.
+    #expect(described == [true, true, true, false, true, true, false])
+    #expect(types(sharedTypes) == expected)
 }

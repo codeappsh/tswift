@@ -1,6 +1,7 @@
 extension Checker {
     /// What is wrong with some statements of a declaration file.
     func diagnostics(ofPart statements: Range<Int>, of file: SourceFileNode) -> [Diagnostic] {
+        checkedFile = file
         for index in statements { checkSourceElement(file.statements.nodes[index]) }
         checkDeferredNodes(file)
         produceDeferredDiagnostics()

@@ -1299,6 +1299,7 @@ extension Checker {
         // path that leads to the top.
         for loopInfo in flowLoopStack {
             if loopInfo.key == key && !loopInfo.types.isEmpty {
+                noteOpenLoop(key)
                 return newFlowType(getUnionOrEvolvingArrayType(f, loopInfo.types, .literal), true)
             }
         }

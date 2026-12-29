@@ -9,9 +9,13 @@ final class DiagnosticsCollection {
     private var byPlace: [Place: [Diagnostic]] = [:]
     private var byFile: [SourceFileNode: [Diagnostic]] = [:]
 
+    /// How often something was added, even if it was here already.
+    private(set) var addedCount = 0
+
     /// Returns the problem already here if it is the same.
     @discardableResult
     func add(_ diagnostic: Diagnostic) -> Diagnostic {
+        addedCount += 1
         let place = Place(file: diagnostic.file, range: diagnostic.range, code: diagnostic.code)
         if let same = byPlace[place]?.first(where: { $0.isSame(as: diagnostic) }) { return same }
         byPlace[place, default: []].append(diagnostic)

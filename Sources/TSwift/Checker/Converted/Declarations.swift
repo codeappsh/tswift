@@ -2297,6 +2297,10 @@ final class Checker {
     var knownInferences = KnownInferences.none
     /// How often resolving something came back to itself.
     var circularityCount = 0
+    /// What other checkers of the program have found out, if there are any.
+    var sharedTypes: SharedTypes?
+    var sharing = SharingState()
+    var checkedFile: SourceFileNode = .none
     var callResolutionStack: Slice<Node> = .none
     var apparentArgumentCount: Out<Int>!
     var lastGetCombinedNodeFlagsNode: Node = .none

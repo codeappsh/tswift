@@ -2251,6 +2251,7 @@ extension Checker {
     func checkSourceFile(_ sourceFile: SourceFileNode, _ checkUnused: Bool) {
         let links = sourceFileLinks.get(sourceFile)
         if !links.typeChecked {
+            checkedFile = sourceFile
             // Grammar checking
             checkGrammarSourceFile(sourceFile)
             renamedBindingElementsInTypes = .none
@@ -7269,6 +7270,7 @@ extension Checker {
         }
         // If a type has been cached for the node, return it.
         if case let cachedType = flowTypeCache[node], cachedType.exists {
+            sharing.passingTypeCount &+= 1
             return cachedType
         }
         let startInvocationCount = flowInvocationCount
@@ -8310,7 +8312,9 @@ extension Checker {
             resolutionStart = typeResolutions.count
         }
         links.resolvedSignature = resolvingSignature
+        startCall(node, cached)
         var result = resolveSignature(node, candidatesOutArray, checkMode)
+        finishCall()
         resolutionStart = saveResolutionStart
         // When CheckMode.SkipGenericFunctions is set we use resolvingSignature to indicate that call
         // resolution should be deferred.
@@ -13757,6 +13761,7 @@ extension Checker {
         assert(diagnostic.category != .message)
         // Discard diagnostics created while at the maximum number of recursive TypeToString invocations.
         if serializationLevel < Self.maxSerializationLevel {
+            if diagnostic.file != checkedFile { sharing.reportedElsewhere = true }
             return diagnostics.add(diagnostic)
         }
         return diagnostic
@@ -15920,7 +15925,7 @@ extension Checker {
     func getTypeOfVariableOrParameterOrProperty(_ symbol: Symbol) -> Type {
         let links = valueSymbolLinks.get(symbol)
         if links.resolvedType.isNone {
-            let t = getTypeOfVariableOrParameterOrPropertyWorker(symbol)
+            let t = findTypeOfVariableOrParameterOrProperty(symbol)
             if t.isNone {
                 fatalError("Unexpected nil type")
             }
@@ -17573,7 +17578,7 @@ extension Checker {
             }
             if t.isNone && getter.exists {
                 if case let body = getter.body, body.exists {
-                    t = getReturnTypeFromBody(getter, .normal)
+                    t = shared(getter, isReturned: true) { getReturnTypeFromBody(getter, .normal) }
                 }
             }
             if t.isNone && accessor.exists {
@@ -19198,7 +19203,7 @@ extension Checker {
             t = getReturnTypeFromAnnotation(sig.declaration)
             if t.isNone {
                 if !sig.declaration.body.isMissing {
-                    t = getReturnTypeFromBody(sig.declaration, .normal)
+                    t = shared(sig.declaration, isReturned: true) { getReturnTypeFromBody(sig.declaration, .normal) }
                 } else {
                     t = anyType
                 }
@@ -28319,6 +28324,7 @@ extension Checker {
         var signature: Signature = .none
         if signatureLinks.get(callTarget).resolvedSignature == resolvingSignature {
             signature = resolvingSignature
+            noteOpenCall(callTarget)
         } else {
             signature = getResolvedSignature(callTarget, nil, .normal)
         }
