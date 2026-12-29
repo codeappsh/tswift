@@ -31,6 +31,12 @@ final class Example {
         return session.completions(in: "\(folder)/\(path)", at: parts[0].utf16.count)
     }
 
+    /// The same once it is known what can be imported, which is found out in the background.
+    func listWithImports(_ text: String, in path: String = "main.ts") throws -> CompletionList? {
+        try #require(session).waitForImports()
+        return try list(text, in: path)
+    }
+
     func labels(_ text: String, in path: String = "main.ts") throws -> [String] {
         try list(text, in: path)?.items.map(\.label).sorted() ?? []
     }
@@ -38,8 +44,7 @@ final class Example {
     /// The file after somebody picks a name at the cursor.
     func pick(_ name: String, _ text: String, in path: String) throws -> String {
         let session = try #require(session)
-        session.waitForImports()
-        let list = try #require(try list(text, in: path))
+        let list = try #require(try listWithImports(text, in: path))
         let item = try #require(list.items.first { $0.label == name && ($0.needsEdits || $0.insertText != nil) })
         var units = Array(text.replacing("‸", with: "").utf16)
         let word = TextEdit(range: item.replacement ?? list.word, text: item.insertText ?? item.label)
