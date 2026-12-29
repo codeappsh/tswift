@@ -2151,6 +2151,8 @@ final class Checker {
     var indexedAccessTypes: Map<TypeKey, Type> = .none
     var templateLiteralTypes: Map<TypeKey, Type> = .none
     var stringMappingTypes: Map<StringMappingKey, Type> = .none
+    /// See `isGenericName`.
+    var genericNames: Map<Type, UInt32> = .none
     var uniqueESSymbolTypes: Map<Symbol, Type> = .none
     var thisExpandoKinds: Map<Symbol, ThisAssignmentDeclarationKind> = .none
     var thisExpandoLocations: Map<Symbol, Node> = .none

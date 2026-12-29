@@ -11,6 +11,9 @@ import Synchronization
 /// work out, and hardly any time after that. So their threads start with them, and no other takes them over. In one
 /// project, six threads that each took one of them over made the whole check half as long again.
 ///
+/// The same goes for the declaration files of a package, where those are checked. In NestJS, eight of ten threads took one of
+/// Mongoose's each, and all eight worked out the same types for 80 ms.
+///
 /// Some threads only help, once the others have shown that it pays: see `isWorthHelping`.
 final class FileShares: Sendable {
     struct File {
@@ -20,14 +23,16 @@ final class FileShares: Sendable {
         let size: Int
         /// Whether it imports most of the program, or is imported by a file that does.
         var isAtTop = false
+        /// The same for all declaration files of a package.
+        var package: Int?
     }
 
     /// Files that nobody has started on: some neighbors in `files`.
     private struct Share {
         var start: Int
         var end: Int
-        /// The files at the top that are left, the next one last.
-        var top: [File] = []
+        /// What is left of the files that no other thread takes over, the next one last.
+        var kept: [File] = []
         /// How long the file is that the thread works on.
         var current = 0
     }
@@ -45,7 +50,7 @@ final class FileShares: Sendable {
     static let trialTime = Duration.milliseconds(50)
     private let trialTime: Duration
 
-    /// All but those at the top that a thread keeps to itself.
+    /// All but those that a thread keeps to itself.
     private let files: [Int]
     private let start = ContinuousClock.now
     /// How much text comes before each file, and in the end all of it.
@@ -58,7 +63,7 @@ final class FileShares: Sendable {
     init(_ all: [File], threads: Int, helpers: Int = 0, trialTime: Duration = trialTime) {
         self.trialTime = trialTime
         self.threads = threads
-        let (tops, others) = Self.separateTop(all, threads: threads)
+        let (kept, others) = Self.separateKept(all, threads: threads)
         files = others.map(\.index)
         var sizes = [0]
         for file in others { sizes.append(sizes.last! + file.size + 1) }
@@ -67,29 +72,49 @@ final class FileShares: Sendable {
         for thread in 1...threads {
             let start = shares.last?.end ?? 0
             let end = thread == threads ? files.count : Self.place(of: sizes.last! * thread / threads, in: sizes, start, files.count)
-            shares.append(Share(start: start, end: end, top: tops[thread - 1].reversed()))
+            shares.append(Share(start: start, end: end, kept: kept[thread - 1].reversed()))
         }
         shares += Array(repeating: Share(start: files.count, end: files.count), count: helpers)
         state = Mutex(State(shares: shares))
     }
 
-    /// The files at the top for each thread, and the rest. They go to the thread that gets their neighbors, but nobody gets
-    /// more than half of an average share, as nobody else can help with them.
-    private static func separateTop(_ all: [File], threads: Int) -> (tops: [[File]], others: [File]) {
-        var tops = [[File]](repeating: [], count: threads)
-        if threads == 1 { return (tops, all) }
+    /// The files that each thread keeps to itself, and the rest. They go to the thread that gets their neighbors, but nobody
+    /// gets more than half of an average share, as nobody else can help with them.
+    private static func separateKept(_ all: [File], threads: Int) -> (kept: [[File]], others: [File]) {
+        var kept = [[File]](repeating: [], count: threads)
+        if threads == 1 { return (kept, all) }
         let total = all.reduce(0) { $0 + $1.size + 1 }
         var room = Array(repeating: total / threads / 2, count: threads)
-        var before = 0
-        let others = all.filter { file in
-            let thread = before * threads / total
-            before += file.size + 1
-            guard file.isAtTop, file.size < room[thread] else { return true }
-            room[thread] -= file.size + 1
-            tops[thread].append(file)
-            return false
+
+        /// Leaves the files that belong to nobody.
+        func distribute(_ files: [File], _ owner: (File, _ thread: Int) -> Int?) -> [File] {
+            var before = 0
+            return files.filter { file in
+                let thread = before * threads / total
+                before += file.size + 1
+                guard let owner = owner(file, thread) else { return true }
+                kept[owner].append(file)
+                return false
+            }
         }
-        return (tops, others)
+        func take(_ size: Int, _ thread: Int) -> Int? {
+            if size > room[thread] { return nil }
+            room[thread] -= size
+            return thread
+        }
+
+        let others = distribute(all) { file, thread in file.isAtTop ? take(file.size + 1, thread) : nil }
+        var sizes: [Int: Int] = [:]
+        for file in others { if let package = file.package { sizes[package, default: 0] += file.size + 1 } }
+        var owners: [Int: Int?] = [:]
+        let rest = distribute(others) { file, thread in
+            guard let package = file.package else { return nil }
+            if let owner = owners[package] { return owner }
+            let owner = take(sizes[package]!, thread)
+            owners[package] = .some(owner)
+            return owner
+        }
+        return (kept, rest)
     }
 
     /// The next file for a thread, nothing if all are taken.
@@ -102,7 +127,7 @@ final class FileShares: Sendable {
                 state.isWorthHelping = isWorthIt
                 if isWorthIt { shareWithHelpers(&state.shares) }
             }
-            if let file = state.shares[thread].top.popLast() {
+            if let file = state.shares[thread].kept.popLast() {
                 state.shares[thread].current = file.size
                 return file.index
             }

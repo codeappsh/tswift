@@ -43,6 +43,13 @@ private func takeAll(_ shares: FileShares, threads: [Int]) -> [Int: [Int]] {
     #expect(taken[1]?.sorted() == (0..<20).filter { $0 != 7 })
 }
 
+@Test func filesOfAPackageStayTogether() {
+    let files = (0..<40).map { FileShares.File(index: $0, size: 5, package: [2: 1, 9: 1, 30: 1, 3: 2, 4: 2][$0]) }
+    let taken = takeAll(FileShares(files, threads: 4), threads: [3, 2, 1, 0])
+    #expect(taken[0]?.prefix(5) == [2, 3, 4, 9, 30])
+    #expect(taken.values.joined().sorted() == Array(0..<40))
+}
+
 @Test func helpersGetTheirPart() {
     // One file is enough to settle the matter.
     let shares = FileShares((0..<40).map { .init(index: $0, size: 1_000_000) }, threads: 2, helpers: 2, trialTime: .seconds(60))

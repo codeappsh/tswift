@@ -14,8 +14,8 @@ extension Text {
         }
         // Hashing reads whole blocks, so the bytes need room behind them.
         self = withUnsafeTemporaryAllocation(byteCount: bytes.count + 32, alignment: 16) { room in
-            room.initializeMemory(as: UInt8.self, repeating: 0)
             room.copyMemory(from: bytes)
+            room.storeBytes(of: SIMD32<UInt8>(), toByteOffset: bytes.count, as: SIMD32<UInt8>.self)
             let start = UInt(bitPattern: room.baseAddress)
             return InternTable.shared.intern(start, bytes.count, TextHash.of(start, bytes.count))
         }

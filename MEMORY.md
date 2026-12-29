@@ -64,4 +64,9 @@ Found on 28 December 2026, comparing VS Code with `tsrs` 7.1.0.
   5 to 35 ms in most projects, and 57 to 205 ms in T3 Code and Cal.com. So the slow cores wait for that (`FileShares`).
 - Files that import nearly everything (`FileOrder.markTop`) stay with one thread each. Taken over by others, they made T3 Code's
   server 38% slower on ten threads.
+- Vue's types name the props of all events (`onClick`) with an `as` clause. Whether such names are generic was asked thousands of
+  times, and each time made all of them again: a fifth of one thread. The answers are now kept (`isGenericName`).
+- NestJS checks the declaration files of its packages. Eight threads took one of Mongoose's each, and all worked out the same types.
+  Files of a package now stay with one thread, which also halved the memory. Doing the same for files that import each other in a
+  circle made VS Code 7% and Vue 8% slower.
 - Checkers that an editor keeps (`keepsCheckers`) do not get the extra threads, as those take memory for good.

@@ -1182,6 +1182,7 @@ extension Checker {
         indexedAccessTypes = Map<TypeKey, Type>.make()
         templateLiteralTypes = Map<TypeKey, Type>.make()
         stringMappingTypes = Map<StringMappingKey, Type>.make()
+        genericNames = Map<Type, UInt32>.make()
         uniqueESSymbolTypes = Map<Symbol, Type>.make()
         thisExpandoKinds = Map<Symbol, ThisAssignmentDeclarationKind>.make()
         thisExpandoLocations = Map<Symbol, Node>.make()
@@ -23993,9 +23994,7 @@ extension Checker {
             // To determine this, we substitute the constraint type (that we now know isn't generic) for the iteration
             // type and check whether the resulting type is generic.
             let nameType = getNameTypeFromMappedType(t)
-            if nameType.exists && isGenericIndexType(instantiateType(nameType, newSimpleTypeMapper(getTypeParameterFromMappedType(t), constraint))) {
-                return true
-            }
+            return nameType.exists && isGenericName(nameType, of: t, constraint)
         }
         return false
     }
@@ -27772,7 +27771,13 @@ extension Checker {
         if t.flags.has(.union | .never) {
             return mapType(t, { t in getStringMappingType(symbol, t) })
         } else if t.flags.has(.stringLiteral) {
-            return getStringLiteralType(applyStringMapping(symbol, getStringLiteralValue(t)))
+            let key = StringMappingKey(s: symbol, t: t)
+            var result = stringMappingTypes[key]
+            if result.isNone {
+                result = getStringLiteralType(applyStringMapping(symbol, getStringLiteralValue(t)))
+                stringMappingTypes[key] = result
+            }
+            return result
         } else if t.flags.has(.templateLiteral) {
             let (texts, types) = applyTemplateStringMapping(symbol, t.texts, t.types)
             return getTemplateLiteralType(texts, types)

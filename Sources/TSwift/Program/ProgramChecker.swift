@@ -56,11 +56,17 @@ final class ProgramChecker: @unchecked Sendable {
     /// Files that are not checked can still have declarations that are wrong.
     private static func filesToCheck(_ program: Program, _ files: [Int]) -> [FileShares.File] {
         let hasDeclarations = program.options.getEmitDeclarations()
+        var packages: [String: Int] = [:]
         return files.compactMap { index in
             let file = program.files[index]
             let isSkipped = FileChecker.isSkipped(file, program.options)
             if isSkipped, !hasDeclarations || file.source.isDeclarationFile { return nil }
-            return FileShares.File(index: index, size: isSkipped ? 0 : file.source.node.end, isAtTop: file.isAtTop && !isSkipped)
+            var share = FileShares.File(index: index, size: isSkipped ? 0 : file.source.node.end, isAtTop: file.isAtTop && !isSkipped)
+            if file.source.isDeclarationFile, let folder = PackageName.directory(of: file.path) {
+                share.package = packages[folder, default: packages.count]
+                packages[folder] = share.package
+            }
+            return share
         }
     }
 
