@@ -10,8 +10,9 @@ struct KnownInferences {
 
     /// Shorter walks are about as fast as looking them up, and there are far more of them.
     static let shortestWalk = 8
-    /// Answers with more inferences than this are not kept.
-    static let mostInferences = 128
+    /// Answers with more inferences than this are not kept. VS Code asks one with 168 of them 378 times, and each time
+    /// would be 141,625 steps, a tenth of the whole check.
+    static let mostInferences = 1024
 
     /// A statement with 5 million instantiations is an error. A first walk counts up to some thousands more than a
     /// repeated one, so answers are only used while a statement is far from that.
