@@ -10,9 +10,12 @@ let profile = isRecording ? "-ir-profile-generate" : "-ir-profile-use=\(Context.
 /// Those started in a shell, to work on tswift itself, build quickly and keep all checks.
 let isFromShell = Context.environment["SHLVL"] != nil
 
+/// Xcode also makes release builds for Intel up to macOS 26, and tswift only knows Apple silicon.
+let system = isFromShell ? "26.0" : "27.0"
+
 let package = Package(
     name: "tswift",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS(system)],
     products: [
         .library(name: "TSwift", targets: ["TSwift", "TypeScriptLibrary"]),
         .executable(name: "tswift", targets: ["tswift-cli"]),
