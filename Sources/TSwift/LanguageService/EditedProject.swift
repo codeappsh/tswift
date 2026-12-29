@@ -132,9 +132,13 @@ final class EditedProject {
         }
     }
 
+    func problems(in file: ProgramFile) -> [Problem] {
+        let checker = checker ?? makeChecker()
+        return checker.run { ProblemSearch(program: program, file: file, checker: checker).run() }
+    }
+
     private func makeChecker() -> Checker {
         let checker = Checker(program)
-        checker.makesSuggestions = false
         checker.modulesUsedByOthers = []
         self.checker = checker
         return checker

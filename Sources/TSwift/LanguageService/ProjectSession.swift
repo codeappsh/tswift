@@ -50,6 +50,20 @@ public final class ProjectSession: @unchecked Sendable {
         }
     }
 
+    /// What is wrong in a file, in the order of its text. Nothing if the project does not have the file.
+    public func problems(in path: String) -> [Problem]? {
+        withProject { project in
+            guard let file = project.file(path) else { return nil }
+            var offsets = OffsetReader(file.source.source)
+            return project.problems(in: file).map { problem in
+                var problem = problem
+                let start = offsets.utf16(problem.range.lowerBound)
+                problem.range = start..<offsets.utf16(problem.range.upperBound)
+                return problem
+            }
+        }
+    }
+
     /// Waits until it is known what all files and packages export. Lists made before that lack some names.
     public func waitForImports() { withProject { $0.waitForImports() } }
 

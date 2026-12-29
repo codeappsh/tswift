@@ -31,6 +31,11 @@ final class Example {
         return session.completions(in: "\(folder)/\(path)", at: parts[0].utf16.count)
     }
 
+    func problems(_ text: String, in path: String) -> [Problem]? {
+        session?.setText(text, of: "\(folder)/\(path)")
+        return session?.problems(in: "\(folder)/\(path)")
+    }
+
     /// The same once it is known what can be imported, which is found out in the background.
     func listWithImports(_ text: String, in path: String = "main.ts") throws -> CompletionList? {
         try #require(session).waitForImports()

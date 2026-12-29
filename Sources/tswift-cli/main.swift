@@ -15,6 +15,7 @@ usage: tswift check <project> <libraries> [threads]   check a project, given the
        tswift files <project> <libraries>       list the files of a project
        tswift complete <project> <libraries>    say what can be typed at the places in the input: a path, a tab and an
                                                 offset, and then maybe a tab and text to put there first
+       tswift problems <project> <libraries>    list the errors as an editor gets them, file by file, with how long each took
        tswift scan <file>                       print the tokens
        tswift tree <file>                       print the syntax tree
        tswift bindings <file>                   print the symbols and the control flow
@@ -72,6 +73,12 @@ case ("complete", 3):
         print(tool.answer(line), terminator: "")
         fflush(stdout)
     }
+case ("problems", 3):
+    guard let errors = ProblemTool.errors(path: arguments[1], libraryDirectory: arguments[2]) else {
+        print("cannot read the configuration of \(arguments[1])")
+        exit(2)
+    }
+    print(errors, terminator: "")
 case ("bind-errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1]), fromBinder: true), terminator: "")
 case ("errors", 2): print(ParseTools.dumpErrors(lines(of: arguments[1])), terminator: "")
 case ("time", 4), ("time-bind", 4):

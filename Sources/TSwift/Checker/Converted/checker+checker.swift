@@ -7043,7 +7043,8 @@ extension Checker {
             let isError = unusedIsError(kind)
             if isError {
                 addDiagnostic(diagnostic)
-            } else {
+            } else if kind != .parameter {
+                // Whoever calls a function decides on its parameters, so those are often there without a use.
                 addSuggestionDiagnostic(diagnostic.asSuggestion())
             }
         }

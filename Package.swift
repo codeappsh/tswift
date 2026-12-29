@@ -6,6 +6,10 @@ import PackageDescription
 let isRecording = Context.environment["TSWIFT_RECORDS_PROFILE"] != nil
 let profile = isRecording ? "-ir-profile-generate" : "-ir-profile-use=\(Context.packageDirectory)/Profile/tswift.profdata"
 
+/// Without optimization the checker takes 30 times as long. So debug builds of an app that Xcode makes have an optimized one too.
+/// Those started in a shell, to work on tswift itself, build quickly and keep all checks.
+let isFromShell = Context.environment["SHLVL"] != nil
+
 let package = Package(
     name: "tswift",
     platforms: [.macOS(.v26)],
@@ -21,6 +25,7 @@ let package = Package(
             .unsafeFlags(["-enforce-exclusivity=unchecked", "-Xfrontend", profile,
                           "-Xfrontend", "-enable-single-module-llvm-emission"],
                          .when(configuration: .release)),
+            .unsafeFlags(isFromShell ? [] : ["-O", "-enforce-exclusivity=unchecked"], .when(configuration: .debug)),
         ]),
         // Microsoft's lib.*.d.ts files, for editors.
         .target(name: "TypeScriptLibrary", dependencies: ["TSwift"], resources: [.copy("Declarations")]),
