@@ -8,8 +8,7 @@ enum SpecifierEnding {
     case tsExtension
 
     /// The endings that a file can use for its imports, the one it uses already first.
-    static func allowed(in file: SourceFile, _ format: ModuleFormat, mode: ModuleKind) -> [SpecifierEnding] {
-        let options = format.options
+    static func allowed(in file: SourceFile, _ format: ModuleFormat, _ options: CompilerOptions, mode: ModuleKind) -> [SpecifierEnding] {
         let own = format.defaultResolutionMode
         let canNameSource = options.allowImportingTsExtensionsFrom(file.name)
         if (mode == .none ? own : mode) == .esNext, options.needsExtensions {

@@ -1,8 +1,39 @@
 /// Whether files are CommonJS or ES modules, and in which way an import looks for its module.
-struct ModuleFormat {
-    let options: CompilerOptions
-    let fileName: Text
-    let metaData: SourceFileMetaData
+///
+/// It is a number that says all of it, as checkers ask for it all the time. When it held the options, all threads counted
+/// its uses of the same object, which took a tenth of the time in VS Code.
+struct ModuleFormat: SlotValue {
+    let slot: UInt32
+    init(slot: UInt32) { self.slot = slot }
+
+    init(options: CompilerOptions, fileName: Text, metaData: SourceFileMetaData) {
+        let module = options.getEmitModuleKind()
+        let isNode = module >= .node16 && module <= .nodeNext
+        let implied = Self.impliedForEmit(module, fileName, metaData)
+        let resolution = options.getModuleResolutionKind()
+        let syntaxAffectsResolution = resolution >= .node16 && resolution <= .nodeNext
+            || options.resolvePackageJsonExports.isTrueOrUnknown || options.resolvePackageJsonImports.isTrueOrUnknown
+        let detection = options.moduleDetection ?? (isNode ? .force : .auto)
+        let isAlwaysModule = switch detection {
+        case .force: true
+        case .legacy: false
+        case .auto: implied == .esNext
+            || fileName.hasExtension(among: [FileExtension.cjs, FileExtension.cts, FileExtension.mjs, FileExtension.mts])
+        }
+        let jsxMakesModule = detection == .auto && (options.jsx == .reactJSX || options.jsx == .reactJSXDev)
+        slot = implied.raw | module.raw << 8 | (syntaxAffectsResolution ? 1 << 16 : 0) | (isAlwaysModule ? 1 << 17 : 0)
+            | (jsxMakesModule ? 1 << 18 : 0)
+    }
+
+    /// The format of the emitted file if that is not simply what the options say.
+    var impliedForEmit: ModuleKind { ModuleKind(raw: slot & 0xFF) }
+    /// What the options say.
+    private var module: ModuleKind { ModuleKind(raw: slot >> 8 & 0xFF) }
+    /// Whether `import` and `require` of the same name can find different files.
+    private var syntaxAffectsResolution: Bool { slot & 1 << 16 != 0 }
+    /// Whether the file is a module even without imports and exports.
+    var isAlwaysModule: Bool { slot & 1 << 17 != 0 }
+    var jsxMakesModule: Bool { slot & 1 << 18 != 0 }
 
     /// What extension and `package.json` say in Node. A file's type is that of its package if its extension does not tell.
     static func implied(by fileName: Text, packageType: Text) -> ModuleKind {
@@ -12,9 +43,7 @@ struct ModuleFormat {
         return packageType == "module" ? .esNext : .commonJS
     }
 
-    /// The format of the emitted file if that is not simply what the options say.
-    var impliedForEmit: ModuleKind {
-        let module = options.getEmitModuleKind()
+    private static func impliedForEmit(_ module: ModuleKind, _ fileName: Text, _ metaData: SourceFileMetaData) -> ModuleKind {
         let implied = metaData.impliedNodeFormat
         if module >= .node16 && module <= .nodeNext { return implied }
         if implied == .commonJS, metaData.packageJsonType == "commonjs" || fileName.hasExtension(among: [FileExtension.cjs, FileExtension.cts]) {
@@ -26,17 +55,7 @@ struct ModuleFormat {
         return .none
     }
 
-    var emitted: ModuleKind {
-        let implied = impliedForEmit
-        return implied != .none ? implied : options.getEmitModuleKind()
-    }
-
-    /// Whether `import` and `require` of the same name can find different files.
-    private var syntaxAffectsResolution: Bool {
-        let resolution = options.getModuleResolutionKind()
-        return resolution >= .node16 && resolution <= .nodeNext
-            || options.resolvePackageJsonExports.isTrueOrUnknown || options.resolvePackageJsonImports.isTrueOrUnknown
-    }
+    var emitted: ModuleKind { impliedForEmit != .none ? impliedForEmit : module }
 
     var defaultResolutionMode: ModuleKind { syntaxAffectsResolution ? impliedForEmit : .none }
 
@@ -83,29 +102,8 @@ struct ModuleFormat {
 
     /// Whether `import()` is written as a call of `require`.
     private func becomesRequire(_ format: ModuleKind) -> Bool {
-        let module = options.getEmitModuleKind()
         if module >= .node16 && module <= .nodeNext || module == .preserve { return false }
         return format < .es2015
-    }
-
-    // MARK: Module detection
-
-    /// Whether the file is a module even without imports and exports.
-    var isAlwaysModule: Bool {
-        switch detection {
-        case .force: true
-        case .legacy: false
-        case .auto: impliedForEmit == .esNext
-            || fileName.hasExtension(among: [FileExtension.cjs, FileExtension.cts, FileExtension.mjs, FileExtension.mts])
-        }
-    }
-
-    var jsxMakesModule: Bool { detection == .auto && (options.jsx == .reactJSX || options.jsx == .reactJSXDev) }
-
-    private var detection: ModuleDetection {
-        let module = options.getEmitModuleKind()
-        let isNode = module >= .node16 && module <= .nodeNext
-        return options.moduleDetection ?? (isNode ? .force : .auto)
     }
 }
 

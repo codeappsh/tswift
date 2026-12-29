@@ -8,8 +8,12 @@ final class Program: @unchecked Sendable {
     let files: [ProgramFile]
     /// Problems with the program itself, such as files that are missing.
     let diagnostics: [Diagnostic]
-    private let byNode: [SourceFileNode: ProgramFile]
-    private let byName: [Text: SourceFileNode]
+    // Checkers look these up all the time. So they are in the heap: threads that count the uses of the same object hold up each other.
+    private let byName: Map<Text, SourceFileNode>
+    private let numbersByNode: Map<SourceFileNode, Int>
+    private let formats: Map<SourceFileNode, ModuleFormat>
+    /// The same as `files`, for those who only look up one.
+    private let filesByNumber: UnsafeMutableBufferPointer<ProgramFile>
     /// The paths of files that others stand for.
     let copies: PathMap<ProgramFile>
     /// Files that were loaded and then left out, because another copy of their package stands for them.
@@ -33,13 +37,31 @@ final class Program: @unchecked Sendable {
         self.memory = memory
         self.copies = copies
         let nodes = files.map { $0.source.node.asSourceFile }
-        sourceFiles = memory.use { Slice(nodes) }
-        byNode = Dictionary(uniqueKeysWithValues: zip(nodes, files))
-        let copiesByName = copies.map { (Text($0.path), $1.source.node.asSourceFile) }
-        byName = Dictionary(nodes.map { ($0.fileName, $0) } + copiesByName, uniquingKeysWith: { first, _ in first })
+        filesByNumber = .allocate(capacity: files.count)
+        _ = filesByNumber.initialize(from: files)
+        (sourceFiles, byName, numbersByNode, formats) = memory.use {
+            let (byName, numbers, formats) = (Map<Text, SourceFileNode>.make(), Map<SourceFileNode, Int>.make(), Map<SourceFileNode, ModuleFormat>.make())
+            for (number, file) in files.enumerated() {
+                let node = nodes[number]
+                numbers[node] = number
+                // What was built from another project follows the options of that one.
+                formats[node] = file.format(references?.origin(of: file.path)?.project.options ?? options)
+                if !byName.has(node.fileName) { byName[node.fileName] = node }
+            }
+            for (key, file) in copies {
+                let name = Text(key.path)
+                if !byName.has(name) { byName[name] = file.source.node.asSourceFile }
+            }
+            return (Slice(nodes), byName, numbers, formats)
+        }
     }
 
-    subscript(_ file: SourceFileNode) -> ProgramFile { byNode[file].unsafelyUnwrapped }
+    deinit {
+        filesByNumber.deinitialize()
+        filesByNumber.deallocate()
+    }
+
+    subscript(_ file: SourceFileNode) -> ProgramFile { filesByNumber[numbersByNode[file]] }
 
     /// Which of the files stands for each path.
     var numbers: PathMap<Int> {
@@ -51,12 +73,13 @@ final class Program: @unchecked Sendable {
     }
 
     func isSourceFileDefaultLibrary(_ file: SourceFileNode) -> Bool { self[file].isLibrary }
-    func file(at path: String) -> ProgramFile? { byName[Text(path)].map { self[$0] } }
-    func fileExists(_ name: Text) -> Bool { byName[name] != nil || resolver.fileSystem.fileExists(name.string) }
+    func file(at path: String) -> ProgramFile? { find(Text(path)).map { self[$0] } }
+    private func find(_ name: Text) -> SourceFileNode? { byName.has(name) ? byName[name] : nil }
+    func fileExists(_ name: Text) -> Bool { byName.has(name) || resolver.fileSystem.fileExists(name.string) }
     func getSourceFileForResolvedModule(_ module: ResolvedModule?) -> SourceFileNode {
         guard let module else { return .none }
-        if let output = references?.output(of: module.fileName.string) { return byName[Text(output)] ?? .none }
-        return byName[module.fileName] ?? .none
+        if let output = references?.output(of: module.fileName.string) { return byName[Text(output)] }
+        return byName[module.fileName]
     }
 
     func getResolvedModule(_ file: SourceFileNode, _ name: Text, _ mode: ModuleKind) -> ResolvedModule? {
@@ -81,10 +104,7 @@ final class Program: @unchecked Sendable {
 
     // MARK: Module formats
 
-    private func format(_ file: SourceFileNode) -> ModuleFormat { self[file].format(options(for: self[file])) }
-
-    /// What was built from another project follows the options of that one.
-    private func options(for file: ProgramFile) -> CompilerOptions { references?.origin(of: file.path)?.project.options ?? options }
+    private func format(_ file: SourceFileNode) -> ModuleFormat { formats[file] }
 
     func getEmitModuleFormatOfFile(_ file: SourceFileNode) -> ModuleKind { format(file).emitted }
     func getImpliedNodeFormatForEmit(_ file: SourceFileNode) -> ModuleKind { format(file).impliedForEmit }

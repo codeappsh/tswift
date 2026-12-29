@@ -90,6 +90,11 @@ Found on 28 December 2026, comparing VS Code with `tsrs` 7.1.0.
   `tsrs --fast`), which made Next.js 21% and NestJS 8% faster.
 - Mongoose's types take one thread 60 to 80 ms. It got to them after 40 ms of other packages, when the rest was nearly done. The longest
   packages now come first, and threads that are done take over the others.
+- Threads that retain and release the same object hold up each other, as each has to get the count from the last one. Asking a program
+  for the module format of a file did that to `CompilerOptions` and the dictionary of files, for a tenth of all time in VS Code on ten
+  threads, and nothing to see on one. Formats are now numbers, and the tables of a program are in the heap (`Program`), which made VS
+  Code 10% faster. To find more of this, compare how long each function takes on ten threads and on one. `unowned(unsafe)` for the
+  options of a checker made it four times slower: Swift then retains them at each use, which it leaves out for a normal property.
 - The recorded profile (`Profile/tswift.profdata`) only counts for functions whose branches are what they were. One more `if` in
   `newType` made Solid run 1.4% more instructions and take 2% longer. After changes to busy functions compare the instructions
   (`/usr/bin/time -l`), which hardly vary from run to run, unlike the time. Then record a new profile (`tswift-profile`): after

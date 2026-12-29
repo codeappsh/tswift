@@ -25,7 +25,7 @@ struct ModulePathSearch {
         let declared = declaredModules.filter { $0.hasPrefix("*.") && !$0.contains("/") }.map { String($0.dropFirst()) }
         let sources = SourceFileLookup(options: resolver.options, fileSystem: resolver.fileSystem).supported.joined().map(\.string)
         extensions = declared + sources + (resolver.options.getResolveJsonModule() ? [".json"] : [])
-        endings = SpecifierEnding.allowed(in: file.source, file.format(resolver.options), mode: mode)
+        endings = SpecifierEnding.allowed(in: file.source, file.format(resolver.options), resolver.options, mode: mode)
     }
 
     mutating func search(_ typed: String) {
