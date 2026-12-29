@@ -54,12 +54,15 @@ Gains are estimates for VS Code.
 | Idea | Gain | Effort |
 | --- | ---: | --- |
 | Syntax nodes without fields that are nearly always empty (`?.`, type arguments, flow) | 50 to 100 MB | Large. The generated layouts in `AST/Generated` change. |
-| Count and flags of a list of nodes in one slot | 20 MB | Small |
-| Inference contexts freed when no mapper refers to them | up to 45 MB | Risky, as types can keep their mapper |
 
-Not worth it: object types without the slots for members until those are resolved. Of 2.2 million, 1.8 million get members.
+Tried or looked into, and not worth it:
 
-All of these together would still leave tswift above `tsrs` on this project. Getting level would take a different design, such as giving
+- Object types without the slots for members until those are resolved. Of 2.2 million, 1.8 million get members.
+- Count and flags of a list of nodes in one slot: 17 MB, but every loop over nodes has to take them apart, which is 1% more work.
+- Inference contexts freed after a call: at most 45 MB. Types, checks that were put off and the contexts of outer calls can all still
+  lead to one, and missing one of these would change types without a sign.
+
+This would still leave tswift above `tsrs` on this project. Getting level would take a different design, such as giving
 back what a checker made for the inside of a function once that is checked.
 
 # Where the time goes
