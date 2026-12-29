@@ -56,6 +56,8 @@ final class ProgramFile {
     var diagnostics: [Diagnostic] = []
     /// Whether the project only gets to the file through packages. Its code is then not the project's to compile.
     var isFromPackage = true
+    /// Whether it imports most of the program, or is imported by a file that does. See `FileShares`.
+    var isAtTop = false
     /// The first file that refers to this one. Only known while a program is loaded, for its errors.
     unowned var importer: ProgramFile?
     /// The import of the JSX runtime that a file has without writing it.

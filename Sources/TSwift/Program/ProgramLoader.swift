@@ -37,6 +37,7 @@ struct ProgramLoader {
         var order = FileOrder(files: job.files, saved: saved, mergesPackages: options.deduplicatePackages != .false,
                               checksCasing: options.forceConsistentCasingInFileNames != .false)
         order.follow(roots)
+        order.markTop { !FileChecker.isSkipped($0, options) }
         diagnostics += job.problems.map { Diagnostic($0.message, TextRange(0, 0), $0.arguments) }
         diagnostics += order.casingDiagnostics
         diagnostics += OptionChecker.check(options, order.files, roots: paths, directory: directory)

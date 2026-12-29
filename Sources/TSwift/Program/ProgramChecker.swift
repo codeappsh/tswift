@@ -10,7 +10,12 @@ final class ProgramChecker: @unchecked Sendable {
     private let reporting: Reporting
     private var mutex = pthread_mutex_t()
     private var allChecked = pthread_cond_t()
+    /// Signaled when it is known whether the threads that only help are needed.
+    private var trialEnded = pthread_cond_t()
+    private var isTrialOver: Bool
     private let shares: FileShares
+    /// Those after them only help.
+    private let threads: Int
     private var busyThreads: Int
     private var found: [[Diagnostic]]
     private var global: [[Diagnostic]]
@@ -23,35 +28,39 @@ final class ProgramChecker: @unchecked Sendable {
     /// Whether there are errors in files that are not checked now.
     private let hasOtherErrors: Bool
 
-    private init(_ program: Program, _ files: [(index: Int, size: Int)], threads: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool, releasesTexts: Bool) {
+    private init(_ program: Program, _ files: [FileShares.File], threads: Int, helpers: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool, releasesTexts: Bool) {
         self.program = program
         self.reporting = reporting
         self.hasOtherErrors = hasOtherErrors
         self.keepsCheckers = keepsCheckers
         // Errors about declarations come last, and look at comments.
         self.releasesTexts = releasesTexts && !program.options.getEmitDeclarations()
-        busyThreads = threads
-        shares = FileShares(files, threads: threads)
+        self.threads = threads
+        busyThreads = threads + helpers
+        isTrialOver = helpers == 0
+        shares = FileShares(files, threads: threads, helpers: helpers)
         found = Array(repeating: [], count: program.files.count)
-        global = Array(repeating: [], count: threads)
+        global = Array(repeating: [], count: threads + helpers)
         aboutDeclarations = Array(repeating: nil, count: program.files.count)
         pthread_mutex_init(&mutex, nil)
         pthread_cond_init(&allChecked, nil)
+        pthread_cond_init(&trialEnded, nil)
     }
 
     deinit {
+        pthread_cond_destroy(&trialEnded)
         pthread_cond_destroy(&allChecked)
         pthread_mutex_destroy(&mutex)
     }
 
-    /// Their numbers and lengths. Files that are not checked can still have declarations that are wrong.
-    private static func filesToCheck(_ program: Program, _ files: [Int]) -> [(index: Int, size: Int)] {
+    /// Files that are not checked can still have declarations that are wrong.
+    private static func filesToCheck(_ program: Program, _ files: [Int]) -> [FileShares.File] {
         let hasDeclarations = program.options.getEmitDeclarations()
         return files.compactMap { index in
             let file = program.files[index]
             let isSkipped = FileChecker.isSkipped(file, program.options)
             if isSkipped, !hasDeclarations || file.source.isDeclarationFile { return nil }
-            return (index, isSkipped ? 0 : file.source.node.end)
+            return FileShares.File(index: index, size: isSkipped ? 0 : file.source.node.end, isAtTop: file.isAtTop && !isSkipped)
         }
     }
 
@@ -81,16 +90,19 @@ final class ProgramChecker: @unchecked Sendable {
         if releasesTexts {
             for file in program.files where FileChecker.isSkipped(file, program.options) { file.source.releaseText() }
         }
-        // Every checker takes some time to get going.
-        let threads = min(WorkerThreads.checkerCount(threads, textSize: files.reduce(0) { $0 + $1.size }), max(files.count, 1))
-        let checker = ProgramChecker(program, files, threads: threads, reporting, hasOtherErrors: hasOtherErrors,
+        let count = min(WorkerThreads.checkerCount(threads, textSize: files.reduce(0) { $0 + $1.size }), max(files.count, 1))
+        // Checkers that are kept take memory for as long as the project is open.
+        let helpers = keepsCheckers || files.count <= threads ? 0 : threads - count
+        let checker = ProgramChecker(program, files, threads: count, helpers: helpers, reporting, hasOtherErrors: hasOtherErrors,
                                      keepsCheckers: keepsCheckers, releasesTexts: releasesTexts)
-        WorkerThreads.run(threads) { checker.run($0) }
+        WorkerThreads.run(count + helpers) { checker.run($0) }
         return Result(global: Array(checker.global.joined()), files: checker.found, declarations: checker.aboutDeclarations,
                       checkers: checker.checkers)
     }
 
     private func run(_ thread: Int) {
+        if thread >= threads, !waitUntilTrialEnds() { return finish() }
+        defer { endTrial() }
         let checker = Checker(program)
         checker.makesSuggestions = false
         if reporting == .likelyCauses {
@@ -102,16 +114,35 @@ final class ProgramChecker: @unchecked Sendable {
         }
         var checked: [Int] = []
         while let index = shares.next(for: thread) {
+            if shares.isWorthHelping != nil { endTrial() }
             let file = program.files[index]
             let diagnostics = checker.run { FileChecker(program: program, file: file, checker: checker).diagnostics }
             locked { found[index] = diagnostics }
             checked.append(index)
             if releasesTexts && diagnostics.isEmpty { file.source.releaseText() }
         }
+        endTrial()
         let diagnostics = checker.run { checker.getGlobalDiagnostics() }
         locked { global[thread] = diagnostics }
         if program.options.getEmitDeclarations() { checkDeclarationFiles(of: checked, checker) }
         if keepsCheckers { locked { checkers.append((checker, checked)) } } else { checker.close() }
+    }
+
+    /// Whether this thread is needed too.
+    private func waitUntilTrialEnds() -> Bool {
+        locked {
+            while !isTrialOver { pthread_cond_wait(&trialEnded, &mutex) }
+            return shares.isWorthHelping == true
+        }
+    }
+
+    /// Without a result, there is nothing to help with.
+    private func endTrial() {
+        locked {
+            if isTrialOver { return }
+            isTrialOver = true
+            pthread_cond_broadcast(&trialEnded)
+        }
     }
 
     /// Stays with the checker that knows the types of these files already.
@@ -124,11 +155,17 @@ final class ProgramChecker: @unchecked Sendable {
         }
     }
 
-    /// Waits for the other threads. False if any of them found an error.
-    private func waitUntilAllIsRight() -> Bool {
+    private func finish() {
         locked {
             busyThreads -= 1
             if busyThreads == 0 { pthread_cond_broadcast(&allChecked) }
+        }
+    }
+
+    /// Waits for the other threads. False if any of them found an error.
+    private func waitUntilAllIsRight() -> Bool {
+        finish()
+        return locked {
             while busyThreads > 0 { pthread_cond_wait(&allChecked, &mutex) }
             let others = program.diagnostics + program.files.flatMap { $0.source.diagnostics + $0.source.jsDiagnostics }
             return !hasOtherErrors && !(found + global + [others]).joined().contains { $0.category == .error }

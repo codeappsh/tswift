@@ -7,6 +7,7 @@ Notes for picking up the work on memory. Measured on VS Code (`microsoft/vscode`
 | tswift before (`bd4ee55`) | 3.6 GB | 4.0 GB |
 | after releasing source texts (`a184fc2`) | 3.40 GB | 3.79 GB |
 | tswift now | 3.35 GB | 3.76 GB |
+| with checkers on all cores | 3.35 GB | 4.23 GB |
 | `tsrs` 7.1.0 | 2.4 GB | 2.7 GB |
 
 After loading it is 1.75 GB. From there it grows evenly with what is checked, by as much again on one thread, as nothing a checker
@@ -51,3 +52,16 @@ Gains are estimates for VS Code.
 
 All of these together would still leave tswift above `tsrs` on this project. Getting level would take a different design, such as giving
 back what a checker made for the inside of a function once that is checked.
+
+# Where the time goes
+
+Found on 28 December 2026, comparing VS Code with `tsrs` 7.1.0.
+
+- One call in `mapSessionEvents.test.ts` asked for the same inference, with 168 results, 378 times: 53 million steps. `KnownInferences`
+  now remembers those with up to 1,024 results, which took a tenth off one thread. After that the profile is flat.
+- The number of checkers. More of them only pay off where files share few expensive types. In T3 Code every checker needs 300 to
+  500 ms before it gets going. No count of files or text tells such projects from others, but the first megabyte does: it takes
+  5 to 35 ms in most projects, and 57 to 205 ms in T3 Code and Cal.com. So the slow cores wait for that (`FileShares`).
+- Files that import nearly everything (`FileOrder.markTop`) stay with one thread each. Taken over by others, they made T3 Code's
+  server 38% slower on ten threads.
+- Checkers that an editor keeps (`keepsCheckers`) do not get the extra threads, as those take memory for good.

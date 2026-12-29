@@ -16,6 +16,7 @@ struct FileOrder {
     private var isUsed: [Bool]
     private var casings: FileCasings
     private(set) var copies: PathMap<ProgramFile> = [:]
+    private var depths: ImportDepths
 
     /// - Parameter files: By their numbers, with nothing for saved files and those that are not there.
     init(files: [ProgramFile?], saved: SavedProgram?, mergesPackages: Bool, checksCasing: Bool) {
@@ -24,6 +25,7 @@ struct FileOrder {
         looseLibraries = loose.map(\.library)
         isSeen = Array(repeating: false, count: files.count)
         isUsed = isSeen
+        depths = ImportDepths(count: files.count)
         casings = FileCasings(reports: checksCasing)
         guard mergesPackages else { return }
         packages = Array(repeating: nil, count: files.count)
@@ -50,6 +52,21 @@ struct FileOrder {
         if !packages.isEmpty { for root in roots { note(root.package, root.number) } }
         for root in roots { visit(root.number, root.library, from: nil) }
         markOwnFiles(roots)
+    }
+
+    /// Marks the files that import the most of the program, and what they import themselves, among those to check.
+    ///
+    /// These are entry points and the tests of whole services. Their depth has to be nearly that of the deepest: a fixed
+    /// distance from it would take in most of a shallow program.
+    func markTop(_ isChecked: (ProgramFile) -> Bool) {
+        let checked = loaded.indices.filter { number in isUsed[number] && loaded[number].map(isChecked) == true }
+        let deepest = checked.lazy.map { depths[$0] }.max() ?? 0
+        let least = max((deepest * 95 + 99) / 100, 1)
+        for number in checked where depths[number] >= least {
+            let file = loaded[number].unsafelyUnwrapped
+            file.isAtTop = true
+            for reference in file.references { loaded[reference.number]?.isAtTop = true }
+        }
     }
 
     /// Marks what the project gets to without going through a package.
@@ -84,11 +101,19 @@ struct FileOrder {
         }
         isUsed[number] = true
         if let package { entries[package] = file }
+        depths.start(number)
         if let savedFile {
-            for other in savedFile.references { visit(other, savedLibrary(other), from: nil) }
+            for other in savedFile.references {
+                visit(other, savedLibrary(other), from: nil)
+                depths.note(other, importedBy: number)
+            }
         } else {
-            for reference in file.references { visit(reference.number, reference.library, from: file) }
+            for reference in file.references {
+                visit(reference.number, reference.library, from: file)
+                depths.note(reference.number, importedBy: number)
+            }
         }
+        depths.finish(number)
         if let library { libraries.append((StandardLibrary.priority(of: library), file)) } else { others.append(file) }
     }
 

@@ -6,39 +6,133 @@ import Synchronization
 /// that use the same types should go to the same thread. Those are mostly neighbors, as files come right after what
 /// they import. Each thread gets a run of neighbors, and one that is done early takes over half of what is left of
 /// the longest run.
+///
+/// The files at the top of the program are different. They need the types of nearly everything, which can take a second to
+/// work out, and hardly any time after that. So their threads start with them, and no other takes them over. In one
+/// project, six threads that each took one of them over made the whole check half as long again.
+///
+/// Some threads only help, once the others have shown that it pays: see `isWorthHelping`.
 final class FileShares: Sendable {
+    struct File {
+        /// Its number in the program.
+        let index: Int
+        /// How long its text is.
+        let size: Int
+        /// Whether it imports most of the program, or is imported by a file that does.
+        var isAtTop = false
+    }
+
     /// Files that nobody has started on: some neighbors in `files`.
     private struct Share {
         var start: Int
         var end: Int
+        /// The files at the top that are left, the next one last.
+        var top: [File] = []
+        /// How long the file is that the thread works on.
+        var current = 0
     }
 
+    private struct State {
+        var shares: [Share]
+        var done = 0
+        var isWorthHelping: Bool?
+    }
+
+    /// How much text is checked before it is decided whether to help, and how soon that must be. In most projects it takes
+    /// 5 to 35 milliseconds. In some, every file needs types that take hundreds of them to work out, and as each checker
+    /// has to do that for itself, more of them make it slower.
+    private static let trialSize = 1_000_000
+    static let trialTime = Duration.milliseconds(50)
+    private let trialTime: Duration
+
+    /// All but those at the top that a thread keeps to itself.
     private let files: [Int]
+    private let start = ContinuousClock.now
     /// How much text comes before each file, and in the end all of it.
     private let sizes: [Int]
-    private let shares: Mutex<[Share]>
+    private let state: Mutex<State>
+    /// Those after them only help.
+    private let threads: Int
 
-    /// - Parameter files: The numbers of the files to check, and how long each is.
-    init(_ files: [(index: Int, size: Int)], threads: Int) {
-        self.files = files.map(\.index)
+    /// - Parameter helpers: How many threads there are besides those that get a share, with the numbers after theirs.
+    init(_ all: [File], threads: Int, helpers: Int = 0, trialTime: Duration = trialTime) {
+        self.trialTime = trialTime
+        self.threads = threads
+        let (tops, others) = Self.separateTop(all, threads: threads)
+        files = others.map(\.index)
         var sizes = [0]
-        for file in files { sizes.append(sizes.last! + file.size + 1) }
+        for file in others { sizes.append(sizes.last! + file.size + 1) }
         self.sizes = sizes
         var shares: [Share] = []
         for thread in 1...threads {
             let start = shares.last?.end ?? 0
             let end = thread == threads ? files.count : Self.place(of: sizes.last! * thread / threads, in: sizes, start, files.count)
-            shares.append(Share(start: start, end: end))
+            shares.append(Share(start: start, end: end, top: tops[thread - 1].reversed()))
         }
-        self.shares = Mutex(shares)
+        shares += Array(repeating: Share(start: files.count, end: files.count), count: helpers)
+        state = Mutex(State(shares: shares))
+    }
+
+    /// The files at the top for each thread, and the rest. They go to the thread that gets their neighbors, but nobody gets
+    /// more than half of an average share, as nobody else can help with them.
+    private static func separateTop(_ all: [File], threads: Int) -> (tops: [[File]], others: [File]) {
+        var tops = [[File]](repeating: [], count: threads)
+        if threads == 1 { return (tops, all) }
+        let total = all.reduce(0) { $0 + $1.size + 1 }
+        var room = Array(repeating: total / threads / 2, count: threads)
+        var before = 0
+        let others = all.filter { file in
+            let thread = before * threads / total
+            before += file.size + 1
+            guard file.isAtTop, file.size < room[thread] else { return true }
+            room[thread] -= file.size + 1
+            tops[thread].append(file)
+            return false
+        }
+        return (tops, others)
     }
 
     /// The next file for a thread, nothing if all are taken.
     func next(for thread: Int) -> Int? {
-        shares.withLock { shares in
-            if shares[thread].start == shares[thread].end, !takeOver(for: thread, &shares) { return nil }
-            defer { shares[thread].start += 1 }
-            return files[shares[thread].start]
+        state.withLock { state in
+            state.done += state.shares[thread].current
+            state.shares[thread].current = 0
+            if state.isWorthHelping == nil, state.done >= Self.trialSize {
+                let isWorthIt = sizes.last! > 2 * state.done && ContinuousClock.now - start < trialTime
+                state.isWorthHelping = isWorthIt
+                if isWorthIt { shareWithHelpers(&state.shares) }
+            }
+            if let file = state.shares[thread].top.popLast() {
+                state.shares[thread].current = file.size
+                return file.index
+            }
+            if state.shares[thread].start == state.shares[thread].end, !takeOver(for: thread, &state.shares) { return nil }
+            let place = state.shares[thread].start
+            state.shares[thread].start += 1
+            state.shares[thread].current = sizes[place + 1] - sizes[place]
+            return files[place]
+        }
+    }
+
+    /// Whether more threads would make it faster, nothing if that is not known yet.
+    var isWorthHelping: Bool? { state.withLock { $0.isWorthHelping } }
+
+    /// Divides what is left of each run evenly among its thread and some helpers, more of them for longer runs.
+    private func shareWithHelpers(_ shares: inout [Share]) {
+        func size(_ share: Share) -> Int { sizes[share.end] - sizes[share.start] }
+        var helpers = [[Int]](repeating: [], count: threads)
+        for helper in threads..<shares.count {
+            let longest = helpers.indices.max { size(shares[$0]) / (helpers[$0].count + 1) < size(shares[$1]) / (helpers[$1].count + 1) }!
+            helpers[longest].append(helper)
+        }
+        for (thread, helpers) in helpers.enumerated() {
+            let (whole, length) = (shares[thread], size(shares[thread]))
+            for (index, helper) in helpers.enumerated() {
+                let start = Self.place(of: sizes[whole.start] + length * (index + 1) / (helpers.count + 1), in: sizes, whole.start, whole.end)
+                shares[helper].start = start
+                shares[helper].end = whole.end
+                shares[index == 0 ? thread : helpers[index - 1]].end = start
+            }
         }
     }
 

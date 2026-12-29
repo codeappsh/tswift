@@ -40,9 +40,9 @@ enum WorkerThreads {
 
     private static let backgroundPriority = QOS_CLASS_UTILITY
 
-    /// How many checkers to use on `threads` threads. Each works out many of the same types again, so the last ones
-    /// take memory and hardly save time: use the fast cores and a third of the others. In very large programs, going by
-    /// the text to check, the checkers on slow cores made it slower and took a fifth more memory.
+    /// How many of `threads` threads start to check at once. Each works out many of the same types again, so the last ones
+    /// take memory and often save little time: it is the fast cores and a third of the others, or just the fast ones in very
+    /// large programs, going by the text to check. The rest may help later.
     static func checkerCount(_ threads: Int, textSize: Int) -> Int {
         let fast = number("hw.perflevel0.logicalcpu")
         guard fast > 0, threads > fast else { return threads }

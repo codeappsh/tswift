@@ -18,21 +18,61 @@ private func takeAll(_ shares: FileShares, threads: [Int]) -> [Int: [Int]] {
 
 @Test func everyFileIsTakenOnce() {
     for (count, threads) in [(0, 3), (1, 4), (2, 6), (100, 1), (101, 7)] {
-        let shares = FileShares((0..<count).map { ($0, $0 * 37 % 11) }, threads: threads)
+        let shares = FileShares((0..<count).map { .init(index: $0, size: $0 * 37 % 11, isAtTop: $0 % 5 == 0) }, threads: threads)
         let taken = takeAll(shares, threads: Array(0..<threads))
         #expect(taken.values.joined().sorted() == Array(0..<count))
     }
 }
 
 @Test func neighborsGoToOneThread() {
-    let taken = takeAll(FileShares((0..<8).map { ($0, 10) }, threads: 2), threads: [0, 1])
+    let taken = takeAll(FileShares((0..<8).map { .init(index: $0, size: 10) }, threads: 2), threads: [0, 1])
     #expect(taken == [0: [0, 1, 2, 3], 1: [4, 5, 6, 7]])
 }
 
 @Test func anIdleThreadTakesOverFromABusyOne() {
     // Nobody works for the second thread, so the first has to do all of it.
-    let taken = takeAll(FileShares((0..<20).map { ($0, 5) }, threads: 2), threads: [0])
+    let taken = takeAll(FileShares((0..<20).map { .init(index: $0, size: 5) }, threads: 2), threads: [0])
     #expect(taken[0]?.sorted() == Array(0..<20))
+}
+
+@Test func filesAtTheTopStayWithTheirThread() {
+    let files = (0..<20).map { FileShares.File(index: $0, size: 5, isAtTop: $0 == 7 || $0 == 19) }
+    // The second thread starts with its own, and leaves the other to the first even when it has nothing else to do.
+    let taken = takeAll(FileShares(files, threads: 2), threads: [1])
+    #expect(taken[1]?.first == 19)
+    #expect(taken[1]?.sorted() == (0..<20).filter { $0 != 7 })
+}
+
+@Test func helpersGetTheirPart() {
+    // One file is enough to settle the matter.
+    let shares = FileShares((0..<40).map { .init(index: $0, size: 1_000_000) }, threads: 2, helpers: 2, trialTime: .seconds(60))
+    #expect(shares.isWorthHelping == nil)
+    #expect([shares.next(for: 0), shares.next(for: 0)] == [0, 1])
+    #expect(shares.isWorthHelping == true)
+    let taken = takeAll(shares, threads: [0, 1, 2, 3])
+    #expect(taken.values.joined().sorted() == Array(2..<40))
+    #expect(taken.values.allSatisfy { (8...11).contains($0.count) })
+    let slow = FileShares((0..<40).map { .init(index: $0, size: 1_000_000) }, threads: 2, helpers: 2, trialTime: .zero)
+    #expect([slow.next(for: 0), slow.next(for: 0)] == [0, 1])
+    #expect(slow.isWorthHelping == false)
+}
+
+@Test func filesInACircleAreEquallyDeep() {
+    // 0 imports 1, which is in a circle with 2 and 3. 3 imports 4, which imports nothing.
+    let imports = [[1, 4], [2], [3], [1, 4], [], [0, 1]]
+    var depths = ImportDepths(count: imports.count)
+    var isSeen: Set<Int> = []
+    func visit(_ file: Int) {
+        guard isSeen.insert(file).inserted else { return }
+        depths.start(file)
+        for other in imports[file] {
+            visit(other)
+            depths.note(other, importedBy: file)
+        }
+        depths.finish(file)
+    }
+    for file in imports.indices { visit(file) }
+    #expect(imports.indices.map { depths[$0] } == [2, 1, 1, 1, 0, 3])
 }
 
 @Test func pathsAreKeys() {
