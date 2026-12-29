@@ -17,7 +17,7 @@ Based on TypeScript 7.1.2, commit `715a8bf8d11b6ffac48be74167ea8caefa09e7a7`.
 
 ## Speed
 
-Faster than `tsc` everywhere, and mixed against `tsrs`. See [BENCHMARKS.md](BENCHMARKS.md) for 22 projects.
+Faster than `tsc` everywhere, faster than `tsrs` on most projects, and about even with `tsrs --fast`. See [BENCHMARKS.md](BENCHMARKS.md) for 23 projects.
 
 ## Use
 
