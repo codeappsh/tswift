@@ -3010,7 +3010,8 @@ extension Checker {
         checkGrammarTypeArguments(node, node.typeArguments)
         if node.kind == .typeReference && !node.flags.has(.jsDoc) {
             let data = node.asTypeReferenceNode
-            if data.typeArguments.exists && data.typeName.end != data.typeArguments.pos {
+            // One character between them is the `<`. Looking at the text would mean to read most files again.
+            if data.typeArguments.exists && data.typeArguments.pos - data.typeName.end > 1 {
                 // If there was a token between the type name and the type arguments, check if it was a DotToken
                 let sourceFile = node.sourceFile
                 if sourceFile.kindOfToken(at: data.typeName.end) == .dotToken {

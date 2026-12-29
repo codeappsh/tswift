@@ -97,8 +97,7 @@ final class ProgramChecker: @unchecked Sendable {
             for file in program.files where FileChecker.isSkipped(file, program.options) { file.source.releaseText() }
         }
         let count = min(WorkerThreads.checkerCount(threads, textSize: files.reduce(0) { $0 + $1.size }), max(files.count, 1))
-        // Checkers that are kept take memory for as long as the project is open.
-        let helpers = keepsCheckers || files.count <= threads ? 0 : threads - count
+        let helpers = files.count <= threads ? 0 : threads - count
         let checker = ProgramChecker(program, files, threads: count, helpers: helpers, reporting, hasOtherErrors: hasOtherErrors,
                                      keepsCheckers: keepsCheckers, releasesTexts: releasesTexts)
         WorkerThreads.run(count + helpers) { checker.run($0) }

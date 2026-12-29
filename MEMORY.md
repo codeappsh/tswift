@@ -69,4 +69,5 @@ Found on 28 December 2026, comparing VS Code with `tsrs` 7.1.0.
 - NestJS checks the declaration files of its packages. Eight threads took one of Mongoose's each, and all worked out the same types.
   Files of a package now stay with one thread, which also halved the memory. Doing the same for files that import each other in a
   circle made VS Code 7% and Vue 8% slower.
-- Checkers that an editor keeps (`keepsCheckers`) do not get the extra threads, as those take memory for good.
+- `--no-cache` and normal first runs differ: a normal one keeps its checkers to save results after the errors are printed. Time both.
+- Leaving the checkers to the end of the process, instead of closing them, made short runs 1 to 5% slower.
