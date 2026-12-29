@@ -101,6 +101,9 @@ final class SourceFile: @unchecked Sendable {
 
     private let savedLineMap = OSAllocatedUnfairLock<LineMap?>(initialState: nil)
     private var chunks: [Chunk]
+    /// Whether no other file can get to anything in here, so that its tree can go once it is checked. See `LeafFiles`.
+    var isLeaf = false
+    private var isTreeReleased = false
 
     init(options: ParseOptions, source: SourceText, scriptKind: ScriptKind, node: Node, chunks: [Chunk]) {
         self.options = options
@@ -151,8 +154,16 @@ final class SourceFile: @unchecked Sendable {
     }
 
     deinit {
+        // The number of the file went with its tree.
+        if isTreeReleased { return }
         FileTable.remove(self)
         ChunkPool.shared.give(chunks)
+    }
+
+    /// Gives back the memory of the tree and its symbols. Nobody may look at them after this.
+    func releaseTree() {
+        isTreeReleased = true
+        ChunkPool.shared.retire(chunks)
     }
 
     /// The file now owns the memory of its symbols too.

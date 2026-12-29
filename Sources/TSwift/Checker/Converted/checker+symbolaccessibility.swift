@@ -188,10 +188,12 @@ extension Checker {
     func buildExternalModuleContainerIndex() {
         let index = ExternalModuleContainerIndex()
         externalModuleContainers = index
-        for (order, file) in program.sourceFiles.enumerated() {
-            if !file.isExternalModule {
+        for (order, programFile) in program.files.enumerated() {
+            // The trees of leaves may be gone.
+            if programFile.source.isLeaf || !programFile.source.isExternalModule {
                 continue
             }
+            let file = programFile.source.node.asSourceFile
             if ExternalModuleContainerIndex.isPlain(file) {
                 index.plainFiles[file] = order
                 continue
@@ -213,10 +215,11 @@ extension Checker {
 
     func scanExternalModuleContainers(_ symbol: Symbol) -> Slice<Symbol> {
         var containers: Slice<Symbol> = .none
-        for file in program.sourceFiles {
-            if !file.isExternalModule {
+        for programFile in program.files {
+            if programFile.source.isLeaf || !programFile.source.isExternalModule {
                 continue
             }
+            let file = programFile.source.node.asSourceFile
             file.file.bindIfNeeded(scanCache)
             if case let container = getSymbolOfDeclaration(file.node), getAliasForSymbolInContainer(container, symbol).exists {
                 containers.append(container)

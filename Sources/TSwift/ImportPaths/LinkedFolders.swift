@@ -10,7 +10,7 @@ struct LinkedFolders: Sendable {
             }
         }
         // Packages that are only mentioned can still be named.
-        let sources = files.filter { !$0.isLibrary && !Path.isInPackages($0.path) && !$0.source.node.asSourceFile.isDeclarationFile }
+        let sources = files.filter { !$0.isLibrary && !Path.isInPackages($0.path) && !$0.source.isDeclarationFile }
         for folder in Set(sources.map(\.metaData.packageJsonDirectory)) where !folder.isEmpty {
             for name in resolver.packages.info(in: folder.string)?.dependencies ?? [] { addPackage(name, folder.string, resolver.fileSystem) }
         }

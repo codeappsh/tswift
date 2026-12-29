@@ -66,7 +66,7 @@ struct CheckRun {
             files?[number].contents = FileContents(of: program.files[number], references)
         }
         for (checker, numbers) in checkers {
-            for number in numbers where files?[number].contents.returned == nil {
+            for number in numbers where files?[number].contents.returned == nil && !program.files[number].source.isLeaf {
                 files?[number].contents.returned = FunctionBodies(program.files[number].source).returned(checker)
             }
             checker.close()

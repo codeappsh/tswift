@@ -8,6 +8,7 @@ Notes for picking up the work on memory. Measured on VS Code (`microsoft/vscode`
 | after releasing source texts (`a184fc2`) | 3.40 GB | 3.79 GB |
 | tswift now | 3.35 GB | 3.76 GB |
 | with checkers on all cores | 3.35 GB | 4.23 GB |
+| without the trees of files that nobody imports | 2.80 GB | 3.61 GB |
 | `tsrs` 7.1.0 | 2.4 GB | 2.7 GB |
 
 After loading it is 1.75 GB. From there it grows evenly with what is checked, by as much again on one thread, as nothing a checker
@@ -33,6 +34,11 @@ makes is freed before the end. It makes about as many types and symbols as `tsc`
 
 - The text of a file is released once it is checked without errors, or not checked at all, and read again if anyone asks (`FileText`).
 - What is only kept to not work out the same twice within a file is emptied after each file (`forgetFlow`).
+- The tree and the symbols of a file go once it is checked without errors, if no other file can get to it (`LeafFiles`). In VS Code
+  those are 3,528 of 12,869 files, mostly tests. Their addresses are not used again, because caches go by address. Whatever loops
+  over all files of a program has to ask `SourceFile` rather than its node. To find what does not, protect the pages in
+  `ChunkPool.retire` with `mprotect(PROT_NONE)` and check the projects and Microsoft's cases, with and without `--no-cache`.
+  Projects with `declaration` keep all trees, as the errors about declaration files come last.
 - What a file imports is a sorted list instead of a dictionary (`ModuleTable`), with details only for the modules that have any
   (`ResolvedModule`). The answers of the module resolver are dropped once the program is complete (`forgetModules`, only in the
   command-line tool, as an editor asks again). What Swift itself allocates went from 111 to 56 MB.

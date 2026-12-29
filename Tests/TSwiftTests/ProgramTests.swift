@@ -92,3 +92,21 @@ private func takeAll(_ shares: FileShares, threads: [Int]) -> [Int: [Int]] {
     #expect(map[String(paths[42].reversed().reversed())] == 42)
     #expect(map["/folder"] == nil)
 }
+
+@Test func onlyFilesThatNobodyCanSeeAreLeaves() {
+    let files = [
+        "/top.ts": "import { a } from './used'\nlet x: string = a",
+        "/used.ts": "export const a = 1",
+        "/named.ts": "import './used'\ndeclare module './mentioned' { interface M {} }",
+        "/mentioned.ts": "import './used'\nlet y = 1",
+        "/exporting.ts": "export const b = 1",
+        "/script.ts": "let global = 1",
+        "/global.ts": "import './used'\ndeclare global { interface G {} }",
+    ]
+    var options = CompilerOptions()
+    options.noLib = .true
+    let loader = ProgramLoader(options: options, fileSystem: MemoryFileSystem(files), directory: "/", libraryDirectory: "/lib", threads: 1)
+    let program = loader.load(files.keys.sorted())
+    LeafFiles.mark(program)
+    #expect(program.files.filter(\.source.isLeaf).map(\.path) == ["/top.ts"])
+}

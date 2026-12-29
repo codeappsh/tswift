@@ -105,10 +105,13 @@ struct ReferenceFinder {
         }
         let module = resolver.resolveModule(name, from: path, mode: key.mode)
         modules[key] = module
-        // What a file adds to a module does not bring that module in.
-        guard module.isResolved, !isAugmentation, !options.noResolve.isTrue, isLoaded(module) else { return }
-        // An import in a comment of a TypeScript file does not bring anything in.
-        if !isUnwritten, !source.scriptKind.isJavaScript, specifier.flags.has(.jsDoc) { return }
+        if !module.isResolved { return }
+        // What a file adds to a module does not bring that module in, and neither does an import in a comment of a TypeScript file.
+        let isInComment = !isUnwritten && !source.scriptKind.isJavaScript && specifier.flags.has(.jsDoc)
+        if isAugmentation || options.noResolve.isTrue || isInComment || !isLoaded(module) {
+            if !module.isExternalLibrary { file.unfollowed.append(module.fileName) }
+            return
+        }
         references.append(ProgramFile.Reference(
             path: module.fileName.string, package: module.package, isExternal: module.isExternalLibrary))
     }

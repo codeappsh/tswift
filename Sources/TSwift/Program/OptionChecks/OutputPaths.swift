@@ -30,8 +30,8 @@ struct OutputPaths {
 
     /// Whether code comes from a file, and so whether it can have a declaration file.
     static func isEmitted(_ file: ProgramFile, _ options: CompilerOptions) -> Bool {
-        if file.source.node.asSourceFile.isDeclarationFile || file.isLibrary || file.isFromPackage { return false }
-        if options.noEmitForJsFiles.isTrue && file.source.node.isInJavaScriptFile { return false }
+        if file.source.isDeclarationFile || file.isLibrary || file.isFromPackage { return false }
+        if options.noEmitForJsFiles.isTrue && file.source.scriptKind.isJavaScript { return false }
         return true
     }
 

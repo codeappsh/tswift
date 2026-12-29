@@ -37,6 +37,11 @@ struct FileContents {
             self = before
             return
         }
+        // Nobody sees any of it, and its tree may be gone.
+        if source.isLeaf {
+            self.init(own: own, visible: own, outline: own, returned: nil)
+            return
+        }
         let bodies = FunctionBodies(source)
         self.init(own: own, visible: Self.hash(text, without: bodies.annotated, links),
                   outline: Self.hash(text, without: bodies.all, links), returned: nil)

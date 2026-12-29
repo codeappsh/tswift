@@ -25,6 +25,10 @@ final class ProgramChecker: @unchecked Sendable {
     /// Whether the texts of files without errors can go once they are checked.
     private let releasesTexts: Bool
     private var checkers: [(Checker, [Int])] = []
+    /// How many threads do not have their checker yet. Making one takes a look at all files.
+    private var startingThreads: Int
+    /// Files that are done, whose trees can go when no more checkers are made.
+    private var finishedLeaves: [SourceFile] = []
     /// Whether there are errors in files that are not checked now.
     private let hasOtherErrors: Bool
 
@@ -37,6 +41,7 @@ final class ProgramChecker: @unchecked Sendable {
         self.releasesTexts = releasesTexts && !program.options.getEmitDeclarations()
         self.threads = threads
         busyThreads = threads + helpers
+        startingThreads = threads + helpers
         isTrialOver = helpers == 0
         shares = FileShares(files, threads: threads, helpers: helpers)
         found = Array(repeating: [], count: program.files.count)
@@ -94,6 +99,7 @@ final class ProgramChecker: @unchecked Sendable {
     ) -> Result {
         let files = filesToCheck(program, files)
         if releasesTexts {
+            LeafFiles.mark(program)
             for file in program.files where FileChecker.isSkipped(file, program.options) { file.source.releaseText() }
         }
         let count = min(WorkerThreads.checkerCount(threads, textSize: files.reduce(0) { $0 + $1.size }), max(files.count, 1))
@@ -106,9 +112,13 @@ final class ProgramChecker: @unchecked Sendable {
     }
 
     private func run(_ thread: Int) {
-        if thread >= threads, !waitUntilTrialEnds() { return finish() }
+        if thread >= threads, !waitUntilTrialEnds() {
+            noteStart()
+            return finish()
+        }
         defer { endTrial() }
         let checker = Checker(program)
+        noteStart()
         checker.makesSuggestions = false
         if reporting == .likelyCauses {
             let diagnostics = checker.run { checker.getGlobalDiagnostics() }
@@ -124,13 +134,34 @@ final class ProgramChecker: @unchecked Sendable {
             let diagnostics = checker.run { FileChecker(program: program, file: file, checker: checker).diagnostics }
             locked { found[index] = diagnostics }
             checked.append(index)
-            if releasesTexts && diagnostics.isEmpty { file.source.releaseText() }
+            if releasesTexts && diagnostics.isEmpty {
+                file.source.releaseText()
+                if file.source.isLeaf { releaseTree(of: file.source) }
+            }
         }
         endTrial()
         let diagnostics = checker.run { checker.getGlobalDiagnostics() }
         locked { global[thread] = diagnostics }
         if program.options.getEmitDeclarations() { checkDeclarationFiles(of: checked, checker) }
         if keepsCheckers { locked { checkers.append((checker, checked)) } } else { checker.close() }
+    }
+
+    private func noteStart() {
+        let leaves = locked {
+            startingThreads -= 1
+            if startingThreads > 0 { return [SourceFile]() }
+            defer { finishedLeaves = [] }
+            return finishedLeaves
+        }
+        for leaf in leaves { leaf.releaseTree() }
+    }
+
+    private func releaseTree(of leaf: SourceFile) {
+        let isSafe = locked {
+            if startingThreads > 0 { finishedLeaves.append(leaf) }
+            return startingThreads == 0
+        }
+        if isSafe { leaf.releaseTree() }
     }
 
     /// Whether this thread is needed too.

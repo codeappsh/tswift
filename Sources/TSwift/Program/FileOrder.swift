@@ -50,7 +50,7 @@ struct FileOrder {
 
     mutating func follow(_ roots: [ProgramFile.Reference]) {
         if !packages.isEmpty { for root in roots { note(root.package, root.number) } }
-        for root in roots { visit(root.number, root.library, from: nil) }
+        for root in roots { visit(root.number, root.library, from: nil, isRoot: true) }
         markOwnFiles(roots)
     }
 
@@ -79,7 +79,8 @@ struct FileOrder {
         }
     }
 
-    private mutating func visit(_ number: Int, _ library: String?, from importer: ProgramFile?) {
+    private mutating func visit(_ number: Int, _ library: String?, from importer: ProgramFile?, isRoot: Bool = false) {
+        if !isRoot { loaded[number]?.isUsed = true }
         if let importer, let file = loaded[number], file.importer == nil { file.importer = importer }
         if isSeen[number] {
             casings.reportCopy(number, from: importer)
@@ -91,11 +92,13 @@ struct FileOrder {
         let package = packages.isEmpty ? nil : packages[number] ?? savedFile?.package
         if let package, let first = entries[package] {
             copies[savedFile?.path ?? loaded[number].unsafelyUnwrapped.path] = first
+            first.isUsed = true
             return
         }
         let file = savedFile.map(ProgramFile.init) ?? loaded[number].unsafelyUnwrapped
         if let first = casings.first(for: file, number) {
             copies[file.path] = first
+            first.isUsed = true
             casings.reportCopy(number, from: importer)
             return
         }

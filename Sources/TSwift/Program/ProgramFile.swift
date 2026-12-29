@@ -58,6 +58,10 @@ final class ProgramFile {
     var isFromPackage = true
     /// Whether it imports most of the program, or is imported by a file that does. See `FileShares`.
     var isAtTop = false
+    /// Whether another file refers to it.
+    var isUsed = false
+    /// Modules that it names without bringing them into the program.
+    var unfollowed: [Text] = []
     /// The first file that refers to this one. Only known while a program is loaded, for its errors.
     unowned var importer: ProgramFile?
     /// The import of the JSX runtime that a file has without writing it.

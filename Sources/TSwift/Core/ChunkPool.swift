@@ -30,6 +30,7 @@ final class ChunkPool: Sendable {
     private static let symbolStart = Heap.base + UInt(Heap.checkerSymbols) * 4
 
     private let state: Mutex<State>
+    private let retiredState = Mutex(State(next: 0, limit: 0))
     private let symbolState = Mutex(State(next: symbolStart, limit: Heap.base + Heap.reservedBytes))
 
     private init() {
@@ -73,6 +74,18 @@ final class ChunkPool: Sendable {
         }
     }
 
+    /// Gives the pages of chunks back to the system for good. Nobody gets these addresses again, so that nothing new can be
+    /// taken for what was there.
+    func retire(_ chunks: [Chunk]) {
+        let page = Heap.pageBytes
+        for chunk in chunks where chunk.bytes > 0 {
+            // A page that is shared with a neighbor goes when both are retired.
+            let whole = retiredState.withLock { $0.insert(chunk) }
+            Self.advise(Chunk(start: max(whole.start, chunk.start & ~(page - 1)), end: min(whole.end, (chunk.end + page - 1) & ~(page - 1))),
+                        MADV_FREE_REUSABLE)
+        }
+    }
+
     private static func advise(_ chunk: Chunk, _ advice: Int32) {
         let page = Heap.pageBytes
         let start = (chunk.start + page - 1) & ~(page - 1)
@@ -97,7 +110,9 @@ extension ChunkPool.State {
         return chunk
     }
 
-    fileprivate mutating func insert(_ chunk: Chunk) {
+    /// Returns the free stretch that it is now a part of.
+    @discardableResult
+    fileprivate mutating func insert(_ chunk: Chunk) -> Chunk {
         var (low, high) = (0, free.count)
         while low < high {
             let middle = (low + high) / 2
@@ -109,9 +124,13 @@ extension ChunkPool.State {
         case (true, true):
             free[low - 1].end = free[low].end
             free.remove(at: low)
-        case (true, false): free[low - 1].end = chunk.end
+            return free[low - 1]
+        case (true, false):
+            free[low - 1].end = chunk.end
+            return free[low - 1]
         case (false, true): free[low].start = chunk.start
         case (false, false): free.insert(chunk, at: low)
         }
+        return free[low]
     }
 }
