@@ -17,15 +17,19 @@ final class ProgramChecker: @unchecked Sendable {
     /// Nothing for files whose declarations nobody looked at.
     private var aboutDeclarations: [[Diagnostic]?]
     private let keepsCheckers: Bool
+    /// Whether the texts of files without errors can go once they are checked.
+    private let releasesTexts: Bool
     private var checkers: [(Checker, [Int])] = []
     /// Whether there are errors in files that are not checked now.
     private let hasOtherErrors: Bool
 
-    private init(_ program: Program, _ files: [(index: Int, size: Int)], threads: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool) {
+    private init(_ program: Program, _ files: [(index: Int, size: Int)], threads: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool, releasesTexts: Bool) {
         self.program = program
         self.reporting = reporting
         self.hasOtherErrors = hasOtherErrors
         self.keepsCheckers = keepsCheckers
+        // Errors about declarations come last, and look at comments.
+        self.releasesTexts = releasesTexts && !program.options.getEmitDeclarations()
         busyThreads = threads
         shares = FileShares(files, threads: threads)
         found = Array(repeating: [], count: program.files.count)
@@ -71,13 +75,16 @@ final class ProgramChecker: @unchecked Sendable {
 
     static func check(
         _ program: Program, _ files: [Int], threads: Int, reporting: Reporting = .likelyCauses, hasOtherErrors: Bool = false,
-        keepsCheckers: Bool = false
+        keepsCheckers: Bool = false, releasesTexts: Bool = false
     ) -> Result {
         let files = filesToCheck(program, files)
+        if releasesTexts {
+            for file in program.files where FileChecker.isSkipped(file, program.options) { file.source.releaseText() }
+        }
         // Every checker takes some time to get going.
         let threads = min(WorkerThreads.checkerCount(threads, textSize: files.reduce(0) { $0 + $1.size }), max(files.count, 1))
         let checker = ProgramChecker(program, files, threads: threads, reporting, hasOtherErrors: hasOtherErrors,
-                                     keepsCheckers: keepsCheckers)
+                                     keepsCheckers: keepsCheckers, releasesTexts: releasesTexts)
         WorkerThreads.run(threads) { checker.run($0) }
         return Result(global: Array(checker.global.joined()), files: checker.found, declarations: checker.aboutDeclarations,
                       checkers: checker.checkers)
@@ -99,6 +106,7 @@ final class ProgramChecker: @unchecked Sendable {
             let diagnostics = checker.run { FileChecker(program: program, file: file, checker: checker).diagnostics }
             locked { found[index] = diagnostics }
             checked.append(index)
+            if releasesTexts && diagnostics.isEmpty { file.source.releaseText() }
         }
         let diagnostics = checker.run { checker.getGlobalDiagnostics() }
         locked { global[thread] = diagnostics }

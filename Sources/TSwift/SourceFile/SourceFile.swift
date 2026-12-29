@@ -53,7 +53,6 @@ struct ParseOptions: Sendable {
 final class SourceFile: @unchecked Sendable {
     let options: ParseOptions
     let name: Text
-    private let loadedText: SourceText?
     let scriptKind: ScriptKind
     let isDeclarationFile: Bool
     /// The root of the tree.
@@ -84,7 +83,7 @@ final class SourceFile: @unchecked Sendable {
     private var ownJSDocInfos: [JSDocInfo] = []
     /// Where the file comes from, if an earlier run left it.
     private let saved: SavedFile?
-    private let savedText = OSAllocatedUnfairLock<SourceText?>(initialState: nil)
+    private let text: OSAllocatedUnfairLock<FileText>
     /// Copies of JSDoc nodes that take part in the tree, by position.
     var reparsedClones: [Node] = []
     var nodeCount = 0
@@ -106,7 +105,7 @@ final class SourceFile: @unchecked Sendable {
     init(options: ParseOptions, source: SourceText, scriptKind: ScriptKind, node: Node, chunks: [Chunk]) {
         self.options = options
         name = Text(options.fileName)
-        loadedText = source
+        text = .init(initialState: FileText(loaded: source))
         saved = nil
         self.scriptKind = scriptKind
         self.node = node
@@ -117,7 +116,7 @@ final class SourceFile: @unchecked Sendable {
     /// A file from an earlier run. Its tree is in the heap already, and belongs to all of the run.
     init(_ saved: SavedFile) {
         self.saved = saved
-        loadedText = nil
+        text = .init(initialState: FileText())
         options = saved.options
         name = Text(options.fileName)
         scriptKind = .ts
@@ -137,16 +136,14 @@ final class SourceFile: @unchecked Sendable {
         boundState.store(true, ordering: .releasing)
     }
 
-    /// The text. That of a saved file is only read when it is needed, which is for errors.
-    var source: SourceText {
-        if let loadedText { return loadedText }
-        return savedText.withLock { text in
-            if let text { return text }
-            let read = SourceText(path: options.fileName) ?? SourceText("")
-            text = read
-            return read
-        }
-    }
+    /// The text. If it is not in memory, it is read when it is needed, which is for errors.
+    var source: SourceText { text.withLock { $0.get(options.fileName) } }
+
+    /// Gives back the memory of the text. The tree has copies of all it needs.
+    func releaseText() { text.withLock { $0.release() } }
+
+    /// Whether the file changed on disk after its text was released, so that `source` is not what was parsed.
+    var isTextLost: Bool { text.withLock { $0.isLost } }
 
     var jsDocInfos: [JSDocInfo] {
         get { saved?.comments ?? ownJSDocInfos }

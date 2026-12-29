@@ -2264,6 +2264,7 @@ extension Checker {
             }
             produceDeferredDiagnostics()
             reportedUnreachableNodes.removeAll()
+            forgetFlow()
             links.typeChecked = true
         }
         if checkUnused && !links.unusedChecked {
@@ -2276,6 +2277,14 @@ extension Checker {
         if isCanceled() {
             wasCanceled = true
         }
+    }
+
+    /// Empties what is only kept so that the same is not worked out twice within one file. Other files hardly ever ask.
+    private func forgetFlow() {
+        flowLoopCache.removeAll()
+        flowNodeReachable.removeAll()
+        flowNodePostSuper.removeAll()
+        discriminatedContextualTypes.removeAll()
     }
 
     func checkSourceElements(_ nodes: Slice<Node>) {

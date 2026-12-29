@@ -25,7 +25,7 @@ struct CheckRun {
         let hasKnownErrors = plan.known.contains { $0?.errors.isEmpty == false }
         // With nothing to check, there is also nothing new to say about the program as a whole.
         let result = unknown.isEmpty ? nil : ProgramChecker.check(
-            program, unknown, threads: threads, hasOtherErrors: hasKnownErrors, keepsCheckers: keepsCheckers)
+            program, unknown, threads: threads, hasOtherErrors: hasKnownErrors, keepsCheckers: keepsCheckers, releasesTexts: true)
         let global = ProjectTool.lines(result?.global ?? [])
         // Writing down thousands of errors takes as long as checking some files.
         let errorCount = result?.files.reduce(0) { $0 + $1.count } ?? 0

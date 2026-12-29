@@ -6,9 +6,12 @@ final class SourceText: @unchecked Sendable {
 
     let start: UInt
     let count: Int
+    /// When the file last changed, in a way that nobody can set back. Nothing for texts that are not what is on disk.
+    let changed: UInt64
     private let storage: UnsafeMutableRawPointer
 
-    private init(storage: UnsafeMutableRawPointer, offset: Int, count: Int) {
+    private init(storage: UnsafeMutableRawPointer, offset: Int, count: Int, changed: UInt64 = 0) {
+        self.changed = changed
         self.storage = storage
         self.count = count
         start = UInt(bitPattern: storage) + UInt(offset)
@@ -49,7 +52,13 @@ final class SourceText: @unchecked Sendable {
             return
         }
         let mark = filled >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0
-        self.init(storage: storage, offset: mark, count: filled - mark)
+        let changed = UInt64(info.st_ctimespec.tv_sec) * 1_000_000_000 + UInt64(info.st_ctimespec.tv_nsec)
+        self.init(storage: storage, offset: mark, count: filled - mark, changed: changed)
+    }
+
+    /// The same text with exactly this length, cut off or followed by spaces.
+    convenience init(_ other: SourceText, count: Int) {
+        self.init(Array(other.bytes.prefix(count)) + [UInt8](repeating: 0x20, count: max(0, count - other.count)))
     }
 
     /// Converts a file that starts with a UTF-16 byte order mark.

@@ -26,15 +26,20 @@ struct FileContents {
             return
         }
         let source = file.source
+        let text = source.source
+        if source.isTextLost {
+            self = .unknown
+            return
+        }
         let links = Self.links(of: file)
-        let own = TextHash.mix(Self.hash(source.source, 0..<source.source.count), links)
+        let own = TextHash.mix(Self.hash(text, 0..<text.count), links)
         if let before, before.own == own {
             self = before
             return
         }
         let bodies = FunctionBodies(source)
-        self.init(own: own, visible: Self.hash(source.source, without: bodies.annotated, links),
-                  outline: Self.hash(source.source, without: bodies.all, links), returned: nil)
+        self.init(own: own, visible: Self.hash(text, without: bodies.annotated, links),
+                  outline: Self.hash(text, without: bodies.all, links), returned: nil)
     }
 
     /// Where its imports lead, and what kind of module it is.

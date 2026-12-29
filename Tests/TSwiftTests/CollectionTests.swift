@@ -105,6 +105,7 @@ import Testing
 }
 
 @Test func mapsForgetWhatWasRemovedLast() {
+    _ = InternTable.shared
     var arena = Arena()
     withUnsafeMutablePointer(to: &arena) { arena in
         CurrentArena.with(arena) {
