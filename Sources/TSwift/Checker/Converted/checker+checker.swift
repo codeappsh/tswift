@@ -2254,7 +2254,9 @@ extension Checker {
             // Grammar checking
             checkGrammarSourceFile(sourceFile)
             renamedBindingElementsInTypes = .none
-            checkSourceElements(sourceFile.statements.nodes)
+            if fileCheckedInParts != sourceFile {
+                checkSourceElements(sourceFile.statements.nodes)
+            }
             checkDeferredNodes(sourceFile)
             if isExternalOrCommonJSModule(sourceFile) {
                 checkExternalModuleExports(sourceFile.node)

@@ -14,6 +14,8 @@ final class ProgramChecker: @unchecked Sendable {
     private var trialEnded = pthread_cond_t()
     private var isTrialOver: Bool
     private let shares: FileShares
+    /// What several threads check together. Their numbers in `shares` come after those of the files.
+    private let parts: [SplitFile.Part]
     /// Those after them only help.
     private let threads: Int
     private var busyThreads: Int
@@ -32,7 +34,7 @@ final class ProgramChecker: @unchecked Sendable {
     /// Whether there are errors in files that are not checked now.
     private let hasOtherErrors: Bool
 
-    private init(_ program: Program, _ files: [FileShares.File], threads: Int, helpers: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool, releasesTexts: Bool) {
+    private init(_ program: Program, _ files: [FileShares.File], parts: [SplitFile.Part], threads: Int, helpers: Int, _ reporting: Reporting, hasOtherErrors: Bool, keepsCheckers: Bool, releasesTexts: Bool) {
         self.program = program
         self.reporting = reporting
         self.hasOtherErrors = hasOtherErrors
@@ -43,7 +45,8 @@ final class ProgramChecker: @unchecked Sendable {
         busyThreads = threads + helpers
         startingThreads = threads + helpers
         isTrialOver = helpers == 0
-        shares = FileShares(files, threads: threads, helpers: helpers)
+        self.parts = parts
+        shares = FileShares(files, parts: Array(program.files.count..<program.files.count + parts.count), threads: threads, helpers: helpers)
         found = Array(repeating: [], count: program.files.count)
         global = Array(repeating: [], count: threads + helpers)
         aboutDeclarations = Array(repeating: nil, count: program.files.count)
@@ -97,14 +100,15 @@ final class ProgramChecker: @unchecked Sendable {
         _ program: Program, _ files: [Int], threads: Int, reporting: Reporting = .likelyCauses, hasOtherErrors: Bool = false,
         keepsCheckers: Bool = false, releasesTexts: Bool = false
     ) -> Result {
-        let files = filesToCheck(program, files)
+        var files = filesToCheck(program, files)
         if releasesTexts {
             LeafFiles.mark(program)
             for file in program.files where FileChecker.isSkipped(file, program.options) { file.source.releaseText() }
         }
         let count = min(WorkerThreads.checkerCount(threads, textSize: files.reduce(0) { $0 + $1.size }), max(files.count, 1))
         let helpers = files.count <= threads ? 0 : threads - count
-        let checker = ProgramChecker(program, files, threads: count, helpers: helpers, reporting, hasOtherErrors: hasOtherErrors,
+        let parts = SplitFile.split(&files, of: program, threads: threads)
+        let checker = ProgramChecker(program, files, parts: parts, threads: count, helpers: helpers, reporting, hasOtherErrors: hasOtherErrors,
                                      keepsCheckers: keepsCheckers, releasesTexts: releasesTexts)
         WorkerThreads.run(count + helpers) { checker.run($0) }
         return Result(global: Array(checker.global.joined()), files: checker.found, declarations: checker.aboutDeclarations,
@@ -130,6 +134,7 @@ final class ProgramChecker: @unchecked Sendable {
         var checked: [Int] = []
         while let index = shares.next(for: thread) {
             if shares.isWorthHelping != nil { endTrial() }
+            guard let index = finishPart(index, checker) else { continue }
             let file = program.files[index]
             let diagnostics = checker.run { FileChecker(program: program, file: file, checker: checker).diagnostics }
             locked { found[index] = diagnostics }
@@ -144,6 +149,21 @@ final class ProgramChecker: @unchecked Sendable {
         locked { global[thread] = diagnostics }
         if program.options.getEmitDeclarations() { checkDeclarationFiles(of: checked, checker) }
         if keepsCheckers { locked { checkers.append((checker, checked)) } } else { checker.close() }
+    }
+
+    /// Checks a part of a file, if this is the number of one.
+    /// - Returns: The file to check, nothing if other parts of it are not done yet.
+    private func finishPart(_ index: Int, _ checker: Checker) -> Int? {
+        if index < program.files.count { return index }
+        let part = parts[index - program.files.count]
+        let source = program.files[part.fileIndex].source
+        return checker.run {
+            source.bindIfNeeded(checker.scanCache)
+            let diagnostics = checker.diagnostics(ofPart: part.statements, of: source.node.asSourceFile)
+            guard let all = part.whole.finishPart(diagnostics) else { return nil }
+            checker.finish(source.node.asSourceFile, all)
+            return part.fileIndex
+        }
     }
 
     private func noteStart() {

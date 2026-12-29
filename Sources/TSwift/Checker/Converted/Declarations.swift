@@ -2319,6 +2319,8 @@ final class Checker {
     /// The `yield`s in the bodies of generators.
     var yieldExpressions: Map<Node, Slice<Node>> = .none
     var renamedBindingElementsInTypes: Slice<Node> = .none
+    /// Whose statements have all been checked already, maybe by others.
+    var fileCheckedInParts: SourceFileNode = .none
     var contextualInfos: [ContextualInfo] = .none
     var inferenceContextInfos: [InferenceContextInfo] = .none
     var awaitedTypeStack: Slice<Type> = .none

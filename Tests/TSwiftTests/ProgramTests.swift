@@ -110,3 +110,32 @@ private func takeAll(_ shares: FileShares, threads: [Int]) -> [Int: [Int]] {
     LeafFiles.mark(program)
     #expect(program.files.filter(\.source.isLeaf).map(\.path) == ["/top.ts"])
 }
+
+@Test func partsOfAFileFindTheSameErrors() {
+    let declarations = (0..<40).map { number in
+        """
+        export interface Shape\(number) extends Missing\(number) { next: Shape\(number + 1); size: number }
+        export declare const value\(number): Box<\(number % 3 == 0 ? "string" : "number")>;
+        """
+    }
+    let files = ["/long.d.ts": "export interface Box<T extends number> { content: T }\n" + declarations.joined(separator: "\n")]
+    var options = CompilerOptions()
+    options.noLib = .true
+    func lines(threads: Int) -> [String] {
+        let loader = ProgramLoader(options: options, fileSystem: MemoryFileSystem(files), directory: "/", libraryDirectory: "/lib", threads: 1)
+        let program = loader.load(["/long.d.ts"])
+        var shares = [FileShares.File(index: 0, size: program.files[0].source.node.end)]
+        #expect(SplitFile.split(&shares, of: program, threads: threads).count == (threads == 1 ? 0 : threads))
+        return ProjectTool.lines(ProgramChecker.check(program, threads: threads, reporting: .everything))
+    }
+    let expected = lines(threads: 1)
+    #expect(expected.count > 50)
+    #expect(lines(threads: 6) == expected)
+}
+
+@Test func partsComeOnceItIsDecidedWhoHelps() {
+    let shares = FileShares((0..<40).map { .init(index: $0, size: 1_000_000) }, parts: [40, 41], threads: 2, helpers: 2, trialTime: .seconds(60))
+    #expect([shares.next(for: 0), shares.next(for: 0), shares.next(for: 2), shares.next(for: 0)] == [0, 40, 41, 1])
+    let taken = takeAll(FileShares([.init(index: 0, size: 1)], parts: [1, 2], threads: 2), threads: [0, 1])
+    #expect(taken.values.joined().sorted() == [0, 1, 2])
+}

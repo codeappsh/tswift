@@ -81,6 +81,10 @@ Found on 28 December 2026, comparing VS Code with `tsrs` 7.1.0.
 - NestJS checks the declaration files of its packages. Eight threads took one of Mongoose's each, and all worked out the same types.
   Files of a package now stay with one thread, which also halved the memory. Doing the same for files that import each other in a
   circle made VS Code 7% and Vue 8% slower.
+- One file can hold up all threads. In Next.js that was `types.d.ts` of `@modelcontextprotocol/sdk`, 2.9 MB that a tool wrote: one thread
+  took 175 ms while the others were done after 130. Declaration files that long are now checked in parts (`SplitFile`, an idea from
+  `tsrs --fast`), which made Next.js 21% and NestJS 8% faster. The parts wait until it is known who helps: when they went first, that
+  took 50 ms instead of 6.
 - The recorded profile (`Profile/tswift.profdata`) only counts for functions whose branches are what they were. One more `if` in
   `newType` made Solid run 1.4% more instructions and take 2% longer. After changes to busy functions compare the instructions
   (`/usr/bin/time -l`), which hardly vary from run to run, unlike the time.

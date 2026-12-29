@@ -14,10 +14,13 @@ import Synchronization
 /// The same goes for the declaration files of a package, where those are checked. In NestJS, eight of ten threads took one of
 /// Mongoose's each, and all eight worked out the same types for 80 ms.
 ///
+/// Parts of files that are too long for one thread come before the rest, as everybody can help with them. But they only start
+/// when it is decided who helps, since they say little about that.
+///
 /// Some threads only help, once the others have shown that it pays: see `isWorthHelping`.
 final class FileShares: Sendable {
     struct File {
-        /// Its number in the program.
+        /// Its number, or that of the part of it.
         let index: Int
         /// How long its text is.
         let size: Int
@@ -38,6 +41,8 @@ final class FileShares: Sendable {
     }
 
     private struct State {
+        /// The next one last.
+        var parts: [Int]
         var shares: [Share]
         var done = 0
         var isWorthHelping: Bool?
@@ -59,8 +64,10 @@ final class FileShares: Sendable {
     /// Those after them only help.
     private let threads: Int
 
-    /// - Parameter helpers: How many threads there are besides those that get a share, with the numbers after theirs.
-    init(_ all: [File], threads: Int, helpers: Int = 0, trialTime: Duration = trialTime) {
+    /// - Parameters:
+    ///   - parts: The numbers of parts of files.
+    ///   - helpers: How many threads there are besides those that get a share, with the numbers after theirs.
+    init(_ all: [File], parts: [Int] = [], threads: Int, helpers: Int = 0, trialTime: Duration = trialTime) {
         self.trialTime = trialTime
         self.threads = threads
         let (kept, others) = Self.separateKept(all, threads: threads)
@@ -75,7 +82,7 @@ final class FileShares: Sendable {
             shares.append(Share(start: start, end: end, kept: kept[thread - 1].reversed()))
         }
         shares += Array(repeating: Share(start: files.count, end: files.count), count: helpers)
-        state = Mutex(State(shares: shares))
+        state = Mutex(State(parts: parts.reversed(), shares: shares))
     }
 
     /// The files that each thread keeps to itself, and the rest. They go to the thread that gets their neighbors, but nobody
@@ -127,11 +134,12 @@ final class FileShares: Sendable {
                 state.isWorthHelping = isWorthIt
                 if isWorthIt { shareWithHelpers(&state.shares) }
             }
+            if state.isWorthHelping != nil, let part = state.parts.popLast() { return part }
             if let file = state.shares[thread].kept.popLast() {
                 state.shares[thread].current = file.size
                 return file.index
             }
-            if state.shares[thread].start == state.shares[thread].end, !takeOver(for: thread, &state.shares) { return nil }
+            if state.shares[thread].start == state.shares[thread].end, !takeOver(for: thread, &state.shares) { return state.parts.popLast() }
             let place = state.shares[thread].start
             state.shares[thread].start += 1
             state.shares[thread].current = sizes[place + 1] - sizes[place]
