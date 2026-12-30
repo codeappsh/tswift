@@ -1,82 +1,81 @@
-# tswift
+# TSwift
 
-Microsoft's TypeScript compiler, ported from Go to Swift and tuned for Apple silicon. Mac only.
+<p>
+<a href="https://www.npmjs.com/package/@codeappsh/tswift"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/npm-dark.svg"><img alt="npm package" src="docs/badges/npm-light.svg"></picture></a>
+<a href="#get-started"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/macos-dark.svg"><img alt="macOS 26 or later" src="docs/badges/macos-light.svg"></picture></a>
+<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/license-dark.svg"><img alt="License: Apache 2.0" src="docs/badges/license-light.svg"></picture></a>
+</p>
 
-Based on TypeScript 7.1.2, commit `715a8bf8d11b6ffac48be74167ea8caefa09e7a7`.
+TypeScript type checker built for Mac.
 
-## Status
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/speed-dark.svg">
+  <img alt="Seconds for a full type check. VS Code: tsc 6.41, tsrs 2.39, TSwift 1.55. Effect: tsc 2.55, tsrs 1.21, TSwift 0.53. Solid: tsc 1.53, tsrs 0.46, TSwift 0.34." src="docs/speed-light.svg">
+</picture>
 
-| Part | State |
-| --- | --- |
-| Scanner and parser | working |
-| Binder | working |
-| Module resolution and `tsconfig.json` | working, with project references |
-| Checker | working: 14,060 of the 14,115 cases of Microsoft's that are run match, 1,739 are skipped |
-| Completions for editors | working, with names that still need an import |
-| Errors and warnings for editors | working, while the text is edited |
-| Errors about declaration files, other help for editors | not started |
+## Built for Mac
 
-## Speed
+TSwift is written in native Swift and highly optimized for Mac.
 
-Faster than `tsc` everywhere, faster than `tsrs` on most projects, and about even with `tsrs --fast`. See [BENCHMARKS.md](BENCHMARKS.md) for 23 projects.
+- **Designed for Apple silicon:** uses every core, the fast ones first.
+- **Small and native:** 8 MB of pure Swift, with no dependencies.
+- **Light in the background:** indexes on the efficient cores and gives back unused memory.
+- **Ready for Mac apps:** completions, auto-imports and live errors, as a Swift package.
 
-## Use
+## Benchmarks
+
+TSwift is a port of Microsoft's TypeScript 7.1.2. Its results match in 99.6% of the 14,115 Microsoft test cases that we run.
+It's tuned with recordings of real projects, which saves 12 to 18% of the work. A second check with no changes takes less than 35 ms for all
+projects below.
+
+| Project | tsc | tsrs | tsrs `--fast` | TSwift | vs. tsc | vs. tsrs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Effect](https://github.com/Effect-TS/effect) | 2,551 | 1,211 | 737 | **533** | 4.8× | 2.3× |
+| [Solid](https://github.com/solidjs/solid) | 1,533 | 458 | 407 | **345** | 4.4× | 1.3× |
+| [T3 Code](https://github.com/pingdotgg/t3code) | 5,308 | 2,021 | 1,448 | **1,292** | 4.1× | 1.6× |
+| [VS Code](https://github.com/microsoft/vscode) | 6,411 | 2,392 | 1,581 | **1,555** | 4.1× | 1.5× |
+| [Next.js](https://github.com/vercel/next.js) | 955 | 399 | **227** | 238 | 4.0× | 1.7× |
+| [Vue](https://github.com/vuejs/core) | 459 | 183 | 160 | **127** | 3.6× | 1.4× |
+| [shadcn/ui](https://github.com/shadcn-ui/ui) | 1,437 | 609 | 455 | **436** | 3.3× | 1.4× |
+| [NestJS](https://github.com/nestjs/nest) | 483 | 207 | 161 | **151** | 3.2× | 1.4× |
+| [Playwright](https://github.com/microsoft/playwright) | 364 | 159 | 130 | **123** | 3.0× | 1.3× |
+| [Vite](https://github.com/vitejs/vite) | 162 | 71 | 65 | **55** | 2.9× | 1.3× |
+
+<sub>Milliseconds for a full type check on all cores. The fastest is bold.</sub><br>
+<sub>Apple M5, 32 GB. tsc 7.1.2, tsrs 7.1.0.</sub>
+
+[See all results](BENCHMARKS.md)
+
+## Get started
 
 ```bash
-swift build -c release
-.build/release/tswift            # lists the commands
-.build/release/tswift check <project> .reference/typescript/tsc/internal/bundled/libs
-.build/release/tswift problems <project> .reference/typescript/tsc/internal/bundled/libs   # what an editor shows, and how long it takes
+npm install @codeappsh/tswift
+npx tswift
 ```
 
-As a library: add this folder as a local package and `import TSwift`. It has to be a local one, because release
-builds turn off a runtime check with a compiler flag that Swift does not allow in packages with a version.
+Works like `tsc --noEmit`, with the same `tsconfig.json`.
 
-### In an editor
+<sub>Runs on Macs with Apple silicon and macOS 26 or later.</sub>
+
+## Fully native for Mac apps
+
+Add TSwift to your Mac app or code editor as a Swift package for completions, auto-imports and live errors. It runs without Node or a
+language server.
 
 ```swift
 import TSwift
-import TypeScriptLibrary  // TypeScript's own lib.*.d.ts files, so that `libraryDirectory` can be left out
+import TypeScriptLibrary
 
-let session = ProjectSession(path: folder)  // loads the project, so not on the main thread
-session?.setText(text, of: path)                                         // after each edit
-let list = session?.completions(in: path, at: offset)                    // offsets are in UTF-16 units
-let edits = session?.edits(for: item, in: path)                          // when an item is picked: the import it needs
-let problems = session?.problems(in: path)                               // the errors and warnings of one file
+let session = ProjectSession(path: folder)
+session?.setText(text, of: file)
+let suggestions = session?.completions(in: file, at: cursor)
+let problems = session?.problems(in: file)
 ```
 
-- Files that were never given with `setText` are read from disk. `close` goes back to that.
-- `list.word` is what an item replaces, unless it has a `replacement` of its own. It puts in `insertText`, or else its `label`.
-- The list has everything in the file that fits the place, whatever is typed of the word so far. The editor filters by the
-  word, with `filterText` or else `label`, and sorts by `sortText` and then by `label`.
-- Names that would have to be imported say where from in `importPath`. They only come once a letter is typed, and only those
-  that have the typed letters in that order. So ask with the first letter of a word, and again when the word gets shorter.
-- `edits` are places in the text from before the item is put in. Apply them from the last to the first, together with the item.
-- What packages export is read in the background after the project is loaded. Until then `list.isComplete` is false: ask again
-  a moment later. `waitForImports()` waits for it.
-- With `allowsNewNames`, something new can be typed just as well, so only Return and Tab should pick an item.
-- One session is one `tsconfig.json`. `ProjectSession.configuration(for:)` finds the one a file belongs to.
-- `problems` has the errors `check` finds, and warns about what is unused or deprecated. Unused parameters are left out.
-  An edit can change the problems of other files too, so ask again for each file that is on screen.
-- Xcode builds this package optimized in debug builds as well, because it is up to 30 times slower without.
+[See editor guide](docs/editor.md)
 
-## Layout
+## More
 
-- `Sources/TSwift/Core`: the memory region, text and small helpers.
-- `Sources/TSwift/Scanner`, `Parser`, `AST`, `SourceFile`: source text to syntax tree.
-- `Sources/TSwift/Symbols`, `Binder`: declarations, scopes and control flow.
-- `Sources/TSwift/Program`: options, finding files and modules, checking on several threads.
-- `Sources/TSwift/Checker`: the type checker. `Converted` started as a machine translation and is edited by hand.
-- `Sources/TSwift/LanguageService`: a project that stays loaded, and what can be typed at a place in it.
-- `Sources/TypeScriptLibrary`: Microsoft's `lib.*.d.ts` files, unchanged, with their license.
-- `Sources/TSwift/*/Generated`: written by `tswift-gen` from Microsoft's own tables. Do not edit.
+[Benchmarks](BENCHMARKS.md) · [Editor guide](docs/editor.md) · [Working on TSwift](docs/development.md)
 
-```bash
-.build/debug/tswift-gen .reference/typescript Sources/TSwift
-```
-
-The original source goes in `.reference/typescript`, which is not part of this repository.
-
-## License
-
-Apache 2.0. See `LICENSE` and `NOTICE`.
+Apache 2.0. Not affiliated with Microsoft. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

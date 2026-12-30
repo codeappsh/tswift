@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 356" width="840" height="356" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Seconds for a full type check with tsc, tsrs and TSwift</title>
+<text x="0" y="16" fill="#f0f6fc" font-size="16" font-weight="600">VS Code</text>
+<text x="0" y="42" fill="#747A8B" font-size="14">tsc</text><path d="M64 28h686.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-686.0z" fill="#747A8B"/><text x="764.0" y="42" fill="#747A8B" font-size="14">6.41</text>
+<text x="0" y="64" fill="#ABB3CD" font-size="14">tsrs</text><path d="M64 50h253.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-253.4z" fill="#ABB3CD"/><text x="331.4" y="64" fill="#ABB3CD" font-size="14">2.39</text>
+<text x="0" y="86" fill="#00DE75" font-size="14" font-weight="600">tswift</text><path d="M64 72h163.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-163.3z" fill="#00DE75"/><text x="241.3" y="86" fill="#00DE75" font-size="14" font-weight="600">1.55</text>
+<text x="0" y="130" fill="#f0f6fc" font-size="16" font-weight="600">Effect</text>
+<text x="0" y="156" fill="#747A8B" font-size="14">tsc</text><path d="M64 142h270.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-270.6z" fill="#747A8B"/><text x="348.6" y="156" fill="#747A8B" font-size="14">2.55</text>
+<text x="0" y="178" fill="#ABB3CD" font-size="14">tsrs</text><path d="M64 164h126.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-126.3z" fill="#ABB3CD"/><text x="204.3" y="178" fill="#ABB3CD" font-size="14">1.21</text>
+<text x="0" y="200" fill="#00DE75" font-size="14" font-weight="600">tswift</text><path d="M64 186h53.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-53.4z" fill="#00DE75"/><text x="131.4" y="200" fill="#00DE75" font-size="14" font-weight="600">0.53</text>
+<text x="0" y="244" fill="#f0f6fc" font-size="16" font-weight="600">Solid</text>
+<text x="0" y="270" fill="#747A8B" font-size="14">tsc</text><path d="M64 256h161.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-161.0z" fill="#747A8B"/><text x="239.0" y="270" fill="#747A8B" font-size="14">1.53</text>
+<text x="0" y="292" fill="#ABB3CD" font-size="14">tsrs</text><path d="M64 278h45.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-45.3z" fill="#ABB3CD"/><text x="123.3" y="292" fill="#ABB3CD" font-size="14">0.46</text>
+<text x="0" y="314" fill="#00DE75" font-size="14" font-weight="600">tswift</text><path d="M64 300h33.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-33.1z" fill="#00DE75"/><text x="111.1" y="314" fill="#00DE75" font-size="14" font-weight="600">0.34</text>
+<text x="0" y="348" fill="#9198a1" font-size="13">Seconds for a full type check, lower is better</text>
+</svg>
