@@ -9,7 +9,7 @@ npx {package}
 That checks the project in this folder. To add it to a project, so that `npx tswift` or a script can run it:
 
 ```bash
-npm i -D {package}
+npm i {package}
 ```
 
 It only checks types and writes no files. It ends with an error status if there are errors.
