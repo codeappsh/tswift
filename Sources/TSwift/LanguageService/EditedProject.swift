@@ -137,6 +137,27 @@ final class EditedProject {
         return checker.run { ProblemSearch(program: program, file: file, checker: checker).run() }
     }
 
+    /// The places are in bytes of the texts that the project has.
+    func definitions(in file: ProgramFile, at position: Int) -> DefinitionList? {
+        let checker = checker ?? makeChecker()
+        let found = checker.run {
+            file.source.bindIfNeeded(checker.scanCache)
+            return DefinitionSearch(program: program, checker: checker, navigator: navigator(for: file, checker), file: file, position: position).run()
+        }
+        guard var list = found else { return nil }
+        list.places = list.places.map { original(of: $0) ?? $0 }
+        return list
+    }
+
+    /// The text of a file, also of one that is not part of the project.
+    func text(of path: String) -> SourceText? { program.file(at: path)?.source.source ?? files.read(path) }
+
+    /// Declarations of a package that was built from code that is there too lead on to that code.
+    private func original(of definition: Definition) -> Definition? {
+        guard let source = file(definition.path)?.source, source.isDeclarationFile else { return nil }
+        return DeclarationMap(for: definition.path, source.source, files)?.original(of: definition, files)
+    }
+
     private func makeChecker() -> Checker {
         let checker = Checker(program)
         checker.modulesUsedByOthers = []

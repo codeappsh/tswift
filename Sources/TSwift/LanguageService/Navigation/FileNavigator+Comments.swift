@@ -11,6 +11,24 @@ extension FileNavigator {
         return .none
     }
 
+    /// The name or string at `pos` in a JSDoc comment, also in `@link` and `@param`. Nothing for plain text.
+    func wordInComment(at pos: Int) -> Node {
+        for info in file.jsDocInfos {
+            for comment in info.comments where comment.pos <= pos && pos < comment.end { return word(in: comment, at: pos) }
+        }
+        return .none
+    }
+
+    private func word(in node: Node, at pos: Int) -> Node {
+        if node.isToken { return node }
+        var found = Node.none
+        node.forEachChild { child in
+            if start(of: child) <= pos, pos <= child.end { found = word(in: child, at: pos) }
+            return found.exists
+        }
+        return found
+    }
+
     private func code(in node: Node, at pos: Int) -> Node {
         switch node.kind {
         case .jsDocTypeExpression: return isInBraces(node, pos) ? node : .none

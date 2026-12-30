@@ -15,6 +15,8 @@ usage: tswift check <project> <libraries> [threads]   check a project, given the
        tswift files <project> <libraries>       list the files of a project
        tswift complete <project> <libraries>    say what can be typed at the places in the input: a path, a tab and an
                                                 offset, and then maybe a tab and text to put there first
+       tswift define <project> <libraries>      say where the names at the places in the input are defined: a path, a tab and
+                                                an offset
        tswift problems <project> <libraries>    list the errors as an editor gets them, file by file, with how long each took
        tswift scan <file>                       print the tokens
        tswift tree <file>                       print the syntax tree
@@ -66,6 +68,15 @@ case ("check", 3), ("check", 4):
 case ("files", 3): ProjectTool(path: arguments[1], threads: 0, libraryDirectory: arguments[2]).files().forEach { print($0) }
 case ("complete", 3):
     guard let tool = CompletionTool(path: arguments[1], libraryDirectory: arguments[2]) else {
+        print("cannot read the configuration of \(arguments[1])")
+        exit(2)
+    }
+    while let line = readLine(from: stdin) {
+        print(tool.answer(line), terminator: "")
+        fflush(stdout)
+    }
+case ("define", 3):
+    guard let tool = DefinitionTool(path: arguments[1], libraryDirectory: arguments[2]) else {
         print("cannot read the configuration of \(arguments[1])")
         exit(2)
     }

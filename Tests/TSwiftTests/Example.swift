@@ -6,6 +6,8 @@ import Testing
 final class Example {
     let folder = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: UUID().uuidString).path
     private var session: ProjectSession?
+    /// What was typed, by path.
+    private var texts: [String: String] = [:]
 
     init(_ files: [String: String], options: [String: String] = [:]) throws {
         let extra = options.map { ",\"\($0)\":\($1)" }.joined()
@@ -32,8 +34,28 @@ final class Example {
     }
 
     func problems(_ text: String, in path: String) -> [Problem]? {
+        texts["\(folder)/\(path)"] = text
         session?.setText(text, of: "\(folder)/\(path)")
         return session?.problems(in: "\(folder)/\(path)")
+    }
+
+    func definitionList(_ text: String, in path: String = "main.ts") throws -> DefinitionList? {
+        let parts = text.split(separator: "‸", maxSplits: 1, omittingEmptySubsequences: false)
+        let session = try #require(session)
+        texts["\(folder)/\(path)"] = parts.joined()
+        session.setText(parts.joined(), of: "\(folder)/\(path)")
+        return session.definitions(in: "\(folder)/\(path)", at: parts[0].utf16.count)
+    }
+
+    /// Where the name at the cursor is defined: the file, the line, and what is there.
+    func definitions(_ text: String, in path: String = "main.ts") throws -> [String] {
+        try definitionList(text, in: path)?.places.map { place in
+            let units = Array(try texts[place.path]?.utf16 ?? String(contentsOfFile: place.path, encoding: .utf8).utf16)
+            let line = units[..<place.range.lowerBound].count { $0 == 10 } + 1
+            // Files of packages have the path that the temporary folder really has.
+            let name = place.path.dropFirst((place.path.hasPrefix("/private") ? 8 : 0) + folder.count + 1)
+            return "\(name):\(line) \(String(decoding: units[place.range], as: UTF16.self))"
+        } ?? []
     }
 
     /// The same once it is known what can be imported, which is found out in the background.

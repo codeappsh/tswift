@@ -64,6 +64,22 @@ public final class ProjectSession: @unchecked Sendable {
         }
     }
 
+    /// Where the name at a place in a file is defined. Nothing if there is no name, or if it isn't defined anywhere.
+    public func definitions(in path: String, at offset: Int) -> DefinitionList? {
+        withProject { project in
+            guard let file = project.file(path) else { return nil }
+            let offsets = TextOffsets(file.source.source)
+            guard var list = project.definitions(in: file, at: offsets.byte(at: offset)) else { return nil }
+            list.word = offsets.utf16(list.word.lowerBound)..<offsets.utf16(list.word.upperBound)
+            for index in list.places.indices {
+                guard let text = project.text(of: list.places[index].path) else { continue }
+                let (offsets, range) = (TextOffsets(text), list.places[index].range)
+                list.places[index].range = offsets.utf16(range.lowerBound)..<offsets.utf16(range.upperBound)
+            }
+            return list
+        }
+    }
+
     /// Waits until it is known what all files and packages export. Lists made before that lack some names.
     public func waitForImports() { withProject { $0.waitForImports() } }
 
