@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "TypeScript type checker built for Mac",
   "keywords": ["typescript", "typecheck", "tsc", "swift", "macos"],
+  "author": "codeapp.sh",
   "license": "Apache-2.0",
   "homepage": "https://github.com/codeappsh/tswift",
   "repository": {
@@ -18,7 +19,7 @@
     "node": ">=16.20.0"
   },
   "optionalDependencies": {
-    "@codeappsh/tswift-darwin-arm64": "0.0.0"
+    "@codeappsh/tswift-darwin-arm64": "0.1.0"
   },
   "publishConfig": {
     "access": "public"
