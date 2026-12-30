@@ -3,3 +3,8 @@
 .swiftpm/
 *.xcodeproj
 .DS_Store
+# What npm/build.mjs puts into the npm packages
+npm/*/LICENSE
+npm/*/NOTICE
+npm/tswift-darwin-arm64/lib/
+npm/tswift-darwin-arm64/tswift

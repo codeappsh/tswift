@@ -1,7 +1,6 @@
 {
   "name": "@codeappsh/tswift",
   "version": "0.1.1",
-  "private": true,
   "description": "TypeScript type checker built for Mac",
   "keywords": ["typescript", "typecheck", "tsc", "swift", "macos"],
   "author": "codeapp.sh",
@@ -20,7 +19,10 @@
     "node": ">=16.20.0"
   },
   "optionalDependencies": {
-    "@codeappsh/tswift-darwin-arm64": "0.0.0"
+    "@codeappsh/tswift-darwin-arm64": "0.1.1"
+  },
+  "scripts": {
+    "prepublishOnly": "node ../build.mjs"
   },
   "publishConfig": {
     "access": "public"

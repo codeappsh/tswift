@@ -1,43 +1,44 @@
-// Usage: node npm/build.mjs [--binary <path>]
+// Usage: node npm/build.mjs
 //
-// Builds tswift and packs the two npm packages next to this file into .build/npm. Publishes nothing.
-// The version is the one in tswift/package.json. Where the files here say 0.0.0, it is filled in.
-// The folders here are private, so that they cannot be published by mistake. Publish the ones in .build/npm, the Mac program first:
-//   bun publish --cwd .build/npm/tswift-darwin-arm64
-//   bun publish --cwd .build/npm/tswift
-// With --binary, packs a program that is built already.
+// Builds tswift and puts it into the two npm packages next to this file. `npm publish` and `bun publish` run it first, in
+// either folder, so what they upload is always up to date. Publish tswift-darwin-arm64 before tswift, which needs it.
+// The version is the one in tswift/package.json. It is copied to the other places that have it.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
-const out = path.join(root, ".build/npm");
-const [flag, binary] = process.argv.slice(2);
-if (flag && (flag !== "--binary" || !binary)) {
-  console.error("usage: node npm/build.mjs [--binary <path>]");
-  process.exit(1);
+const command = path.join(root, "npm/tswift");
+const mac = path.join(root, "npm/tswift-darwin-arm64");
+// Package.swift takes a build without SHLVL for one of Xcode's, which only runs on newer systems.
+const env = { SHLVL: "1", ...process.env };
+// What the tools say goes to stderr, as stdout can be the output of `npm publish --json`.
+const run = (program, ...args) => execFileSync(program, args, { cwd: root, env, stdio: ["ignore", 2, 2] });
+
+const { version } = JSON.parse(fs.readFileSync(path.join(command, "package.json"), "utf8"));
+function setVersion(folder, line) {
+  const file = path.join(folder, "package.json");
+  const text = fs.readFileSync(file, "utf8");
+  if (!line.test(text)) throw new Error(`${file} has no version to set`);
+  const updated = text.replace(line, `$1"${version}"`);
+  if (updated !== text) fs.writeFileSync(file, updated);
 }
-const run = (program, ...args) => execFileSync(program, args, { cwd: root, stdio: ["ignore", "inherit", "inherit"] });
-const { version } = JSON.parse(fs.readFileSync(path.join(root, "npm/tswift/package.json"), "utf8"));
+setVersion(mac, /^(  "version": )".*"/m);
+setVersion(command, /^(    "@codeappsh\/tswift-darwin-arm64": )".*"/m);
 
-if (!binary) run("swift", "build", "-c", "release", "--product", "tswift");
-fs.rmSync(out, { recursive: true, force: true });
-
-for (const name of ["tswift-darwin-arm64", "tswift"]) {
-  const folder = path.join(out, name);
-  fs.cpSync(path.join(root, "npm", name), folder, { recursive: true });
-  for (const file of ["LICENSE", "NOTICE"]) fs.copyFileSync(path.join(root, file), path.join(folder, file));
-  const manifest = path.join(folder, "package.json");
-  fs.writeFileSync(manifest, fs.readFileSync(manifest, "utf8").replaceAll('"0.0.0"', `"${version}"`).replace('  "private": true,\n', ""));
-}
-
-const mac = path.join(out, "tswift-darwin-arm64");
+run("swift", "build", "-c", "release", "--product", "tswift");
 const program = path.join(mac, "tswift");
-fs.copyFileSync(path.resolve(binary ?? path.join(root, ".build/release/tswift")), program);
+// A new file, as macOS remembers the signature of the old one.
+fs.rmSync(program, { force: true });
+fs.copyFileSync(path.join(root, ".build/release/tswift"), program);
 fs.chmodSync(program, 0o755);
 run("strip", program);
 // Apple silicon only runs signed programs, and strip changes what was signed.
 run("codesign", "--force", "--sign", "-", program);
-fs.cpSync(path.join(root, "Sources/TypeScriptLibrary/Declarations"), path.join(mac, "lib"), { recursive: true });
 
-for (const folder of [mac, path.join(out, "tswift")]) run("npm", "pack", folder, "--pack-destination", out);
+fs.rmSync(path.join(mac, "lib"), { recursive: true, force: true });
+fs.cpSync(path.join(root, "Sources/TypeScriptLibrary/Declarations"), path.join(mac, "lib"), { recursive: true });
+for (const folder of [mac, command]) {
+  for (const file of ["LICENSE", "NOTICE"]) fs.copyFileSync(path.join(root, file), path.join(folder, file));
+}
+console.error(`tswift ${version} is built, in npm/`);
