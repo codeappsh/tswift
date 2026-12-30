@@ -6,6 +6,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+/** The npm organization or user that both packages belong to. npm turns down plain `tswift`, as it is too close to other names. */
+const scope = "@codeappsh";
+
 const root = path.resolve(import.meta.dirname, "..");
 const [version, flag, given] = process.argv.slice(2);
 if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version ?? "") || (flag && (flag !== "--binary" || !given))) {
@@ -18,11 +21,13 @@ if (!given) run("swift", "build", "-c", "release", "--product", "tswift");
 const out = path.join(root, ".build/npm");
 fs.rmSync(out, { recursive: true, force: true });
 const shared = {
+  // Packages with a scope are private unless they say otherwise.
+  publishConfig: { access: "public" },
   version, license: "Apache-2.0", homepage: "https://github.com/codeappsh/tswift",
   repository: { type: "git", url: "git+https://github.com/codeappsh/tswift.git" },
 };
 function pack(name, manifest, fill) {
-  const folder = path.join(out, name);
+  const folder = path.join(out, name.split("/").pop());
   fs.mkdirSync(folder, { recursive: true });
   for (const file of ["LICENSE", "NOTICE"]) fs.copyFileSync(path.join(root, file), path.join(folder, file));
   fill(folder);
@@ -30,7 +35,8 @@ function pack(name, manifest, fill) {
   run("npm", "pack", folder, "--pack-destination", out);
 }
 
-const native = "tswift-darwin-arm64";
+const name = `${scope}/tswift`;
+const native = `${scope}/tswift-darwin-arm64`;
 pack(native, {
   description: "The Mac program of tswift, for Apple silicon", os: ["darwin"], cpu: ["arm64"],
   preferUnplugged: true, files: ["tswift", "lib", "NOTICE"],
@@ -42,14 +48,15 @@ pack(native, {
   // Apple silicon only runs signed programs, and strip changes what was signed.
   run("codesign", "--force", "--sign", "-", program);
   fs.cpSync(path.join(root, "Sources/TypeScriptLibrary/Declarations"), path.join(folder, "lib"), { recursive: true });
-  fs.writeFileSync(path.join(folder, "README.md"), "The Mac program of [tswift](https://www.npmjs.com/package/tswift). Install that one.\n");
+  fs.writeFileSync(path.join(folder, "README.md"), `The Mac program of [tswift](https://www.npmjs.com/package/${name}). Install that one.\n`);
 });
-pack("tswift", {
+pack(name, {
   description: "A fast TypeScript type checker for Apple silicon Macs", keywords: ["typescript", "typecheck", "tsc", "swift", "macos"],
   bin: { tswift: "bin/tswift.js" }, files: ["bin", "NOTICE"], engines: { node: ">=16.20.0" },
   optionalDependencies: { [native]: version },
 }, folder => {
   fs.cpSync(path.join(root, "npm/bin"), path.join(folder, "bin"), { recursive: true });
   fs.chmodSync(path.join(folder, "bin/tswift.js"), 0o755);
-  fs.copyFileSync(path.join(root, "npm/README.md"), path.join(folder, "README.md"));
+  const readme = fs.readFileSync(path.join(root, "npm/README.md"), "utf8").replaceAll("{package}", name);
+  fs.writeFileSync(path.join(folder, "README.md"), readme);
 });

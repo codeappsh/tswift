@@ -5,6 +5,7 @@ const os = require("os");
 const path = require("path");
 const { createRequire } = require("module");
 const { spawnSync } = require("child_process");
+const { version: ownVersion, optionalDependencies } = require("../package.json");
 
 const usage = `usage: tswift [<project>] [--threads <count>] [--no-cache]
        tswift -p <project>
@@ -25,7 +26,7 @@ if (words[0] === "check") words.shift();
 while (words.length) {
   const word = words.shift();
   if (word === "-h" || word === "--help") { console.log(usage); process.exit(0); }
-  if (word === "-v" || word === "--version") { console.log(require("../package.json").version); process.exit(0); }
+  if (word === "-v" || word === "--version") { console.log(ownVersion); process.exit(0); }
   if (word === "--noEmit") continue;
   if (word === "--no-cache") { usesCache = false; continue; }
   if (word === "--threads") {
@@ -58,11 +59,12 @@ function obstacle() {
 
 const reason = obstacle();
 if (!reason) {
+  const [native] = Object.keys(optionalDependencies);
   let folder;
   try {
-    folder = path.dirname(require.resolve("tswift-darwin-arm64/package.json"));
+    folder = path.dirname(require.resolve(`${native}/package.json`));
   } catch {
-    fail("the package tswift-darwin-arm64 is missing. Install again, with optional dependencies.");
+    fail(`the package ${native} is missing. Install again, with optional dependencies.`);
   }
   run(path.join(folder, "tswift"), [
     "check", project, path.join(folder, "lib"), ...(threads ? [threads] : []), ...(usesCache ? [] : ["--no-cache"]),
