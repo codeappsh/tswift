@@ -1,6 +1,7 @@
 {
   "name": "@codeappsh/tswift-darwin-arm64",
   "version": "0.0.0",
+  "private": true,
   "description": "The Mac program of @codeappsh/tswift",
   "author": "codeapp.sh",
   "license": "Apache-2.0",

@@ -2,6 +2,9 @@
 //
 // Builds tswift and packs the two npm packages next to this file into .build/npm. Publishes nothing.
 // The version is the one in tswift/package.json. Where the files here say 0.0.0, it is filled in.
+// The folders here are private, so that they cannot be published by mistake. Publish the ones in .build/npm, the Mac program first:
+//   bun publish --cwd .build/npm/tswift-darwin-arm64
+//   bun publish --cwd .build/npm/tswift
 // With --binary, packs a program that is built already.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -25,7 +28,7 @@ for (const name of ["tswift-darwin-arm64", "tswift"]) {
   fs.cpSync(path.join(root, "npm", name), folder, { recursive: true });
   for (const file of ["LICENSE", "NOTICE"]) fs.copyFileSync(path.join(root, file), path.join(folder, file));
   const manifest = path.join(folder, "package.json");
-  fs.writeFileSync(manifest, fs.readFileSync(manifest, "utf8").replaceAll('"0.0.0"', `"${version}"`));
+  fs.writeFileSync(manifest, fs.readFileSync(manifest, "utf8").replaceAll('"0.0.0"', `"${version}"`).replace('  "private": true,\n', ""));
 }
 
 const mac = path.join(out, "tswift-darwin-arm64");
