@@ -5,7 +5,7 @@ TypeScript type checker built for Mac.
 ## Get started
 
 ```bash
-npm install {package}
+npm install @codeappsh/tswift
 npx tswift
 ```
 
