@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-"use strict";
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
-const { createRequire } = require("module");
-const { spawnSync } = require("child_process");
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
 const { version: ownVersion, optionalDependencies } = require("../package.json");
 
 const usage = `usage: tswift [<project>] [--threads <count>] [--no-cache]

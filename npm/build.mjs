@@ -52,11 +52,11 @@ pack(native, {
 });
 pack(name, {
   description: "A fast TypeScript type checker for Apple silicon Macs", keywords: ["typescript", "typecheck", "tsc", "swift", "macos"],
-  bin: { tswift: "bin/tswift.js" }, files: ["bin", "NOTICE"], engines: { node: ">=16.20.0" },
+  bin: { tswift: "bin/tswift.mjs" }, files: ["bin", "NOTICE"], engines: { node: ">=16.20.0" },
   optionalDependencies: { [native]: version },
 }, folder => {
   fs.cpSync(path.join(root, "npm/bin"), path.join(folder, "bin"), { recursive: true });
-  fs.chmodSync(path.join(folder, "bin/tswift.js"), 0o755);
+  fs.chmodSync(path.join(folder, "bin/tswift.mjs"), 0o755);
   const readme = fs.readFileSync(path.join(root, "npm/README.md"), "utf8").replaceAll("{package}", name);
   fs.writeFileSync(path.join(folder, "README.md"), readme);
 });
