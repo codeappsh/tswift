@@ -77,7 +77,7 @@ let manifest;
 try {
   manifest = createRequire(path.join(start.endsWith(".json") ? path.dirname(start) : start, "_.js")).resolve("typescript/package.json");
 } catch {
-  fail(`NOT CHECKED: ${reason}, and the project has no typescript package to use instead.`);
+  fail(`NOT CHECKED: ${reason}, and the project has no typescript package to use instead. Add it with: npm i -D typescript`);
 }
 const { version, bin } = JSON.parse(fs.readFileSync(manifest, "utf8"));
 console.error(`tswift: NOT USED, because ${reason}. Checking with the project's tsc ${version} instead.`);
