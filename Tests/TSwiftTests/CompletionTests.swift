@@ -95,6 +95,49 @@ import TypeScriptLibrary
     }
 }
 
+/// Without any `tsconfig.json`.
+struct LooseFileTests {
+    private let folder = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: UUID().uuidString)
+
+    private func session(_ files: [String: String]) throws -> ProjectSession {
+        for (path, text) in files {
+            let url = folder.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        return ProjectSession(looseFilesIn: folder.path)
+    }
+
+    private func labels(_ text: String, in path: String, _ session: ProjectSession) -> [String] {
+        let path = folder.appending(path: path).path
+        session.setText(text, of: path)
+        session.waitForImports()
+        return session.completions(in: path, at: text.utf16.count)?.items.map(\.label) ?? []
+    }
+
+    @Test(arguments: ["main.js", "main.jsx", "main.mjs", "main.cjs", "main.ts", "main.tsx"]) func knowNamesAndImports(path: String) throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = try session(["other.js": "export const answer = { deep: 1 }", "unrelated.js": "export const unrelated = 1"])
+        #expect(labels("[1].filte", in: path, session).contains("filter"))
+        #expect(labels("import { answer } from './other.js'\nanswer.", in: path, session).contains("deep"))
+        #expect(!labels("export const a = 1\nunrel", in: path, session).contains("unrelated"))
+    }
+
+    @Test func knowPackages() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = try session([
+            "package.json": #"{"dependencies":{"tool":"1"}}"#,
+            "node_modules/tool/package.json": #"{"name":"tool","version":"1.0.0","types":"index.d.ts"}"#,
+            "node_modules/tool/index.d.ts": "export declare const hammer: { hit(): void }",
+            "node_modules/@types/place/package.json": #"{"name":"@types/place","version":"1.0.0","types":"index.d.ts"}"#,
+            "node_modules/@types/place/index.d.ts": "declare const everywhere: number",
+        ])
+        #expect(labels("import { hammer } from 'tool'\nhammer.", in: "main.js", session).contains("hit"))
+        #expect(labels("export const a = 1\neveryw", in: "main.js", session).contains("everywhere"))
+        #expect(labels("export const a = 1\nhamm", in: "src/main.js", session).contains("hammer"))
+    }
+}
+
 @Test func libraryComesWithThePackage() throws {
     let folder = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

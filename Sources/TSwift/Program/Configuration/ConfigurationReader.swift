@@ -31,7 +31,11 @@ struct ConfigurationReader {
 
     /// Nothing if the file cannot be read.
     static func read(_ path: String, _ fileSystem: any FileSystem, threads: Int = WorkerThreads.coreCount) -> Configuration? {
-        guard let text = fileSystem.read(path) else { return nil }
+        fileSystem.read(path).map { read($0, at: path, fileSystem, threads: threads) }
+    }
+
+    /// The same for a text that doesn't have to be on disk.
+    static func read(_ text: SourceText, at path: String, _ fileSystem: any FileSystem, threads: Int = WorkerThreads.coreCount) -> Configuration {
         var reader = ConfigurationReader(fileSystem: fileSystem, root: ConfigurationFile(text, at: path), threads: threads)
         return reader.read()
     }

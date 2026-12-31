@@ -22,9 +22,13 @@ final class EditedProject {
 
     private let catalog: ExportCatalog
 
-    init?(_ configurationPath: String, libraryDirectory: String) {
+    convenience init?(_ configurationPath: String, libraryDirectory: String) {
+        guard let configuration = ConfigurationReader.read(configurationPath, DiskFileSystem()) else { return nil }
+        self.init(configuration, libraryDirectory: libraryDirectory)
+    }
+
+    init(_ configuration: Configuration, libraryDirectory: String) {
         files = EditedFiles(DiskFileSystem())
-        guard let configuration = ConfigurationReader.read(configurationPath, files) else { return nil }
         var options = configuration.options
         options.noEmit = .true
         roots = configuration.fileNames

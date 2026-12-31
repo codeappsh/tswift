@@ -29,6 +29,8 @@ let found = session?.definitions(in: path, at: offset)                   // wher
   file, as for the path in an import. There are several places for what is declared in parts. Packages with a `.d.ts.map` lead to their
   source if it is there. Nothing is worked out until you ask, so checking stays as fast.
 - One session is one `tsconfig.json`. `ProjectSession.configuration(for:)` finds the one a file belongs to.
+- Files without one can still get suggestions, from `ProjectSession(looseFilesIn: folder)`. It only has the files you give it with
+  `setText` and what they import, so it stays small in large folders. Give it the folder of their `package.json`.
 - `problems` has the errors `check` finds, and warns about what is unused or deprecated. Unused parameters are left out.
   An edit can change the problems of other files too, so ask again for each file that is on screen.
 - Xcode builds this package optimized in debug builds as well, because it is up to 30 times slower without.

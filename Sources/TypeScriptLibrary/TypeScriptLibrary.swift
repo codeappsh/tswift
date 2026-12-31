@@ -14,4 +14,9 @@ extension ProjectSession {
     public convenience init?(path: String) {
         self.init(path: path, libraryDirectory: TypeScriptLibrary.directory)
     }
+
+    /// The same for files that no configuration covers.
+    public convenience init(looseFilesIn folder: String) {
+        self.init(looseFilesIn: folder, libraryDirectory: TypeScriptLibrary.directory)
+    }
 }

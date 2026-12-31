@@ -18,6 +18,13 @@ public final class ProjectSession: @unchecked Sendable {
         self.project = project
     }
 
+    /// For files that no configuration covers. It has only those given with `setText` and what they import, and never looks for
+    /// others. `folder` is where their `package.json` is, if they have one: the types of its `@types` packages are known.
+    public init(looseFilesIn folder: String, libraryDirectory: String) {
+        WorkerThreads.priority = QOS_CLASS_USER_INITIATED
+        project = EditedProject(.forLooseFiles(in: folder), libraryDirectory: libraryDirectory)
+    }
+
     /// Takes over the text of a file from an editor. Files that were not part of the project become so.
     public func setText(_ text: String, of path: String) {
         withProject { $0.setText(SourceText(text), of: path) }
