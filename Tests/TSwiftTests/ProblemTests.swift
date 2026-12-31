@@ -82,5 +82,7 @@ import Testing
         #expect(name("tool.ts") == "tsconfig.node.json")
         #expect(name("elsewhere.ts") == "tsconfig.json")
         #expect(name("plain/a.js") == "plain/jsconfig.json")
+        // These leave out JavaScript.
+        #expect(name("src/main.js") == nil)
     }
 }

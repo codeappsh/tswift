@@ -136,6 +136,14 @@ final class EditedProject {
         }
     }
 
+    func call(in file: ProgramFile, at position: Int) -> String? {
+        let checker = checker ?? makeChecker()
+        return checker.run {
+            file.source.bindIfNeeded(checker.scanCache)
+            return CallSearch(checker: checker, navigator: navigator(for: file, checker), position: position).run()
+        }
+    }
+
     func problems(in file: ProgramFile) -> [Problem] {
         let checker = checker ?? makeChecker()
         return checker.run { ProblemSearch(program: program, file: file, checker: checker).run() }

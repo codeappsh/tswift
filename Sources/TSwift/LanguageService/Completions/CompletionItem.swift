@@ -26,6 +26,11 @@ public struct CompletionItem: Sendable {
     public var replacement: Range<Int>?
     /// Where the name is imported from, if it is not in the file yet.
     public var importPath: String?
+    /// What sets the item apart from others that are called the same.
+    public var detail: String?
+    /// Code with places to fill in, to put into the file instead. It is written as in the language server protocol, with
+    /// `${1:name}` for a place, `$0` for where the cursor goes last, and tabs for levels of indentation.
+    public var snippet: String?
     /// Whether picking the item takes more changes than putting it in: see `ProjectSession.edits(for:in:)`.
     public var needsEdits: Bool { fix != nil }
     var fix: ImportFix?

@@ -57,6 +57,16 @@ public final class ProjectSession: @unchecked Sendable {
         }
     }
 
+    /// What to put behind a name to call it, when the name ends at a place in a file: parentheses, with functions for the
+    /// parameters that take one. It is a snippet, as in `CompletionItem.snippet`. Nothing if the name isn't a function, is called
+    /// already, or is only passed along. To find out about an item, first give the session the text with the item in it.
+    public func call(in path: String, at offset: Int) -> String? {
+        withProject { project in
+            guard let file = project.file(path) else { return nil }
+            return project.call(in: file, at: TextOffsets(file.source.source).byte(at: offset))
+        }
+    }
+
     /// What is wrong in a file, in the order of its text. Nothing if the project does not have the file.
     public func problems(in path: String) -> [Problem]? {
         withProject { project in

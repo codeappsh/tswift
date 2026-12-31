@@ -33,6 +33,14 @@ final class Example {
         return session.completions(in: "\(folder)/\(path)", at: parts[0].utf16.count)
     }
 
+    /// What is put behind the name at the cursor to call it.
+    func call(_ text: String, in path: String = "main.ts") throws -> String? {
+        let parts = text.split(separator: "‸", maxSplits: 1, omittingEmptySubsequences: false)
+        let session = try #require(session)
+        session.setText(parts.joined(), of: "\(folder)/\(path)")
+        return session.call(in: "\(folder)/\(path)", at: parts[0].utf16.count)
+    }
+
     func problems(_ text: String, in path: String) -> [Problem]? {
         texts["\(folder)/\(path)"] = text
         session?.setText(text, of: "\(folder)/\(path)")

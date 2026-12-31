@@ -11,6 +11,7 @@ extension CompletionSearch {
             names.insert(item.name)
             items.append(item.item)
         }
+        items += statementForms
         if canHaveAssertion, !names.contains(Text("assert")) { items.append(CompletionItem(label: "assert", kind: .keyword, rank: .global)) }
         for literal in literals {
             items.append(item(for: literal))
