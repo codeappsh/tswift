@@ -41,6 +41,27 @@ import Testing
         #expect(try places("import './gon‸e'", example) == [])
     }
 
+    /// With and without a `declare module "*.vue"`, which says nothing about any one of them.
+    @Test(arguments: [[:], ["shims.d.ts": "declare module '*.vue' { const component: { name: string }; export default component }"]])
+    func namesOfFilesThatAreNotChecked(shims: [String: String]) throws {
+        let files = [
+            "ui/Card.vue": "<script></script>", "ui/index.ts": "export { default as Card } from './Card.vue'\nexport * from './size'",
+            "ui/size.ts": "export const size = 1",
+        ]
+        let example = try Example(files.merging(shims) { own, _ in own }, options: ["paths": #"{"~/*":["./*"]}"#])
+        #expect(try places("import Ca‸rd from './ui/Card.vue'", example) == ["ui/Card.vue:1 "])
+        #expect(try places("import Card from './ui/Card.vue'\nCa‸rd", example) == ["ui/Card.vue:1 "])
+        #expect(try places("import Card from './ui/Card.vue'\nexport default { components: { Ca‸rd } }", example) == ["ui/Card.vue:1 "])
+        #expect(try places("import Card from '~/ui/Card.vue'\nCa‸rd", example) == ["ui/Card.vue:1 "])
+        #expect(try places("import Card from '~/ui/Ca‸rd.vue'", example) == ["ui/Card.vue:1 "])
+        #expect(try places("import { Card } from './ui'\nCa‸rd", example) == ["ui/Card.vue:1 "])
+        #expect(try places("import Card from './ui/Card.vue'\nexport const a = <Ca‸rd />", in: "main.tsx", example) == ["ui/Card.vue:1 "])
+        #expect(try places("import { size } from './ui'\nsi‸ze", example) == ["ui/size.ts:1 size"])
+        #expect(try !places("import Gone from './ui/Gone.vue'\nGo‸ne", example).contains { $0.contains(".vue") })
+        try Data("<p/>".utf8).write(to: URL(filePath: "\(example.folder)/ui/Gone.vue"))
+        #expect(try places("import Gone from './ui/Gone.vue'\nGo‸ne", example) == ["ui/Gone.vue:1 "])
+    }
+
     @Test func packages() throws {
         let example = try Example([
             "node_modules/box/package.json": #"{"name":"box","types":"box.d.ts"}"#, "node_modules/box/box.d.ts": "export declare class Box { open(): void }",

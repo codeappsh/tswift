@@ -23,6 +23,7 @@ struct DefinitionSearch {
 
     private func places(for node: Node) -> [Definition] {
         if isModuleName(node), let path = path(ofModule: node) { return [Definition(path: path, range: 0..<0)] }
+        if let path = path(ofFileImportedAs: node) { return [Definition(path: path, range: 0..<0)] }
         var places: [Definition] = []
         for declaration in declarations(for: node) {
             guard let place = place(of: declaration), !places.contains(place) else { continue }
