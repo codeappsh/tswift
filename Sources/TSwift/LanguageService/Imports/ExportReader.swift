@@ -5,6 +5,7 @@ struct ExportReader {
     let checker: Checker
     /// The package that the file is read for. Empty for the project's own files.
     let package: String
+    private let strings: SharedStrings
     private let file: SourceFileNode
     private let path: String
     private var exports: [ModuleExport] = []
@@ -16,15 +17,16 @@ struct ExportReader {
         var isUnresolved = false
     }
 
-    static func exports(of file: ProgramFile, _ program: Program, _ checker: Checker, package: String = "") -> [ModuleExport] {
+    static func exports(of file: ProgramFile, _ program: Program, _ checker: Checker, package: String = "",
+                        strings: SharedStrings = SharedStrings()) -> [ModuleExport] {
         file.source.bindIfNeeded(checker.scanCache)
-        var reader = ExportReader(file, program, checker, package)
+        var reader = ExportReader(file, program, checker, package, strings)
         reader.read()
         return reader.exports
     }
 
-    private init(_ file: ProgramFile, _ program: Program, _ checker: Checker, _ package: String) {
-        (self.program, self.checker, self.package) = (program, checker, package)
+    private init(_ file: ProgramFile, _ program: Program, _ checker: Checker, _ package: String, _ strings: SharedStrings) {
+        (self.program, self.checker, self.package, self.strings) = (program, checker, package, strings)
         (self.file, path) = (file.source.node.asSourceFile, file.path)
     }
 
@@ -61,13 +63,13 @@ struct ExportReader {
     }
 
     /// The module that a symbol stands for.
-    static func module(of symbol: Symbol) -> ModuleExport.Module? {
+    static func module(of symbol: Symbol, _ strings: SharedStrings = SharedStrings()) -> ModuleExport.Module? {
         guard symbol.exists, symbol.isExternalModule else { return nil }
         let declaration = getNonAugmentationDeclaration(symbol)
         if declaration.isNone { return nil }
-        if declaration.kind == .sourceFile { return ModuleExport.Module(name: declaration.asSourceFile.fileName.string) }
+        if declaration.kind == .sourceFile { return ModuleExport.Module(name: strings[declaration.asSourceFile.fileName]) }
         guard isModuleWithStringLiteralName(declaration) else { return nil }
-        return ModuleExport.Module(name: declaration.name.text.string, isAmbient: true)
+        return ModuleExport.Module(name: strings[declaration.name.text], isAmbient: true)
     }
 
     // MARK: Exports
@@ -97,8 +99,8 @@ struct ExportReader {
     private mutating func readStars(_ symbol: Symbol, _ place: Place) {
         let own = symbol.parent.exports
         for (_, symbol) in checker.getExportsOfModule(symbol.parent) where own.lookup(symbol.name).0 != symbol {
-            let module = Self.module(of: checker.getMergedSymbol(symbol.parent))
-            add(symbol, .star, place, target: module.map { ModuleExport.ID(module: $0, name: symbolName(symbol).string) })
+            let module = Self.module(of: checker.getMergedSymbol(symbol.parent), strings)
+            add(symbol, .star, place, target: module.map { ModuleExport.ID(module: $0, name: strings[symbolName(symbol)]) })
         }
     }
 
@@ -139,13 +141,14 @@ struct ExportReader {
         let declaration = (named.declarationList.isEmpty ? symbol : named).declarationList[0]
         var id: ModuleExport.ID?
         if target.exists {
-            let module = Self.module(of: checker.getMergedSymbol(target.parent)) ?? ModuleExport.Module(name: declaration.sourceFile.fileName.string)
-            id = ModuleExport.ID(module: module, name: symbolName(target).string)
+            let module = Self.module(of: checker.getMergedSymbol(target.parent), strings)
+                ?? ModuleExport.Module(name: strings[declaration.sourceFile.fileName])
+            id = ModuleExport.ID(module: module, name: strings[symbolName(target)])
         }
         if isAlias, target.isNone, !package.isEmpty, isFromMissingModule(symbol) { return target }
         guard let name = name(of: symbol, target, id, place) else { return target }
         exports.append(ModuleExport(
-            id: ModuleExport.ID(module: place.module, name: symbolName(symbol).string), name: name, moduleFile: place.file, file: path,
+            id: ModuleExport.ID(module: place.module, name: strings[symbolName(symbol)]), name: name, moduleFile: place.file, file: path,
             package: package, syntax: syntax,
             flags: target.exists ? checker.getSymbolFlags(target) : symbol.combinedLocalAndExportSymbolFlags,
             kind: isAlias && target.isNone ? .property : SymbolKind(checker: checker, location: declaration).kind(of: named),
@@ -173,7 +176,10 @@ struct ExportReader {
     /// The name to import something by. Nothing if there is none that could be used.
     private func name(of symbol: Symbol, _ target: Symbol, _ id: ModuleExport.ID?, _ place: Place) -> String? {
         let own = symbolName(symbol)
-        guard own == SymbolName.default || own == SymbolName.exportEquals else { return Self.isUsable(own.string) ? own.string : nil }
+        guard own == SymbolName.default || own == SymbolName.exportEquals else {
+            let name = strings[own]
+            return Self.isUsable(name) ? name : nil
+        }
         if let name = Self.declaredName(of: symbol), Self.isUsable(name) { return name }
         if let name = id?.name, Self.isUsable(name) { return name }
         if target.exists, let name = Self.declaredName(of: target), Self.isUsable(name) { return name }

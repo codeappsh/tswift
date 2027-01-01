@@ -13,8 +13,9 @@ final class EditedProject {
     /// Earlier versions of files that the checker still knows. They stay in memory for it.
     private var retired: [(file: ProgramFile, memory: ProgramMemory?)] = []
     private var retiredBytes = 0
-    /// How much text of earlier versions may pile up until the checker starts anew.
-    private static let mostRetiredBytes = 4 << 20
+    /// How much text of earlier versions may pile up until the checker starts anew. Each takes about fifty times its text, with what
+    /// the checker knows about it. A large file gets room for a few versions more, as starting anew takes a while.
+    private static func mostRetiredBytes(of text: Int) -> Int { max(1 << 20, min(text * 12, 4 << 20)) }
     /// Holds what belongs to a file that was edited but not to its tree. It has to stay for as long as the file does.
     private var memories: PathMap<ProgramMemory> = [:]
     /// The same for the files that came with each load.
@@ -74,7 +75,8 @@ final class EditedProject {
         guard let checker else { return }
         retiredBytes += old.source.source.count
         let isKnown = checker.modulesUsedByOthers?.contains(old.source.node.asSourceFile) ?? true
-        guard !isKnown, retiredBytes < Self.mostRetiredBytes, !sharesDeclarations(old), !sharesDeclarations(new) else { return forgetChecker() }
+        guard !isKnown, retiredBytes < Self.mostRetiredBytes(of: old.source.source.count),
+              !sharesDeclarations(old), !sharesDeclarations(new) else { return forgetChecker() }
         retired.append((old, memories[new.path]))
         navigator = nil
         checker.replace(old, with: new, in: program)

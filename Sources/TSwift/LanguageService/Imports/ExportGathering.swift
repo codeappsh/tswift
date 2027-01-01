@@ -29,12 +29,15 @@ enum ExportGathering {
         WorkerThreads.run(min(threads, requests.count)) { _ in
             let checker = Checker(program)
             checker.makesSuggestions = false
+            let strings = SharedStrings()
             defer { checker.close() }
             while true {
                 let index = progress.next.wrappingAdd(1, ordering: .relaxed).oldValue
                 if index >= requests.count { return }
                 let request = requests[index]
-                progress.results[index] = checker.run { ExportReader.exports(of: request.file, program, checker, package: request.package) }
+                progress.results[index] = checker.run {
+                    ExportReader.exports(of: request.file, program, checker, package: request.package, strings: strings)
+                }
             }
         }
         return Array(progress.results)

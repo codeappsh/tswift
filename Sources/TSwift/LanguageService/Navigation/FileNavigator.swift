@@ -24,7 +24,7 @@ final class FileNavigator {
         self.cache = cache
     }
 
-    deinit { ChunkPool.shared.give(factory.arena.finish().used) }
+    deinit { factory.arena.giveBack() }
 
     // MARK: Parts
 

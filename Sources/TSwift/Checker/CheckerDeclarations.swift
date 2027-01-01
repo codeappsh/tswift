@@ -2097,9 +2097,9 @@ final class Checker {
     }
 
     deinit {
-        ChunkPool.shared.give(factory.arena.finish().used)
-        ChunkPool.shared.give(arena.pointee.finish().used)
-        ChunkPool.shared.give(symbolArena.finish().used)
+        factory.arena.giveBack()
+        arena.pointee.giveBack()
+        symbolArena.giveBack()
         arena.deinitialize(count: 1)
         arena.deallocate()
         scanCache.deallocate()

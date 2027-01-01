@@ -116,4 +116,12 @@ struct Arena: ~Copyable {
         self = Arena(isForSymbols: isForSymbols)
         return result
     }
+
+    /// Ends allocation and gives back all of it, also what was not used of the last chunk: pages that were used before count as
+    /// memory of this process for as long as somebody has them.
+    mutating func giveBack() {
+        if !isInSpare, limit > start { full.append(Chunk(start: start, end: limit)) }
+        ChunkPool.shared.give(full)
+        self = Arena(isForSymbols: isForSymbols)
+    }
 }

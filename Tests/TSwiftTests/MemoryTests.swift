@@ -35,6 +35,20 @@ private func fill(_ chunk: Chunk) {
         ChunkPool.shared.give([again])
     }
 
+    /// An arena that only needs a little takes a large chunk, and with it pages that count because they were used before.
+    @Test func givenBackArenasLeaveNothingBehind() {
+        let chunk = ChunkPool.shared.take(atLeast: bytes)
+        fill(chunk)
+        let full = footprint()
+        ChunkPool.shared.give([chunk])
+        for _ in 0..<(bytes >> 20) {
+            var arena = Arena()
+            _ = arena.allocate(16)
+            arena.giveBack()
+        }
+        #expect(footprint() < full - Int(bytes) / 2)
+    }
+
     @Test func clearedMapsWithGapsFindNothing() {
         var arena = Arena()
         withUnsafeMutablePointer(to: &arena) { arena in
@@ -50,6 +64,6 @@ private func fill(_ chunk: Chunk) {
                 #expect(map[7] == 9 && map.count == 1)
             }
         }
-        ChunkPool.shared.give(arena.finish().used)
+        arena.giveBack()
     }
 }

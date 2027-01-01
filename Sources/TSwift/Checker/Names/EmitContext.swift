@@ -16,7 +16,7 @@ final class EmitContext {
         var trailingComments: [SyntheticComment] = []
     }
 
-    deinit { ChunkPool.shared.give(factory.arena.finish().used) }
+    deinit { factory.arena.giveBack() }
 
     // MARK: Where nodes come from
 

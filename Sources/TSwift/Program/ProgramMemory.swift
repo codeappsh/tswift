@@ -9,8 +9,8 @@ final class ProgramMemory: @unchecked Sendable {
     init() { arena.initialize(to: Arena()) }
 
     deinit {
-        ChunkPool.shared.give(factory.arena.finish().used)
-        ChunkPool.shared.give(arena.pointee.finish().used)
+        factory.arena.giveBack()
+        arena.pointee.giveBack()
         arena.deinitialize(count: 1)
         arena.deallocate()
     }
