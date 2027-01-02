@@ -2,7 +2,8 @@
 //
 // Builds tswift and puts it into the two npm packages next to this file. `npm publish` and `bun publish` run it first, in
 // either folder, so what they upload is always up to date. Publish tswift-darwin-arm64 before tswift, which needs it.
-// The version is the one in tswift/package.json. It is copied to the other places that have it.
+// The version is the one in tswift/package.json. It is copied to the other places that have it, except for the picture in the
+// README: change it in docs/badges/npm-light.svg and npm-dark.svg.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
